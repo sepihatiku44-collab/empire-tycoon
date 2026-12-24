@@ -18,7 +18,7 @@ Object.assign(V,{
   return{t:'Expand',s:'Resorts, branches and adverts',h}},
  life(){const tab=ui.k||(ui.k='Luxury');let h=tabbar(['Luxury','HQ style','Events'],tab);
   if(tab==='Luxury')h+=Object.keys(LUX).map(k=>card(LUX[k].n,owned(k)?'✓':'',LUX[k].d,owned(k)?'':btn('lux|'+k,'Buy',LUX[k].cost))).join('');
-  else if(tab==='HQ style')h+=`<h3 class="sec" style="margin-top:0">Colour · ${fmt(PAINT)}</h3><div class="chips">${Object.keys(HQ_COLORS).map(c=>`<button data-a="style|color|${c}" aria-pressed="${S.hqs.color===c}"><i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${HQ_COLORS[c]};margin-right:6px;vertical-align:-2px"></i>${c}</button>`).join('')}</div><h3 class="sec">Logo · ${fmt(PAINT)}</h3><div class="chips">${HQ_LOGOS.map(l=>`<button data-a="style|logo|${l}" aria-pressed="${S.hqs.logo===l}">${l==='letter'?'Initial':l}</button>`).join('')}</div><h3 class="sec">Around the building</h3>`+Object.keys(HQ_ITEMS).map(k=>card(HQ_ITEMS[k].n,S.hqs[k]?'✓':'','',S.hqs[k]?'':btn('hqitem|'+k,'Add',HQ_ITEMS[k].cost))).join('')+'<p><button class="b alt" data-a="jump|hq">Visit HQ</button></p>';
+  else if(tab==='HQ style')h+=`<h3 class="sec" style="margin-top:0">Colour · ${fmt(PAINT)}</h3><div class="chips">${Object.keys(HQ_COLORS).map(c=>`<button data-a="style|color|${c}" aria-pressed="${S.hqs.color===c}">${GEM_COLORS[c]&&!S.skins.includes(c)?`💎${GEM_COLORS[c]} `:''}<i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${HQ_COLORS[c]};margin-right:6px;vertical-align:-2px"></i>${c}</button>`).join('')}</div><h3 class="sec">Logo · ${fmt(PAINT)}</h3><div class="chips">${HQ_LOGOS.map(l=>`<button data-a="style|logo|${l}" aria-pressed="${S.hqs.logo===l}">${l==='letter'?'Initial':l}</button>`).join('')}</div><h3 class="sec">Around the building</h3>`+Object.keys(HQ_ITEMS).map(k=>card(HQ_ITEMS[k].n,S.hqs[k]?'✓':'','',S.hqs[k]?'':btn('hqitem|'+k,'Add',HQ_ITEMS[k].cost))).join('')+'<p><button class="b alt" data-a="jump|hq">Visit HQ</button></p>';
   else h+=Object.keys(SHOWS).map(k=>{const d=SHOWS[k],on=showOn()===k;return card(d.n,on?live('showleft'):'',d.d,on?'<p>Happening now</p>':showOn()?'':btn('show|'+k,'Start',d.cost))}).join('');
   return{t:'Lifestyle',s:'Enjoy your fortune',h}}});
 
@@ -31,7 +31,9 @@ Object.assign(ACT,{
  fran:m=>{const c=franCost(+m);if(franLv(+m)>=5||!S.maps.includes(+m))return;buyIt(c,()=>pay(c),()=>{S.fran={...S.fran,[m]:franLv(+m)+1};toast(`New branch in ${MAPS[+m].n}`,'good')})},
  advert:()=>{const c=adCost();buyIt(c,runAd,()=>toast('Adverts are running: 2× income','good'))},
  lux:k=>{if(owned(k))return;const c=LUX[k].cost;buyIt(c,()=>pay(c),()=>{S.lux={...S.lux,[k]:1};luxBuild();toast(`${LUX[k].n} is yours`,'good')})},
- style:(k,v)=>{if(S.hqs[k]===v)return;buyIt(PAINT,()=>pay(PAINT),()=>{S.hqs={...S.hqs,[k]:v};refreshHQ();luxBuild()})},
+ style:(k,v)=>{if(S.hqs[k]===v)return;
+  /* special colours are bought once with gems, then free to switch to */
+  if(k==='color'&&GEM_COLORS[v]){if(!S.skins.includes(v)){if(!spendGems(GEM_COLORS[v])){sfx.no();return toast(`You need 💎${GEM_COLORS[v]-S.gems} more`,'bad')}S.skins=[...S.skins,v];sfx.up()}S.hqs={...S.hqs,color:v};refreshHQ();luxBuild();save();return render()}buyIt(PAINT,()=>pay(PAINT),()=>{S.hqs={...S.hqs,[k]:v};refreshHQ();luxBuild()})},
  hqitem:k=>{if(S.hqs[k])return;const c=HQ_ITEMS[k].cost;buyIt(c,()=>pay(c),()=>{S.hqs={...S.hqs,[k]:1};refreshHQ();toast(`${HQ_ITEMS[k].n} added`,'good')})},
  show:k=>{const c=SHOWS[k].cost;if(showOn())return;const can=startShow(k);spend(can,c,()=>{sfx.big();if(S.map!==1)sail(1);showBuild();close();const p=PLOTS[1].find(p=>p.zone==='H');goTo(p.x,p.z+14,k==='fire'?250:140);toast(SHOWS[k].n+' has started','good')});hud()}});
 const refreshHQ=()=>{if(S.map===1)buildPlot(PLOTS[1].find(p=>p.zone==='H').id)};

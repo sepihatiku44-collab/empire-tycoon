@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},gems:30,builder3:0,skins:[],daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -150,7 +150,14 @@ const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)*
 /* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
 const BUILDERS=2;
 const buildTime=(cost:number)=>Math.round(Math.max(20,Math.min(28800,30*(cost/5000)**.62)));
-const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.max(0,BUILDERS-jobs().length);
+const builders=()=>BUILDERS+(S.builder3?1:0);
+const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.max(0,builders()-jobs().length);
+/* Gems: earned by playing, spent on time and looks. They never turn into cash. */
+const GEM_SECONDS=300, BUILDER_GEMS=600;
+const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done?Math.max(1,Math.ceil((b.done-Date.now())/1000/GEM_SECONDS)):0};
+const spendGems=(n:number)=>{if(S.gems<n)return false;S.gems-=n;return true};
+function skipBuild(id:string){const c=skipCost(id);if(!c||!spendGems(c))return false;S.b[id].done=Date.now();return true}
+function hireBuilder(){if(S.builder3||!spendGems(BUILDER_GEMS))return false;S.builder3=1;return true}
 const startWork=(b:Biz,cost:number)=>{b.done=Date.now()+buildTime(cost)*1000};
 /* finished work takes effect; returns the lots that just completed */
 function finishBuilds(){const out=jobs().filter(i=>S.b[i].done<=Date.now());for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.done}return out}
@@ -203,7 +210,7 @@ const A={ // every way the player can change the company
  buyout(id){const r=S.rv[id];if(!r||r.war)return false;const v=rvValue(id);if(!pay(rvPrice(id)))return false;delete S.rv[id];S.rvV++;S.b[id]={k:r.k,l:r.l,v};return true},
  acquire(n){if(S.hq<2||S.acq[n])return null;const c=coPrice(n),v=coWorth(n);if(!pay(c))return null;S.acq[n]={v};const got=branches(n);for(const id of got){const r=S.rv[id];S.b[id]={k:r.k,l:r.l,v:rvValue(id)};delete S.rv[id]}S.rvV++;return got},
  bulk(){const p=bulkPlan();return p.steps.filter(id=>A.up(id))},hireAll(){return hirePlan().ids.filter(id=>A.mgr(id)).length},
- auto(){if(!S.auto.on||freeBuilders()<BUILDERS)return null;/* one builder is always left for you */const id=bulkPlan(managed(),1).steps[0];return id&&A.up(id)?id:null},
+ auto(){if(!S.auto.on||freeBuilders()<builders())return null;/* one builder is always left for you */const id=bulkPlan(managed(),1).steps[0];return id&&A.up(id)?id:null},
  take(id){const o=S.offers.find(o=>o&&o.id===id);if(!o||S.con)return false;S.con={who:o.who,c:o.c,q:o.q,pay:o.pay,time:o.time,end:S.t+o.time,got:0};o.taken=1;return true},
  fixEv(){const e=S.ev;if(!e||!EVENTS[e.k].fix||!pay(e.cost))return false;S.ev=null;S.nextEv=S.t+110+Math.random()*90;return true}};
 
@@ -312,7 +319,8 @@ const LUX:Record<string,{n:string;d:string;cost:number}>={
  yacht:{n:'Luxury yacht',d:'Cruises round the island.',cost:2e7},jet:{n:'Private jet',d:'Flies high with your colours.',cost:8e7}};
 const owned=(k:string)=>!!(S.lux&&S.lux[k]);
 
-const HQ_COLORS:Record<string,string>={coral:'#e2542c',teal:'#1c6e8c',violet:'#6a45b0',green:'#0b7d47',gold:'#c98a12',black:'#1d2528'};
+const HQ_COLORS:Record<string,string>={coral:'#e2542c',teal:'#1c6e8c',violet:'#6a45b0',green:'#0b7d47',gold:'#c98a12',black:'#1d2528',rose:'#d9447a',sky:'#2f9fe0',diamond:'#5fd6d0'};
+const GEM_COLORS:Record<string,number>={rose:80,sky:80,diamond:150};
 const HQ_ITEMS:Record<string,{n:string;cost:number}>={flags:{n:'Company flags',cost:5e5},lights:{n:'Night lights',cost:2e6},garden:{n:'Fountain garden',cost:5e6},statue:{n:'Golden statue',cost:2e7}};
 const HQ_LOGOS=['letter','★','♛','◆'], PAINT=1e5;
 
