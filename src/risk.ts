@@ -71,3 +71,10 @@ function douse(){const n=S.dis.now;if(!n||!n.fire||!S.b[n.fire]||!pay(douseCost(
 const rebuildCost=(q:any)=>Math.ceil(q.v*REBUILD);
 /* puts a lost building back as it was, on the same lot */
 function rebuild(i:number){const q=S.dis.lost[i];if(!q||!vacant(PLOT[q.id])||!freeBuilders()||!pay(rebuildCost(q)))return false;const b:Biz={k:q.k,l:q.l,v:q.v,fresh:1};if(q.p)b.p=q.p;if(q.mgr)b.mgr=q.mgr;S.b[q.id]=b;startWork(b,rebuildCost(q));S.dis.lost.splice(i,1);return true}
+
+/* ---- expeditions: unknown islands are found by sending a ship. Timed by CLOCK, so it sails on while the player is away ---- */
+const known=(m:number)=>!(MAPS as any)[m].hide||S.maps.includes(m)||S.exp.known.includes(m);
+const knownMaps=()=>Object.keys(MAPS).map(Number).filter(known);
+const exploreCost=(m:number)=>Math.ceil(MAPS[m].cost*.1), exploreTime=(m:number)=>(MAPS as any)[m].trip*6e4;
+function explore(m:number){if(!CLOCK.ready||S.exp.trip||!MAPS[m]||known(m)||!pay(exploreCost(m)))return false;S.exp.trip={m,from:S.map,at:CLOCK.now(),end:CLOCK.now()+exploreTime(m)};return true}
+function exploreStep(){const t=S.exp.trip;if(!t||!CLOCK.ready||CLOCK.now()<t.end)return 0;S.exp.trip=null;S.exp.known=[...S.exp.known,t.m];return t.m}

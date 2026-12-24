@@ -3,13 +3,16 @@ const GOODS:Record<string,{n:string;p:number;c:string;export?:boolean}>={
  grain:{n:'Grain',p:60,c:'#e3b93c'},wood:{n:'Timber',p:70,c:'#9a6a3c'},sand:{n:'Sand',p:50,c:'#d9c592'},iron:{n:'Iron ore',p:90,c:'#8d6a62'},oil:{n:'Crude oil',p:110,c:'#2f3b40'},
  food:{n:'Packaged food',p:320,c:'#6cc04a'},furn:{n:'Furniture',p:400,c:'#c0703a'},glass:{n:'Glass',p:280,c:'#7cc7e0'},steel:{n:'Steel',p:450,c:'#8b979a'},plastic:{n:'Plastic',p:520,c:'#d9447a'},
  mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9',export:true},drone:{n:'Drones',p:5000,c:'#1c6e8c',export:true},fuel:{n:'Fuel and gas',p:1200,c:'#f2782a'},
- copper:{n:'Copper ore',p:130,c:'#b8693d'},lithium:{n:'Lithium',p:180,c:'#a9c7c4'},batt:{n:'Batteries',p:1500,c:'#4c9f70'},ev:{n:'Electric cars',p:16000,c:'#3c7fc0',export:true}};
+ copper:{n:'Copper ore',p:130,c:'#b8693d'},lithium:{n:'Lithium',p:180,c:'#a9c7c4'},batt:{n:'Batteries',p:1500,c:'#4c9f70'},ev:{n:'Electric cars',p:16000,c:'#3c7fc0',export:true},
+ coal:{n:'Coal',p:100,c:'#33383b'},bauxite:{n:'Bauxite',p:150,c:'#b5573a'},gold:{n:'Gold ore',p:900,c:'#d9a93a'},rare:{n:'Rare earths',p:800,c:'#7f8f6a'},diamond:{n:'Rough diamonds',p:3000,c:'#bfe0ea'},
+ alum:{n:'Aluminium',p:950,c:'#b7c0c4'},chip:{n:'Microchips',p:9000,c:'#3f8f6a',export:true},jewel:{n:'Jewellery',p:16000,c:'#e0b84a',export:true}};
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS:Record<number,Record<string,number>>={
  1:{food:1.2,furn:1.1},2:{drone:1.1,fuel:1.35,iron:.8,steel:.75,furn:1.35,food:1.3},3:{drone:1.35,food:1.4,furn:1.45,elec:1.35,car:1.25},4:{drone:1.2,fuel:1.25,oil:1.3,grain:1.25,mach:1.35,car:1.35},
  5:{drone:1.5,grain:.9,glass:1.35,elec:1.6,car:1.55},6:{drone:1.15,wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{drone:1.1,fuel:1.3,iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{fuel:.8,oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3},
- 9:{copper:.65,food:1.5,mach:1.4,fuel:1.35},10:{lithium:.65,food:1.6,glass:1.3,mach:1.4},11:{oil:.6,food:1.7,steel:1.45,mach:1.5}};
-for(const[m,w]of Object.entries({2:{copper:1.25,batt:1.1},3:{ev:1.45,batt:1.2},4:{copper:1.3,lithium:1.3,ev:1.3},5:{ev:1.6,batt:1.45,lithium:1.35}}))Object.assign(WANTS[+m],w);
+ 9:{copper:.65,food:1.5,mach:1.4,fuel:1.35},10:{lithium:.65,food:1.6,glass:1.3,mach:1.4},11:{oil:.6,food:1.7,steel:1.45,mach:1.5},
+ 12:{coal:.6,food:1.5,mach:1.4},13:{bauxite:.65,food:1.5,fuel:1.4},14:{gold:.75,food:1.6,mach:1.5},15:{rare:.7,food:1.6,mach:1.5},16:{diamond:.75,food:1.8,fuel:1.6,furn:1.5}};
+for(const[m,w]of Object.entries({2:{copper:1.25,batt:1.1,coal:1.35,bauxite:1.2,alum:1.2},3:{ev:1.45,batt:1.2,jewel:1.4,gold:1.2},4:{copper:1.3,lithium:1.3,ev:1.3,alum:1.35,coal:1.3},5:{ev:1.6,batt:1.45,lithium:1.35,chip:1.6,jewel:1.6,gold:1.35,diamond:1.4,rare:1.3}}))Object.assign(WANTS[+m],w);
 const SHIP_SLOTS=3;
 const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */

@@ -124,3 +124,6 @@ Butang Map membuka glob: 8 pulau, laluan kapal, penghantaran sebenar. Lanun mena
 Copper Ridge, Lithium Flats dan Deepwater Field (6 pelantar di laut). Lombong perlu tinjauan (4% nilai, 1 minit); deposit tahan lebih kurang 40 minit mengikut gred. Bateri = litium + tembaga; kereta elektrik = bateri + keluli + kaca.
 ASTRA: 6 jenis satelit (3 setiap satu) dan pusat penyelidikan dengan 6 naik taraf.
 Bencana setiap 10-15 minit bermain (gempa, taufan, kebakaran), amaran 60 saat, tidak berlaku semasa offline atau bawah 6 bangunan. Maksimum 3 bangunan dan kira-kira 10% nilai pulau. Insurans 24 jam bayar balik 70%; bina semula 85% nilai.
+
+## Ekspedisi
+Pulau 12-16 (arang, bauksit, emas, nadir bumi, berlian) bermula sebagai Unknown island. Ekspedisi: 10% harga pulau, 5-45 minit ikut jam server, satu kapal pada satu masa. Kilang baru: aluminium, cip mikro, barang kemas.

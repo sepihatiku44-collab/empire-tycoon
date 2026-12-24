@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -326,4 +326,12 @@ test('disasters come every 10 to 15 minutes, take little, insure and rebuild; re
   const q = S.dis.lost[0], cost = g.rebuildCost(q); assert.ok(cost > 7e4, 'insurance never makes a profit'); assert.ok(g.rebuild(0)); assert.strictEqual(S.b[id].l, 3);
   const base = g.missionCost('com'), h = g.harm(), sea = g.seaRisk(); S.space.built = 3; assert.ok(g.buyLab()); assert.ok(g.orbStudy('engine') && g.orbStudy('frame') && g.orbStudy('radar')); assert.ok(g.missionCost('com') < base && g.harm() < h); assert.strictEqual(g.warnTime(), 75);
   S.space.sats.sea = 1; assert.ok(g.seaRisk() < sea); assert.ok(g.missionCost('met') < g.missionCost('com'));
+});
+
+test('unknown islands need an expedition before they can be opened', () => {
+  const g = game(), S = g.S; S.cash = 1e12; S.hq = 4; g.CLOCK.ready = true; let t = 1e12; g.CLOCK.now = () => t;
+  assert.ok(!g.known(12) && !g.A.map(12), 'hidden'); assert.ok(g.explore(12)); assert.ok(!g.explore(13), 'one ship');
+  assert.strictEqual(g.exploreStep(), 0); t += g.exploreTime(12); assert.strictEqual(g.exploreStep(), 12); assert.ok(g.known(12) && g.A.map(12));
+  for (const [m, k] of [[12, 'digco'], [13, 'digba'], [14, 'digau'], [15, 'digre'], [16, 'digdi']]) { assert.ok(g.PLOTS[m].filter(p => g.fits(k, p)).length >= 12, k); assert.ok(g.PLOTS[m].some(p => p.zone === 'P')) }
+  for (const k in g.KINDS) for (const q of Object.keys(g.KINDS[k].in || {})) assert.ok(g.GOODS[q], q);
 });

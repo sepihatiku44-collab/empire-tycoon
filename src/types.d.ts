@@ -19,6 +19,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  exp: { known: number[]; trip: { m: number; from: number; at: number; end: number } | null };
   dis: { next: number; now: any; ins: number; lost: any[]; count: number; last: any };
   sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number };
   up: { day: number; owed: number }; deep: { st: number; sb: number; moon: number; boost: number; trips: number; ast: { end: number; cost: number; i: number } | null };

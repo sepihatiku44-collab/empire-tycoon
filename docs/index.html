@@ -146,6 +146,14 @@ const KINDS = {
     digcu: { n: 'Copper excavation', cat: 'Industry', zone: 'F', size: 1, price: 4e4, inc: 0, work: 24, out: 'copper', rate: .9, maps: [9], dig: 1, d: 'An open pit. Survey the ground, then dig the deposit out.' },
     digli: { n: 'Lithium field', cat: 'Industry', zone: 'F', size: 1, price: 6e4, inc: 0, work: 18, out: 'lithium', rate: .8, maps: [10], dig: 1, d: 'Brine wells and drying ponds over a surveyed deposit.' },
     rig: { n: 'Offshore oil rig', cat: 'Industry', zone: 'W', size: 2, price: 3e5, inc: 0, work: 90, out: 'oil', rate: 7, maps: [11], dig: 1, d: 'Drills a surveyed field under the sea. Huge output.' },
+    digco: { n: 'Coal mine', cat: 'Industry', zone: 'F', size: 1, price: 35e3, inc: 0, work: 26, out: 'coal', rate: 1, maps: [12], dig: 1, d: 'Strips black seams from an open pit.' },
+    digba: { n: 'Bauxite excavation', cat: 'Industry', zone: 'F', size: 1, price: 7e4, inc: 0, work: 26, out: 'bauxite', rate: .9, maps: [13], dig: 1, d: 'Scoops red earth, the ore of aluminium.' },
+    digau: { n: 'Gold mine', cat: 'Industry', zone: 'F', size: 1, price: 16e4, inc: 0, work: 34, out: 'gold', rate: .3, maps: [14], dig: 1, d: 'Little gold, but worth every truckload.' },
+    digre: { n: 'Rare earth excavation', cat: 'Industry', zone: 'F', size: 1, price: 2e5, inc: 0, work: 30, out: 'rare', rate: .35, maps: [15], dig: 1, d: 'Metals that every microchip needs.' },
+    digdi: { n: 'Diamond mine', cat: 'Industry', zone: 'F', size: 1, price: 3e5, inc: 0, work: 36, out: 'diamond', rate: .15, maps: [16], dig: 1, d: 'A frozen pit over a diamond pipe.' },
+    alumw: { n: 'Aluminium smelter', cat: 'Industry', zone: 'F', size: 1, price: 15e4, inc: 0, work: 70, out: 'alum', rate: .4, in: { bauxite: 2, coal: 1 }, hq: 1, d: 'Turns bauxite and coal into aluminium.' },
+    chipf: { n: 'Microchip plant', cat: 'Industry', zone: 'F', size: 2, price: 3e6, inc: 0, work: 280, out: 'chip', rate: .25, in: { rare: 1, copper: 2, glass: 1 }, hq: 3, d: 'Clean rooms that print microchips.' },
+    jewel: { n: 'Jewellery house', cat: 'Industry', zone: 'F', size: 1, price: 6e5, inc: 0, work: 40, out: 'jewel', rate: .15, in: { gold: 1, diamond: 1 }, hq: 3, d: 'Sets diamonds in gold. Sold in every state.' },
     battw: { n: 'Battery plant', cat: 'Industry', zone: 'F', size: 1, price: 12e4, inc: 0, work: 60, out: 'batt', rate: .4, in: { lithium: 2, copper: 2 }, hq: 2, d: 'Turns lithium and copper into batteries.' },
     evf: { n: 'Electric car plant', cat: 'Industry', zone: 'F', size: 2, price: 2e6, inc: 0, work: 240, out: 'ev', rate: .25, in: { batt: 3, steel: 3, glass: 2 }, hq: 2, d: 'Electric cars, sold in every state.' },
 };
@@ -169,6 +177,12 @@ const MAPS = {
     9: { n: 'Copper Ridge', cost: 4e6, hq: 1, m: 5, trade: 1, free: 1, d: 'Open pits rich in copper' },
     10: { n: 'Lithium Flats', cost: 4e7, hq: 2, m: 10, trade: 1, free: 1, d: 'Salt flats over lithium brine' },
     11: { n: 'Deepwater Field', cost: 2e8, hq: 2, m: 15, trade: 1, free: 1, d: 'A service base for oil rigs out at sea' },
+    /* found only by expedition: `trip` is minutes at sea */
+    12: { n: 'Coal Island', cost: 8e6, hq: 1, m: 6, trade: 1, free: 1, hide: 1, trip: 5, d: 'Black seams close to the surface' },
+    13: { n: 'Bauxite Bay', cost: 6e7, hq: 2, m: 12, trade: 1, free: 1, hide: 1, trip: 10, d: 'Red hills full of aluminium ore' },
+    14: { n: 'Gold Peaks', cost: 5e8, hq: 3, m: 20, trade: 1, free: 1, hide: 1, trip: 20, d: 'Gold in the rivers and the rock' },
+    15: { n: 'Rare Earth Isle', cost: 15e8, hq: 3, m: 30, trade: 1, free: 1, hide: 1, trip: 30, d: 'Strange minerals for microchips' },
+    16: { n: 'Frost Island', cost: 4e9, hq: 4, m: 40, trade: 1, free: 1, hide: 1, trip: 45, d: 'Diamonds under the snow' },
 };
 const DIST = {
     F: { n: 'Factory Belt', cost: 3e4, hq: 0 }, A: { n: 'Starter Town', cost: 0, hq: 0 }, B: { n: 'Commercial City', cost: 2e4, hq: 0 }, C: { n: 'Downtown', cost: 4e5, hq: 1 },
@@ -200,14 +214,15 @@ const LAYOUT = {
     6: ['Tf Tf TF Tf TF', 'Tf Tf TF Tf Th', 'Tf Ts Tp Tf TF', 'Tf Th TP TP Tk'],
     7: ['Mf Mf MF Mf MF', 'Mf Mf TF Mf Mk', 'Mf Mf Mh Mf MF', 'Mf Mi MP MP Mh'],
     8: ['OO Of OF Of OF', 'OO Of OF Of Ok', 'OO Of Os OF Of', 'OO Oi OP OP Oh'],
-    9: ['Kf Kf KF Kf', 'Kf Ks Kf KF', 'Kh Kf KP Ki'], 10: ['Lf Lf LF Lf', 'LF Lf Ls Lf', 'Lh Ki LP Lf'], 11: ['Wh Ws WF', 'Wi WP Wf']
+    9: ['Kf Kf KF Kf', 'Kf Ks Kf KF', 'Kh Kf KP Ki'], 10: ['Lf Lf LF Lf', 'LF Lf Ls Lf', 'Lh Ki LP Lf'], 11: ['Wh Ws WF', 'Wi WP Wf'],
+    12: ['Cf Cf CF Cf', 'Cf Cs Cf Cf', 'Ch Ci CP Cf'], 13: ['Bf Bf BF Bf', 'Bf Bs Bf BF', 'Bh Bf BP Bi'], 14: ['Gf Gf Gf', 'GF Gs Gf', 'Gh GP Gi'], 15: ['Rf RF Rf Rf', 'Rf Rf Rs RF', 'Rh RP Ri Rf'], 16: ['Ff Ff FF', 'Ff Fs Ff', 'Fh FP Fi']
 };
 /* how each map has grown. Every step added rows on top and columns on the left and right; lots are
    numbered oldest step first, so buildings saved before a step keep their lot. Newest step comes first. */
 const GROWN = { 1: [{ top: 1, left: 1, right: 0 }, { top: 1, left: 0, right: 2 }] };
 for (const m of [2, 3, 4, 5, 6, 7, 8])
     GROWN[m] = [{ top: 1, left: 1, right: 0 }];
-for (const m of [9, 10, 11])
+for (const m of [9, 10, 11, 12, 13, 14, 15, 16])
     GROWN[m] = [];
 const PITCH = 40;
 function plotsOf(map) {
@@ -263,7 +278,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -617,7 +632,7 @@ const A = {
     dist(d) { if (S.dist.includes(d) || S.hq < DIST[d].hq || !pay(DIST[d].cost))
         return false; S.dist.push(d); return true; },
     mapReady: m => S.hq >= MAPS[m].hq && (!!MAPS[m].free || S.maps.includes(m - 1)),
-    map(m) { if (S.maps.includes(m) || !A.mapReady(m) || !pay(MAPS[m].cost))
+    map(m) { if (S.maps.includes(m) || !known(m) || !A.mapReady(m) || !pay(MAPS[m].cost))
         return false; S.maps.push(m); return true; },
     pad() { const n = PADS[S.space.built]; if (S.hq < 4 || !n || !pay(n.cost))
         return false; S.space.built++; S.space.spent += n.cost; return true; },
@@ -1015,15 +1030,18 @@ const GOODS = {
     grain: { n: 'Grain', p: 60, c: '#e3b93c' }, wood: { n: 'Timber', p: 70, c: '#9a6a3c' }, sand: { n: 'Sand', p: 50, c: '#d9c592' }, iron: { n: 'Iron ore', p: 90, c: '#8d6a62' }, oil: { n: 'Crude oil', p: 110, c: '#2f3b40' },
     food: { n: 'Packaged food', p: 320, c: '#6cc04a' }, furn: { n: 'Furniture', p: 400, c: '#c0703a' }, glass: { n: 'Glass', p: 280, c: '#7cc7e0' }, steel: { n: 'Steel', p: 450, c: '#8b979a' }, plastic: { n: 'Plastic', p: 520, c: '#d9447a' },
     mach: { n: 'Machines', p: 5000, c: '#e2542c' }, elec: { n: 'Electronics', p: 6000, c: '#2f86d6' }, car: { n: 'Cars', p: 10000, c: '#8a56c9', export: true }, drone: { n: 'Drones', p: 5000, c: '#1c6e8c', export: true }, fuel: { n: 'Fuel and gas', p: 1200, c: '#f2782a' },
-    copper: { n: 'Copper ore', p: 130, c: '#b8693d' }, lithium: { n: 'Lithium', p: 180, c: '#a9c7c4' }, batt: { n: 'Batteries', p: 1500, c: '#4c9f70' }, ev: { n: 'Electric cars', p: 16000, c: '#3c7fc0', export: true }
+    copper: { n: 'Copper ore', p: 130, c: '#b8693d' }, lithium: { n: 'Lithium', p: 180, c: '#a9c7c4' }, batt: { n: 'Batteries', p: 1500, c: '#4c9f70' }, ev: { n: 'Electric cars', p: 16000, c: '#3c7fc0', export: true },
+    coal: { n: 'Coal', p: 100, c: '#33383b' }, bauxite: { n: 'Bauxite', p: 150, c: '#b5573a' }, gold: { n: 'Gold ore', p: 900, c: '#d9a93a' }, rare: { n: 'Rare earths', p: 800, c: '#7f8f6a' }, diamond: { n: 'Rough diamonds', p: 3000, c: '#bfe0ea' },
+    alum: { n: 'Aluminium', p: 950, c: '#b7c0c4' }, chip: { n: 'Microchips', p: 9000, c: '#3f8f6a', export: true }, jewel: { n: 'Jewellery', p: 16000, c: '#e0b84a', export: true }
 };
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS = {
     1: { food: 1.2, furn: 1.1 }, 2: { drone: 1.1, fuel: 1.35, iron: .8, steel: .75, furn: 1.35, food: 1.3 }, 3: { drone: 1.35, food: 1.4, furn: 1.45, elec: 1.35, car: 1.25 }, 4: { drone: 1.2, fuel: 1.25, oil: 1.3, grain: 1.25, mach: 1.35, car: 1.35 },
     5: { drone: 1.5, grain: .9, glass: 1.35, elec: 1.6, car: 1.55 }, 6: { drone: 1.15, wood: .65, grain: .7, glass: 1.25, steel: 1.35, mach: 1.3 }, 7: { drone: 1.1, fuel: 1.3, iron: .65, sand: .7, wood: 1.35, food: 1.5, plastic: 1.25 }, 8: { fuel: .8, oil: .65, plastic: .75, sand: .75, food: 1.5, glass: 1.45, steel: 1.3 },
-    9: { copper: .65, food: 1.5, mach: 1.4, fuel: 1.35 }, 10: { lithium: .65, food: 1.6, glass: 1.3, mach: 1.4 }, 11: { oil: .6, food: 1.7, steel: 1.45, mach: 1.5 }
+    9: { copper: .65, food: 1.5, mach: 1.4, fuel: 1.35 }, 10: { lithium: .65, food: 1.6, glass: 1.3, mach: 1.4 }, 11: { oil: .6, food: 1.7, steel: 1.45, mach: 1.5 },
+    12: { coal: .6, food: 1.5, mach: 1.4 }, 13: { bauxite: .65, food: 1.5, fuel: 1.4 }, 14: { gold: .75, food: 1.6, mach: 1.5 }, 15: { rare: .7, food: 1.6, mach: 1.5 }, 16: { diamond: .75, food: 1.8, fuel: 1.6, furn: 1.5 }
 };
-for (const [m, w] of Object.entries({ 2: { copper: 1.25, batt: 1.1 }, 3: { ev: 1.45, batt: 1.2 }, 4: { copper: 1.3, lithium: 1.3, ev: 1.3 }, 5: { ev: 1.6, batt: 1.45, lithium: 1.35 } }))
+for (const [m, w] of Object.entries({ 2: { copper: 1.25, batt: 1.1, coal: 1.35, bauxite: 1.2, alum: 1.2 }, 3: { ev: 1.45, batt: 1.2, jewel: 1.4, gold: 1.2 }, 4: { copper: 1.3, lithium: 1.3, ev: 1.3, alum: 1.35, coal: 1.3 }, 5: { ev: 1.6, batt: 1.45, lithium: 1.35, chip: 1.6, jewel: 1.6, gold: 1.35, diamond: 1.4, rare: 1.3 } }))
     Object.assign(WANTS[+m], w);
 const SHIP_SLOTS = 3;
 const bigM = () => Math.max(...S.maps.map(m => MAPS[m].m));
@@ -1373,6 +1391,14 @@ function rebuild(i) { const q = S.dis.lost[i]; if (!q || !vacant(PLOT[q.id]) || 
     return false; const b = { k: q.k, l: q.l, v: q.v, fresh: 1 }; if (q.p)
     b.p = q.p; if (q.mgr)
     b.mgr = q.mgr; S.b[q.id] = b; startWork(b, rebuildCost(q)); S.dis.lost.splice(i, 1); return true; }
+/* ---- expeditions: unknown islands are found by sending a ship. Timed by CLOCK, so it sails on while the player is away ---- */
+const known = (m) => !MAPS[m].hide || S.maps.includes(m) || S.exp.known.includes(m);
+const knownMaps = () => Object.keys(MAPS).map(Number).filter(known);
+const exploreCost = (m) => Math.ceil(MAPS[m].cost * .1), exploreTime = (m) => MAPS[m].trip * 6e4;
+function explore(m) { if (!CLOCK.ready || S.exp.trip || !MAPS[m] || known(m) || !pay(exploreCost(m)))
+    return false; S.exp.trip = { m, from: S.map, at: CLOCK.now(), end: CLOCK.now() + exploreTime(m) }; return true; }
+function exploreStep() { const t = S.exp.trip; if (!t || !CLOCK.ready || CLOCK.now() < t.end)
+    return 0; S.exp.trip = null; S.exp.known = [...S.exp.known, t.m]; return t.m; }
 </script>
 <script>
 /* ---------- MATERIALS: textures are made in code; shaders add surface detail in world space ---------- */
@@ -2867,6 +2893,27 @@ const HQ = [
     },
 ];
 /* ---------- mines and rigs ---------- */
+/** Open pit: benches cut down through coloured rock, with a digger and a truck at work. */
+const pit = (c) => (g, l, s) => {
+    g.box(0, 0, 0, 14, .12, 14, c.ground);
+    const n = 3 + (l > 2 ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+        const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1);
+        for (const q of [-1, 1])
+            g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, c.rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, c.rock[i]);
+    }
+    g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, c.floor).cyl(-3, .1, -3, 1.1, 0, .9, c.ore, { n: 9 });
+    digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
+    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++)
+        g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? c.ore : c.rock[0], { n: 10 });
+    g.add('boxtruck', 5.6, .1, 2.6, 0, .72);
+    if (l > 1) {
+        strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a');
+        g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, c.ore, { n: 9 });
+    }
+    if (l > 3)
+        block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
+};
 /** A tracked excavator, facing +x. */
 const digger = (g, x, y, z, ry, s = 1) => g.at(x, y, z, ry, g => {
     for (const q of [-.75, .75])
@@ -2877,27 +2924,12 @@ const digger = (g, x, y, z, ry, s = 1) => g.at(x, y, z, ry, g => {
     g.box(3.7, .5, .3, .7, .75, .9, '#4a5053', { t: .7, bot: 1 });
 }, s);
 Object.assign(B, {
-    /* open pit: benches cut down through coloured rock, with a digger and a truck at work */
-    digcu(g, l, s) {
-        g.box(0, 0, 0, 14, .12, 14, '#9a7f5e');
-        const n = 3 + (l > 2 ? 1 : 0), rock = ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'];
-        for (let i = 0; i < n; i++) {
-            const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1);
-            for (const q of [-1, 1])
-                g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, rock[i]);
-        }
-        g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, '#6a4d3c').cyl(-3, .1, -3, 1.1, 0, .9, '#b8693d', { n: 9 });
-        digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
-        for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++)
-            g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? '#b8693d' : '#8c6a50', { n: 10 });
-        g.add('boxtruck', 5.6, .1, 2.6, 0, .72);
-        if (l > 1) {
-            strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a');
-            g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, '#b8693d', { n: 9 });
-        }
-        if (l > 3)
-            block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
-    },
+    digcu: pit({ ground: '#9a7f5e', rock: ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'], floor: '#6a4d3c', ore: '#b8693d' }),
+    digco: pit({ ground: '#75705f', rock: ['#26292b', '#34373a', '#5c574c', '#7c7566'], floor: '#1d2022', ore: '#2b2f32' }),
+    digba: pit({ ground: '#a8694a', rock: ['#8a3f2a', '#a4502f', '#b9653f', '#c98257'], floor: '#74321f', ore: '#b5573a' }),
+    digau: pit({ ground: '#8f8052', rock: ['#5f5138', '#77643f', '#927a4a', '#9b9468'], floor: '#4c4230', ore: '#d2a23a' }),
+    digre: pit({ ground: '#85907a', rock: ['#4f5a4c', '#667060', '#7f8a72', '#9a9f86'], floor: '#414b40', ore: '#7f9a78' }),
+    digdi: pit({ ground: '#dfe6ea', rock: ['#4d5a63', '#66747d', '#8595a0', '#e3eaee'], floor: '#3c4850', ore: '#a9cfdd' }),
     /* brine ponds that pale as they dry, a wellhead and piles of salt */
     digli(g, l, s) {
         g.box(0, 0, 0, 14, .12, 14, '#d8d2bd');
@@ -2949,6 +2981,52 @@ Object.assign(B, {
         _v.set(20, D + 10.4, -17).applyMatrix4(g.m);
         g.vents.push([_v.x, _v.y, _v.z]);
         g.box(9, D + .9, -5, 4, 2.6, 5, '#8f989a').box(9, D + .9, -1, 3, 1.8, 1.6, '#5b7d3f');
+    },
+    alumw(g, l) {
+        const h = 4.4 + l * .4;
+        g.box(0, 0, 0, 13.6, .1, 13.6, '#bdb9ab').box(-1.2, .1, -2, 10, .9, 8, '#8d8c84');
+        g.tex(SF.ribbed, () => g.box(-1.2, 1, -2, 9.8, h - 1, 7.8, '#a7b0b2'));
+        g.foot(-1.2, 0, -2, 10, 8);
+        saw(g, -1.2, h, -2, 9.8, 7.8, 3, '#7b878b');
+        for (const x of [-4, .6])
+            shutter(g, x, .1, 1.95, 2.5, 2.7);
+        for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++)
+            chimney(g, 5.2, -4.8 + i * 2.7, h + 3);
+        goodsStack(g, -5, 4.7, Math.min(9, 2 + l), '#c3cbcf');
+        g.cyl(4.6, .1, 4.8, 1.3, 0, 1.1, '#b5573a', { n: 10 }).cyl(2.2, .1, 5, 1, 0, .9, '#2b2f32', { n: 10 });
+    },
+    jewel(g, l, s) {
+        const f = 1 + (l > 2 ? 1 : 0);
+        block(g, [0, 0, -1, 9, 7.4], 1, 3.4, '#4a463f', SF.clad, (_, k) => k === 0 ? { n: 4, sill: .35, head: .8, pier: .5, door: 1, frame: '#b08d4a' } : k === 2 ? null : { n: 3, sill: .9, head: .8, pier: 1 });
+        let y = block(g, [0, 3.4, -1, 9, 7.4], f, 2.5, '#cfc6b2', SF.clad, () => ({ bay: 1.8, sill: .5, head: .4, pier: .7, frame: '#b08d4a' }));
+        cornice(g, 0, 3.3, -1, 9, 7.4, '#b8a06a', .16);
+        cornice(g, 0, y, -1, 9, 7.4, '#cfc6b2');
+        P.roof(g, 0, y + .38, -1, 9.4, 7.8, s, '#cfc6b2');
+        signboard(g, 0, 2.55, 2.82, 4.6, .7, '#23292c', s + 2, '#ffe2a0');
+        P.planter(g, -3.4, 5, 2);
+        P.planter(g, 3.4, 5, 2);
+        g.add('sedan', 0, .05, 5.8, 1.57, .7, '#23282c');
+    },
+    chipf(g, l) {
+        const h = 6 + l * .5;
+        g.box(0, 0, 0, 30, .1, 30, '#bdb9ab');
+        block(g, [-2, .1, -5, 23, 15], 2, h / 2, '#dfe2e0', SF.clad, (f, k) => f && k === 2 ? null : ({ bay: 2.4, sill: h / 2 - 1.4, head: .5, pier: .3 }));
+        g.box(-2, h, -5, 23.4, .4, 15.4, '#5a6062', { bot: 1 });
+        P.roof(g, -2, h + .4, -5, 23.2, 15.2, l, '#dfe2e0');
+        curtain(g, 5, .1, 4, 10, 4, 5.2, '#4a6a78', { ch: 2.6, cw: 1.2, fins: 1 });
+        g.box(5, 5.3, 4, 10.6, .3, 4.6, '#5a6062', { bot: 1 });
+        signboard(g, 5, 5.7, 5.6, 5.4, .9, '#1f5a48', l + 1);
+        for (let i = 0; i < 3 + l; i++) {
+            g.cyl(-11 + i * 2.6, h + .4, -8, .8, .8, 1.6, '#c3c9ca', { n: 14 }).cyl(-11 + i * 2.6, h + 2, -8, .62, .62, .1, '#3a4043', { n: 14 });
+        }
+        for (const x of [-10, -5.6])
+            shutter(g, x, .1, 2.6, 3.2, 3);
+        for (let i = 0; i < 3; i++)
+            g.cyl(12, .1, -10 + i * 4, 1.4, 1.4, 5, '#e3e6e3', { n: 18 }).dome(12, 5.1, -10 + i * 4, 1.4, .7, '#cfd4d2', { n: 18 });
+        for (let i = 0; i < 6; i++)
+            g.add('sedan', -11 + i * 3.2, .1, 11, 0, .75, pick(CCOL, i));
+        for (const x of [-13, 13])
+            P.tree(g, x, 13, .9);
     },
     battw(g, l) {
         const h = 4 + l * .4;
@@ -4084,16 +4162,17 @@ const THEME = {
     1: { g: '#6d9842', s: '#dcc48c', w: '#bdb7aa', tr: ['#57a63f', '#2f7d4f'] }, 2: { g: '#858d50', s: '#c7ac78', w: '#a9a49a', tr: ['#7f9c48', '#5d7a3a'] },
     3: { g: '#649558', s: '#d5c291', w: '#c4c0b7', tr: ['#479a58', '#2f7256'] }, 4: { g: '#769c50', s: '#d0b882', w: '#b0aea8', tr: ['#57a04f', '#3d7a46'] }, 5: { g: '#5c9b78', s: '#e0d2b2', w: '#cbc9c2', tr: ['#3fa078', '#d9789c'] },
     6: { g: '#4f8a3c', s: '#cdb784', w: '#b3ac9c', tr: ['#3f8f36', '#256b3c'] }, 7: { g: '#8b8a66', s: '#b9a68a', w: '#a8a59e', tr: ['#6d8a4a', '#4f6b3c'] }, 8: { g: '#c9ad6a', s: '#ead29a', w: '#c2b89e', tr: ['#8a9a44', '#6f7f34'] },
-    9: { g: '#9a7f5e', s: '#c39a72', w: '#b0a394', tr: ['#7a8a48', '#5d6f38'] }, 10: { g: '#cfc9b4', s: '#e8e2cf', w: '#c9c5b8', tr: ['#8f9a68', '#737f4e'] }, 11: { g: '#6f8f5a', s: '#cdbd95', w: '#aeb0ac', tr: ['#5f9048', '#477a42'] }
+    9: { g: '#9a7f5e', s: '#c39a72', w: '#b0a394', tr: ['#7a8a48', '#5d6f38'] }, 10: { g: '#cfc9b4', s: '#e8e2cf', w: '#c9c5b8', tr: ['#8f9a68', '#737f4e'] }, 11: { g: '#6f8f5a', s: '#cdbd95', w: '#aeb0ac', tr: ['#5f9048', '#477a42'] },
+    12: { g: '#6b7058', s: '#8c8676', w: '#97958f', tr: ['#5b7a42', '#42603a'] }, 13: { g: '#a5684a', s: '#cf9870', w: '#b8a596', tr: ['#7a8a42', '#5b7036'] }, 14: { g: '#7c8a52', s: '#d2b878', w: '#b5aa94', tr: ['#6d8f42', '#4c7238'] }, 15: { g: '#7e8f78', s: '#c4bfa4', w: '#aeb0a6', tr: ['#6a8a66', '#4d7054'] }, 16: { g: '#e6ecf0', s: '#cfd9de', w: '#c2cacf', tr: ['#8fa79c', '#6d8a80'] }
 };
 for (const k in THEME) {
     const t = THEME[k];
-    surfOf(SF.grass, t.g);
+    surfOf(k === '16' ? SF.sand : SF.grass, t.g);
     surfOf(SF.sand, t.s);
     surfOf(SF.paving, t.w);
 }
 /* leaves: the Python meshes are one green, so each island nudges it with a per-tree tint */
-const LEAF = { 1: '#ffffff', 2: '#e6dcae', 3: '#dff2e4', 4: '#f0f0d8', 5: '#d6f5ea', 6: '#c8e6b0', 7: '#dcd8c0', 8: '#e8dc9a', 9: '#dccfa0', 10: '#e4dfc0', 11: '#e2ead8' };
+const LEAF = { 1: '#ffffff', 2: '#e6dcae', 3: '#dff2e4', 4: '#f0f0d8', 5: '#d6f5ea', 6: '#c8e6b0', 7: '#dcd8c0', 8: '#e8dc9a', 9: '#dccfa0', 10: '#e4dfc0', 11: '#e2ead8', 12: '#c9ccb0', 13: '#e0c8a0', 14: '#dcdcae', 15: '#cfdcc8', 16: '#dfeaf0' };
 const HAZE = new THREE.Color('#b9d6e8'), DUSK = new THREE.Color('#eea57d'), NIGHTC = new THREE.Color('#14233f');
 const sky = new THREE.Color;
 function initWorld(canvas) {
@@ -4533,7 +4612,7 @@ function loadMap(id) {
     lampSet(w, lamps, i => along[i]);
     // neighbour islands on the horizon
     w.isles = [];
-    Object.keys(MAPS).map(Number).filter(m => m !== id).forEach((m, i) => {
+    knownMaps().filter(m => m !== id).slice(0, 10).forEach((m, i) => {
         const a = -2.85 + i * .3, q = new Geo, t = THEME[m];
         q.cyl(0, -2, 0, 46, 38, 3, t.s, { n: 14 }).cyl(0, 1, 0, 37, 33, 2, t.g, { n: 14 });
         for (let j = 0; j < 16; j++) {
@@ -6168,7 +6247,7 @@ const V = {
             h += `<div class="box"><p style="margin:0">No goods yet. Buy cheap in one city and sell dear in another, or build a farm or timber camp.</p><div class="act">${btn('open|build|Industry', 'Open industry buildings', null, 'alt')}</div></div>`;
         if (tab === 'My goods') {
             h += mine.length ? amount + mine.map(g => {
-                const q = sendable(g, frac), m = made(g), u = used(g), best = Object.keys(MAPS).map(Number).filter(x => S.maps.includes(x) || GOODS[g].export).sort((x, y) => sellAt(y, g) - sellAt(x, g))[0], tog = (key, on, label) => `<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
+                const q = sendable(g, frac), m = made(g), u = used(g), best = knownMaps().filter(x => S.maps.includes(x) || GOODS[g].export).sort((x, y) => sellAt(y, g) - sellAt(x, g))[0], tog = (key, on, label) => `<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
                 return `<div class="good"><div class="top"><h3>${dot(g)}${GOODS[g].n}</h3><b class="num">${num(Math.floor(have(g)))} <small>/ ${num(cap)}</small></b></div><i class="bar"><i style="width:${Math.min(100, have(g) / cap * 100)}%"></i></i>
       <p>${m ? `Made <b class="num">${num(m)}/s</b>` : ''}${m && u ? ' · ' : ''}${u ? `Used <b class="num">${num(u)}/s</b>` : ''}</p>
       <button class="b ${q && free ? '' : 'off'}" data-a="sellg|${best}|${g}|${frac}">${q ? `Sell ${num(q)} to ${MAPS[best].n}<small class="num">about ${fmt(q * sellAt(best, g))}</small>` : 'Nothing to sell yet'}</button>
@@ -6209,7 +6288,7 @@ const V = {
 function exportList(g) {
     const q = Math.floor(Math.min(have(g), stockCap() / 2)), free = S.orders.length < shipSlots();
     return `<h3 class="sec">Sell to other states</h3><p class="note" style="margin:0 0 8px">${q ? `${num(q)} ${GOODS[g].n.toLowerCase()} ready to ship.` : `No ${GOODS[g].n.toLowerCase()} in storage yet.`} ${S.orders.length} of ${shipSlots()} shipments busy.</p>` +
-        Object.keys(MAPS).map(Number).filter(m => m !== S.map).map(m => `<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m, g))} each</small></span><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('');
+        knownMaps().filter(m => m !== S.map).map(m => `<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m, g))} each</small></span><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('');
 }
 const LEV = ['Easy', 'Standard', 'Tough'];
 let tradeQty = 1;
@@ -8391,7 +8470,7 @@ HOOKS.push(dt => {
 <script>
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
 /* where each island lies: latitude, longitude in degrees */
-const WHERE = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22] };
+const WHERE = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22], 12: [18, 104], 13: [-22, 122], 14: [10, 152], 15: [-20, -150], 16: [46, -112] };
 const GR = 10, GL = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)); };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -8403,8 +8482,8 @@ const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v 
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m) {
     const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25;
-    const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
+    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, digK = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
+    const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
     for (let i = 0; i <= N; i++)
         for (let j = 0; j <= K; j++) {
             const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
@@ -8515,6 +8594,15 @@ function islandMesh(m) {
         for (const [x, z] of [[-34, -30], [6, -44], [42, -24]])
             put(x, z, g => B.rig(g, 3, 1), .8);
     }
+    if (digK[m]) {
+        put(-9, 0, g => B[digK[m]](g, 5, 0));
+        put(9, 5, g => B[digK[m]](g, 3, 1));
+        put(1, -16, g => B[digK[m]](g, 2, 2));
+        for (let i = 0; i < 9; i++) {
+            const a = i * .7, q = 22 + i % 3 * 1.5;
+            m === 16 || m === 14 ? P.pine(w, Math.cos(a) * q, Math.sin(a) * q, 1.9) : P.tree(w, Math.cos(a) * q, Math.sin(a) * q, 1.5);
+        }
+    }
     const s = w.mesh(false, false);
     s.scale.setScalar(.031);
     s.position.copy(up).multiplyScalar(GR + .035);
@@ -8581,7 +8669,7 @@ function globeBuild() {
     GL.sun = new THREE.DirectionalLight('#fff0d8', 3);
     sc.add(GL.sun, GL.sun.target, new THREE.HemisphereLight('#cfe2ff', '#6f7f8c', 1.15));
     const isles = Object.keys(WHERE).map(m => { const v = onGlobe(+m); return new THREE.Vector4(v.x, v.y, v.z, 1.5); }), sunDir = GL.sunDir = { value: new THREE.Vector3(1, 1, 1) };
-    const sphere = (r, frag, o = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[11];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<11;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m; };
+    const sphere = (r, frag, o = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[16];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<16;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m; };
     sphere(GR, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);
     float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);
     vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),smoothstep(.05,-.28,near)*.5);
@@ -8607,8 +8695,25 @@ function globeBuild() {
         g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
         sc.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, toneMapped: false })));
     }
+    GL.isle = {};
     for (const m of Object.keys(WHERE))
-        sc.add(islandMesh(+m));
+        sc.add(GL.isle[m] = islandMesh(+m));
+    // unexplored islands lie under a bank of fog
+    GL.fog = {};
+    for (const m of Object.keys(WHERE).map(Number))
+        if (MAPS[m].hide) {
+            const u = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u), f = new THREE.Group;
+            for (let i = 0; i < 16; i++) {
+                const a = i * 2.4, r = 1.5 * Math.sqrt(i / 16), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#dfe8ee', transparent: true, opacity: .85, depthWrite: false }));
+                s.position.set(Math.cos(a) * r, .22 + (i % 3) * .06, Math.sin(a) * r);
+                s.scale.setScalar(1.7 + i % 4 * .25);
+                f.add(s);
+            }
+            f.position.copy(u).multiplyScalar(GR);
+            f.quaternion.copy(q);
+            sc.add(f);
+            GL.fog[m] = f;
+        }
     GL.lane = new THREE.Group;
     GL.fleet = new THREE.Group;
     GL.tags = new THREE.Group;
@@ -8627,10 +8732,13 @@ function voyages() {
     const v = [], r = S.sea.raid;
     S.orders.forEach((o, i) => { const a = o.from || 1, b = o.m === a ? (a === 1 ? 6 : 1) : o.m; v.push({ key: 'o' + i + a + b, a, b, k: 1 - o.left / o.total, col: GOODS[o.g].c, own: 0, raid: !!o.held }); });
     units.filter(u => u.mode === 'ship').slice(0, 8).forEach((u, i) => { const [a, b] = homeTo(i), f = u.t / u.def.t, back = f > .5, hit = !!r && r.kind === 'fleet' && r.key === u.key; v.push({ key: 'u' + u.key + a + b, a: back ? b : a, b: back ? a : b, k: hit ? .5 : (f * 2) % 1, col: CARGO[S.cargo.ship].c, own: 1, raid: hit }); });
+    const e = S.exp.trip;
+    if (e && CLOCK.ready)
+        v.push({ key: 'x' + e.m, a: e.from === e.m ? 1 : e.from, b: e.m, k: Math.min(1, (CLOCK.now() - e.at) / (e.end - e.at)), col: '#e8e4da', own: 1, raid: false });
     return v;
 }
 function globeSync(t) {
-    const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + S.sea.scan + satCount() + S.deep.st;
+    const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + S.sea.scan + satCount() + S.deep.st + S.exp.known.join();
     if (sig !== GL.lanes) {
         GL.lanes = sig;
         const wipe = (g) => { while (g.children.length) {
@@ -8656,7 +8764,12 @@ function globeSync(t) {
         while (GL.tags.children.length)
             GL.tags.remove(GL.tags.children[0]);
         for (const m of Object.keys(WHERE).map(Number)) {
-            const open_ = S.maps.includes(m), s = sprite('globe' + m + open_, [MAPS[m].n, m === S.map ? 'You are here' : open_ ? 'Open' : fmt(MAPS[m].cost)], open_ ? '#12805a' : '#16343c', '#fff', .92);
+            const open_ = S.maps.includes(m), seen_ = known(m);
+            if (GL.fog[m]) {
+                GL.fog[m].visible = !seen_;
+                GL.isle[m].visible = seen_;
+            }
+            const s = sprite('globe' + m + open_ + seen_ + (m === S.map), !seen_ ? ['Unknown island', 'Explore'] : [MAPS[m].n, m === S.map ? 'You are here' : open_ ? 'Open' : fmt(MAPS[m].cost)], open_ ? '#12805a' : seen_ ? '#16343c' : '#6a4a1f', '#fff', .92);
             s.material = s.material.clone();
             s.material.depthTest = false;
             s.material.transparent = true;
@@ -8849,6 +8962,14 @@ function globeTap(x, y) {
         ACT.isle(best);
 }
 /* ---------- the panel under the globe ---------- */
+LIVE.trip = () => S.exp.trip && CLOCK.ready ? dur((S.exp.trip.end - CLOCK.now()) / 1000) : '';
+/* the panel for an island nobody has charted yet */
+function unknownPage(m) {
+    const e = S.exp.trip, here = e && e.m === m;
+    return { t: 'Unknown island', s: 'Not explored', h: `${raidCard()}${islandChips(m)}<p>Sailors tell of land under the fog here. Send an expedition to find out what lies in its ground.</p>${here ? `<div class="box good"><div class="top"><h3>Expedition at sea</h3><b>${live('trip')}</b></div><p>It sails on while you are away.</p></div>` : e ? '<p class="note">Your expedition ship is busy at another island.</p>' : `<div class="st"><div>Voyage<b>${dur(exploreTime(m) / 1000)}</b></div><div>Cost<b class="num">${fmt(exploreCost(m))}</b></div></div>`}`,
+        f: here ? '<button class="b off" data-a="say|The expedition is on its way">On the way</button>' : e ? '<button class="b off" data-a="say|One expedition at a time">Ship is busy</button>' : !CLOCK.ready ? '<button class="b off" data-a="say|Connect to the internet to explore">Needs the server time</button>' : btn('explore|' + m, 'Send expedition', exploreCost(m)) };
+}
+const islandChips = (m) => `<div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${known(+i) ? (S.maps.includes(+i) ? '' : '🔒 ') + MAPS[i].n : '❔ Unknown'}</button>`).join('')}</div>`;
 LIVE.raid = () => S.sea.raid ? clock(S.sea.raid.end - S.t) : '0:00';
 const districtList = () => `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>`; }).join('');
 function raidCard() {
@@ -8859,12 +8980,15 @@ function raidCard() {
     return `<div class="box bad"><div class="top"><h3>☠️ Pirates!</h3><b>${live('raid')}</b></div><p>${what}. If you do nothing they take ${fmt(r.loss)}.</p><div class="act" style="display:grid;gap:8px">${btn('raid|pay', 'Pay the ransom', r.ransom)}<button class="b alt" data-a="raid|fight">Fight them off<small>${Math.round(fightOdds() * 100)}% chance. Lose and ${fmt(r.loss * 2)} is gone</small></button></div></div>`;
 }
 V.map = () => {
-    const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map, M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l) => l.map(g => GOODS[g].n).join(', ');
+    const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map;
+    if (!known(m))
+        return unknownPage(m);
+    const M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l) => l.map(g => GOODS[g].n).join(', ');
     const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
     const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
     const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
     return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${raidCard()}
-    <div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${S.maps.includes(+i) ? '' : '🔒 '}${MAPS[i].n}</button>`).join('')}</div>
+    ${islandChips(m)}
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
@@ -8878,6 +9002,7 @@ Object.assign(ACT, {
     } },
     sail: m => { if (!GL.on || calm)
         return baseSail(m); sfx.tap(); GL.fly = { m: +m, t: 0 }; ui.a = +m; },
+    explore: m => { const c = exploreCost(+m); spend(explore(+m), c, () => { sfx.big(); toast('The expedition has set sail', 'good'); }); },
     scan: () => { const n = SCANS[S.sea.scan + 1]; if (n)
         spend(buyScan(), n.cost, () => { sfx.big(); toast(n.n + ' is watching the sea', 'good'); }); },
     raid: how => { const r = S.sea.raid; if (how === 'pay' && r && S.cash < r.ransom)
@@ -8896,6 +9021,14 @@ function raidNews(r) {
 let raidSeen = false, seaWait = 0;
 HOOKS.push(dt => {
     globeSwitch();
+    const land = exploreStep();
+    if (land) {
+        sfx.big();
+        toast(`Discovered: ${MAPS[land].n}! Open Map`, 'good');
+        save();
+        if (ui && ui.v === 'map')
+            redraw();
+    }
     seaWait += dt;
     if (seaWait > .5) {
         seaWait = 0;

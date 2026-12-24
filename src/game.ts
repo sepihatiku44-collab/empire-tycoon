@@ -104,7 +104,7 @@ const V={
   const amount=`<div class="qty"><span>Amount</span>${[[.25,'¼'],[.5,'½'],[1,'All']].map(([v,l])=>`<button data-a="qty|${v}" aria-pressed="${v===frac}">${l}</button>`).join('')}</div>`;
   let h=tabs;
   if(!ids.length&&!mine.length&&tab!=='Shipments')h+=`<div class="box"><p style="margin:0">No goods yet. Buy cheap in one city and sell dear in another, or build a farm or timber camp.</p><div class="act">${btn('open|build|Industry','Open industry buildings',null,'alt')}</div></div>`;
-  if(tab==='My goods'){h+=mine.length?amount+mine.map(g=>{const q=sendable(g,frac),m=made(g),u=used(g),best=Object.keys(MAPS).map(Number).filter(x=>S.maps.includes(x)||GOODS[g].export).sort((x,y)=>sellAt(y,g)-sellAt(x,g))[0],tog=(key,on,label)=>`<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
+  if(tab==='My goods'){h+=mine.length?amount+mine.map(g=>{const q=sendable(g,frac),m=made(g),u=used(g),best=knownMaps().filter(x=>S.maps.includes(x)||GOODS[g].export).sort((x,y)=>sellAt(y,g)-sellAt(x,g))[0],tog=(key,on,label)=>`<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
      return`<div class="good"><div class="top"><h3>${dot(g)}${GOODS[g].n}</h3><b class="num">${num(Math.floor(have(g)))} <small>/ ${num(cap)}</small></b></div><i class="bar"><i style="width:${Math.min(100,have(g)/cap*100)}%"></i></i>
       <p>${m?`Made <b class="num">${num(m)}/s</b>`:''}${m&&u?' · ':''}${u?`Used <b class="num">${num(u)}/s</b>`:''}</p>
       <button class="b ${q&&free?'':'off'}" data-a="sellg|${best}|${g}|${frac}">${q?`Sell ${num(q)} to ${MAPS[best].n}<small class="num">about ${fmt(q*sellAt(best,g))}</small>`:'Nothing to sell yet'}</button>
@@ -128,7 +128,7 @@ const V={
 /* finished products can be sold to any state straight from the factory, opened or not */
 function exportList(g){const q=Math.floor(Math.min(have(g),stockCap()/2)),free=S.orders.length<shipSlots();
  return`<h3 class="sec">Sell to other states</h3><p class="note" style="margin:0 0 8px">${q?`${num(q)} ${GOODS[g].n.toLowerCase()} ready to ship.`:`No ${GOODS[g].n.toLowerCase()} in storage yet.`} ${S.orders.length} of ${shipSlots()} shipments busy.</p>`+
-  Object.keys(MAPS).map(Number).filter(m=>m!==S.map).map(m=>`<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m,g))} each</small></span><button class="b ${q&&free?'':'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('')}
+  knownMaps().filter(m=>m!==S.map).map(m=>`<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m,g))} each</small></span><button class="b ${q&&free?'':'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('')}
 const LEV=['Easy','Standard','Tough'];
 let tradeQty=1;
 function contracts(){if(!fleetRate())return`<p style="margin-bottom:12px">Clients only sign with companies that can deliver. Buy a vehicle, train or ship and offers will arrive.</p><button class="b" data-a="lg|Fleet">See vehicles</button>`;

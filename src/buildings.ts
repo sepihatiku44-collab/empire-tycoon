@@ -314,21 +314,27 @@ const HQ: ((g: Geo) => void)[] = [
 ];
 
 /* ---------- mines and rigs ---------- */
+/** Open pit: benches cut down through coloured rock, with a digger and a truck at work. */
+const pit = (c: { ground: string; rock: string[]; floor: string; ore: string }) => (g: Geo, l: number, s: number) => {
+    g.box(0, 0, 0, 14, .12, 14, c.ground); const n = 3 + (l > 2 ? 1 : 0);
+    for (let i = 0; i < n; i++) { const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1); for (const q of [-1, 1]) g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, c.rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, c.rock[i]) }
+    g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, c.floor).cyl(-3, .1, -3, 1.1, 0, .9, c.ore, { n: 9 }); digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
+    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++) g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? c.ore : c.rock[0], { n: 10 });
+    g.add('boxtruck', 5.6, .1, 2.6, 0, .72); if (l > 1) { strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a'); g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, c.ore, { n: 9 }) }
+    if (l > 3) block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
+};
 /** A tracked excavator, facing +x. */
 const digger = (g: Geo, x: number, y: number, z: number, ry: number, s = 1) => g.at(x, y, z, ry, g => {
   for (const q of [-.75, .75]) g.box(0, 0, q, 2.7, .55, .5, '#2b2f31'); g.box(0, .55, 0, 1, .25, 1, '#3a4043').box(-.3, .8, 0, 2.1, .95, 1.7, '#d09a2a').box(-1.1, .85, 0, .5, .8, 1.5, '#4a5053').box(.45, .8, -.45, .95, 1.4, .75, '#d09a2a', { t: .85 }).box(.6, 1.25, -.45, .8, .75, .78, '#a9c4cc', { m: 'glass' });
   strut(g, [.6, 1.3, .3], [2.7, 3, .3], .32, '#d09a2a'); strut(g, [2.7, 3, .3], [3.8, 1.2, .3], .25, '#d09a2a'); g.box(3.7, .5, .3, .7, .75, .9, '#4a5053', { t: .7, bot: 1 });
 }, s);
 Object.assign(B, {
-  /* open pit: benches cut down through coloured rock, with a digger and a truck at work */
-  digcu(g: Geo, l: number, s: number) {
-    g.box(0, 0, 0, 14, .12, 14, '#9a7f5e'); const n = 3 + (l > 2 ? 1 : 0), rock = ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'];
-    for (let i = 0; i < n; i++) { const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1); for (const q of [-1, 1]) g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, rock[i]) }
-    g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, '#6a4d3c').cyl(-3, .1, -3, 1.1, 0, .9, '#b8693d', { n: 9 }); digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
-    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++) g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? '#b8693d' : '#8c6a50', { n: 10 });
-    g.add('boxtruck', 5.6, .1, 2.6, 0, .72); if (l > 1) { strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a'); g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, '#b8693d', { n: 9 }) }
-    if (l > 3) block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
-  },
+  digcu: pit({ ground: '#9a7f5e', rock: ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'], floor: '#6a4d3c', ore: '#b8693d' }),
+  digco: pit({ ground: '#75705f', rock: ['#26292b', '#34373a', '#5c574c', '#7c7566'], floor: '#1d2022', ore: '#2b2f32' }),
+  digba: pit({ ground: '#a8694a', rock: ['#8a3f2a', '#a4502f', '#b9653f', '#c98257'], floor: '#74321f', ore: '#b5573a' }),
+  digau: pit({ ground: '#8f8052', rock: ['#5f5138', '#77643f', '#927a4a', '#9b9468'], floor: '#4c4230', ore: '#d2a23a' }),
+  digre: pit({ ground: '#85907a', rock: ['#4f5a4c', '#667060', '#7f8a72', '#9a9f86'], floor: '#414b40', ore: '#7f9a78' }),
+  digdi: pit({ ground: '#dfe6ea', rock: ['#4d5a63', '#66747d', '#8595a0', '#e3eaee'], floor: '#3c4850', ore: '#a9cfdd' }),
   /* brine ponds that pale as they dry, a wellhead and piles of salt */
   digli(g: Geo, l: number, s: number) {
     g.box(0, 0, 0, 14, .12, 14, '#d8d2bd'); const col = ['#3f8f96', '#5fa9a6', '#8fc3b4', '#c9d6bf'], n = Math.min(6, 2 + l);
@@ -348,6 +354,19 @@ Object.assign(B, {
     for (let i = 0; i < Math.min(4, 1 + l); i++) g.cyl(-7.6 + i * 3.4, D + .9, 7.6, 1.35, 1.35, 3 + l * .2, '#dfe2df', { n: 18 }).cyl(-7.6 + i * 3.4, D + 3.9 + l * .2, 7.6, 1.4, .3, .5, '#9aa1a3', { n: 18 });
     for (const z of [2.6, 3.4]) strut(g, [-8, D + 1.7, z], [8, D + 1.7, z], .28, '#5b7d3f'); g.cyl(8.6, D + .9, 7, .7, .6, 5, '#c79a2e', { n: 12 }); strut(g, [8.6, D + 5.7, 7], [17, D + 12, 11], .45, '#c79a2e'); strut(g, [8.6, D + 8.4, 7], [17, D + 12, 11], .1, '#4d565a'); g.box(8.6, D + 5.6, 7, 1.8, 1.4, 1.8, '#d3d6d2').box(17, D + 6, 11, .06, 6, .06, '#2b2f31');
     strut(g, [11, D + 1, -10], [20, D + 8, -17], .5, '#7d8486'); strut(g, [11, D + 2.6, -10], [20, D + 8, -17], .16, '#7d8486'); g.cyl(20, D + 8, -17, .35, 0, 2.6, '#ff9a3a', { n: 8, m: 'light' }); _v.set(20, D + 10.4, -17).applyMatrix4(g.m); g.vents.push([_v.x, _v.y, _v.z]); g.box(9, D + .9, -5, 4, 2.6, 5, '#8f989a').box(9, D + .9, -1, 3, 1.8, 1.6, '#5b7d3f');
+  },
+  alumw(g: Geo, l: number) {
+    const h = 4.4 + l * .4; g.box(0, 0, 0, 13.6, .1, 13.6, '#bdb9ab').box(-1.2, .1, -2, 10, .9, 8, '#8d8c84'); g.tex(SF.ribbed, () => g.box(-1.2, 1, -2, 9.8, h - 1, 7.8, '#a7b0b2')); g.foot(-1.2, 0, -2, 10, 8); saw(g, -1.2, h, -2, 9.8, 7.8, 3, '#7b878b'); for (const x of [-4, .6]) shutter(g, x, .1, 1.95, 2.5, 2.7);
+    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++) chimney(g, 5.2, -4.8 + i * 2.7, h + 3); goodsStack(g, -5, 4.7, Math.min(9, 2 + l), '#c3cbcf'); g.cyl(4.6, .1, 4.8, 1.3, 0, 1.1, '#b5573a', { n: 10 }).cyl(2.2, .1, 5, 1, 0, .9, '#2b2f32', { n: 10 });
+  },
+  jewel(g: Geo, l: number, s: number) {
+    const f = 1 + (l > 2 ? 1 : 0); block(g, [0, 0, -1, 9, 7.4], 1, 3.4, '#4a463f', SF.clad, (_, k) => k === 0 ? { n: 4, sill: .35, head: .8, pier: .5, door: 1, frame: '#b08d4a' } : k === 2 ? null : { n: 3, sill: .9, head: .8, pier: 1 }); let y = block(g, [0, 3.4, -1, 9, 7.4], f, 2.5, '#cfc6b2', SF.clad, () => ({ bay: 1.8, sill: .5, head: .4, pier: .7, frame: '#b08d4a' }));
+    cornice(g, 0, 3.3, -1, 9, 7.4, '#b8a06a', .16); cornice(g, 0, y, -1, 9, 7.4, '#cfc6b2'); P.roof(g, 0, y + .38, -1, 9.4, 7.8, s, '#cfc6b2'); signboard(g, 0, 2.55, 2.82, 4.6, .7, '#23292c', s + 2, '#ffe2a0'); P.planter(g, -3.4, 5, 2); P.planter(g, 3.4, 5, 2); g.add('sedan', 0, .05, 5.8, 1.57, .7, '#23282c');
+  },
+  chipf(g: Geo, l: number) {
+    const h = 6 + l * .5; g.box(0, 0, 0, 30, .1, 30, '#bdb9ab'); block(g, [-2, .1, -5, 23, 15], 2, h / 2, '#dfe2e0', SF.clad, (f, k) => f && k === 2 ? null : ({ bay: 2.4, sill: h / 2 - 1.4, head: .5, pier: .3 })); g.box(-2, h, -5, 23.4, .4, 15.4, '#5a6062', { bot: 1 }); P.roof(g, -2, h + .4, -5, 23.2, 15.2, l, '#dfe2e0');
+    curtain(g, 5, .1, 4, 10, 4, 5.2, '#4a6a78', { ch: 2.6, cw: 1.2, fins: 1 }); g.box(5, 5.3, 4, 10.6, .3, 4.6, '#5a6062', { bot: 1 }); signboard(g, 5, 5.7, 5.6, 5.4, .9, '#1f5a48', l + 1); for (let i = 0; i < 3 + l; i++) { g.cyl(-11 + i * 2.6, h + .4, -8, .8, .8, 1.6, '#c3c9ca', { n: 14 }).cyl(-11 + i * 2.6, h + 2, -8, .62, .62, .1, '#3a4043', { n: 14 }) }
+    for (const x of [-10, -5.6]) shutter(g, x, .1, 2.6, 3.2, 3); for (let i = 0; i < 3; i++) g.cyl(12, .1, -10 + i * 4, 1.4, 1.4, 5, '#e3e6e3', { n: 18 }).dome(12, 5.1, -10 + i * 4, 1.4, .7, '#cfd4d2', { n: 18 }); for (let i = 0; i < 6; i++) g.add('sedan', -11 + i * 3.2, .1, 11, 0, .75, pick(CCOL, i)); for (const x of [-13, 13]) P.tree(g, x, 13, .9);
   },
   battw(g: Geo, l: number) {
     const h = 4 + l * .4; g.box(0, 0, 0, 13.6, .1, 13.6, '#bdb9ab'); block(g, [-1.4, .1, -2, 9.6, 7.8], 1, h, '#c9cecc', SF.clad, (_, s) => ({ bay: 1.9, sill: h - 1.7, head: .6, pier: .4 })); g.box(-1.4, h - .1, -2, 9.9, .35, 8.1, '#3f6b57', { bot: 1 }); P.roof(g, -1.4, h + .25, -2, 9.8, 8, l, '#c9cecc'); for (const x of [-4, .6]) shutter(g, x, .1, 1.98, 2.3, 2.3);

@@ -1,6 +1,6 @@
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
 /* where each island lies: latitude, longitude in degrees */
-const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22] };
+const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22], 12: [18, 104], 13: [-22, 122], 14: [10, 152], 15: [-20, -150], 16: [46, -112] };
 const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -13,8 +13,8 @@ const n2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m: number) {
   const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25;
-  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
+  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, digK: Record<number, string> = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
+  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) {
     const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
     const inland = Math.max(0, 1 - k), hill = n2(x * 2.6 + m * 7, z * 2.6) * .65 + n2(x * 6 + 3, z * 6 + m) * .35, ridge = Math.pow(Math.max(0, hill - .25), 1.3);
@@ -38,6 +38,7 @@ function islandMesh(m: number) {
   if (m === 9) { put(-9, -2, g => B.digcu(g, 5, 0)); put(10, 6, g => B.digcu(g, 3, 1)); put(2, -16, g => B.digcu(g, 2, 1)); wood(7, 22, 27) }
   if (m === 10) { put(-9, 0, g => B.digli(g, 5, 0)); put(8, 4, g => B.digli(g, 4, 1)); put(0, -16, g => B.digli(g, 3, 1)); put(1, 17, g => B.digli(g, 3, 2)) }
   if (m === 11) { put(0, 0, g => B.ware(g, 3, 1)); wood(6, 8, 13, 1.4); for (const [x, z] of [[-34, -30], [6, -44], [42, -24]]) put(x, z, g => B.rig(g, 3, 1), .8) }
+  if (digK[m]) { put(-9, 0, g => B[digK[m]](g, 5, 0)); put(9, 5, g => B[digK[m]](g, 3, 1)); put(1, -16, g => B[digK[m]](g, 2, 2)); for (let i = 0; i < 9; i++) { const a = i * .7, q = 22 + i % 3 * 1.5; m === 16 || m === 14 ? P.pine(w, Math.cos(a) * q, Math.sin(a) * q, 1.9) : P.tree(w, Math.cos(a) * q, Math.sin(a) * q, 1.5) } }
   const s = w.mesh(false, false); s.scale.setScalar(.031); s.position.copy(up).multiplyScalar(GR + .035); s.quaternion.copy(q); o.add(s);
   return o;
 }
@@ -75,7 +76,7 @@ function globeBuild() {
   GL.cam = new THREE.PerspectiveCamera(32, 1, .5, 400);
   GL.sun = new THREE.DirectionalLight('#fff0d8', 3); sc.add(GL.sun, GL.sun.target, new THREE.HemisphereLight('#cfe2ff', '#6f7f8c', 1.15));
   const isles = Object.keys(WHERE).map(m => { const v = onGlobe(+m); return new THREE.Vector4(v.x, v.y, v.z, 1.5) }), sunDir = GL.sunDir = { value: new THREE.Vector3(1, 1, 1) };
-  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[11];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<11;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m };
+  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[16];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<16;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m };
   sphere(GR, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);
     float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);
     vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),smoothstep(.05,-.28,near)*.5);
@@ -90,7 +91,9 @@ function globeBuild() {
     float lit=.12+1.*max(dot(n,sun)*.9+.1,0.);gl_FragColor=vec4(vec3(lit)*vec3(1.,.99,.97),d*.86);\n#include <colorspace_fragment>\n}`, { transparent: true, depthWrite: false });
   sphere(GR + 1.5, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);float f=pow(max(0.,dot(-n,v)),2.6)*3.2;float day=smoothstep(-.4,.5,dot(n,sun));gl_FragColor=vec4(vec3(.25,.55,1.)*f*day,1.);}`, { side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
   { const s: number[] = [], c: number[] = []; for (let i = 0; i < 1400; i++) { const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z), b = .3 + Math.random() ** 4 * .9; s.push(r * Math.cos(a) * 180, z * 180, r * Math.sin(a) * 180); c.push(b, b * .97, b * (.9 + Math.random() * .25)) } const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); sc.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, toneMapped: false }))) }
-  for (const m of Object.keys(WHERE)) sc.add(islandMesh(+m));
+  GL.isle = {}; for (const m of Object.keys(WHERE)) sc.add(GL.isle[m] = islandMesh(+m));
+  // unexplored islands lie under a bank of fog
+  GL.fog = {}; for (const m of Object.keys(WHERE).map(Number)) if ((MAPS as any)[m].hide) { const u = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u), f = new THREE.Group; for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1.5 * Math.sqrt(i / 16), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#dfe8ee', transparent: true, opacity: .85, depthWrite: false })); s.position.set(Math.cos(a) * r, .22 + (i % 3) * .06, Math.sin(a) * r); s.scale.setScalar(1.7 + i % 4 * .25); f.add(s) } f.position.copy(u).multiplyScalar(GR); f.quaternion.copy(q); sc.add(f); GL.fog[m] = f }
   GL.lane = new THREE.Group; GL.fleet = new THREE.Group; GL.tags = new THREE.Group; GL.sats = new THREE.Group; sc.add(GL.lane, GL.fleet, GL.tags, GL.sats);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.62, 1.74, 64), new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); GL.ring = ring; sc.add(ring);
   const alarm = GL.alarm = new THREE.Mesh(new THREE.RingGeometry(.46, .54, 48), new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); alarm.visible = false; sc.add(alarm);
@@ -102,16 +105,17 @@ function voyages() {
   const v: { key: string; a: number; b: number; k: number; col: string; own: number; raid: boolean }[] = [], r = S.sea.raid;
   S.orders.forEach((o, i) => { const a = o.from || 1, b = o.m === a ? (a === 1 ? 6 : 1) : o.m; v.push({ key: 'o' + i + a + b, a, b, k: 1 - o.left / o.total, col: GOODS[o.g].c, own: 0, raid: !!o.held }) });
   units.filter(u => u.mode === 'ship').slice(0, 8).forEach((u, i) => { const [a, b] = homeTo(i), f = u.t / u.def.t, back = f > .5, hit = !!r && r.kind === 'fleet' && r.key === u.key; v.push({ key: 'u' + u.key + a + b, a: back ? b : a, b: back ? a : b, k: hit ? .5 : (f * 2) % 1, col: CARGO[S.cargo.ship].c, own: 1, raid: hit }) });
+  const e = S.exp.trip; if (e && CLOCK.ready) v.push({ key: 'x' + e.m, a: e.from === e.m ? 1 : e.from, b: e.m, k: Math.min(1, (CLOCK.now() - e.at) / (e.end - e.at)), col: '#e8e4da', own: 1, raid: false });
   return v;
 }
 function globeSync(t: number) {
-  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + S.sea.scan + satCount() + S.deep.st;
+  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + S.sea.scan + satCount() + S.deep.st + S.exp.known.join();
   if (sig !== GL.lanes) {
     GL.lanes = sig; const wipe = (g: any) => { while (g.children.length) { const c = g.children[0]; free(c) } }; wipe(GL.lane);
     const drawn = new Set<string>; for (const q of v) { const k = Math.min(q.a, q.b) + '-' + Math.max(q.a, q.b); if (!drawn.has(k)) { drawn.add(k); GL.lane.add(lane(q.a, q.b, '#ffe08a', 1)) } }
     for (let i = 1; i < S.maps.length; i++) { const a = S.maps[0], b = S.maps[i], k = Math.min(a, b) + '-' + Math.max(a, b); if (!drawn.has(k)) { drawn.add(k); GL.lane.add(lane(a, b, '#cfe6f2', 0)) } }
     while (GL.tags.children.length) GL.tags.remove(GL.tags.children[0]);
-    for (const m of Object.keys(WHERE).map(Number)) { const open_ = S.maps.includes(m), s = sprite('globe' + m + open_, [MAPS[m].n, m === S.map ? 'You are here' : open_ ? 'Open' : fmt(MAPS[m].cost)], open_ ? '#12805a' : '#16343c', '#fff', .92); s.material = s.material.clone(); s.material.depthTest = false; s.material.transparent = true; s.position.copy(onGlobe(m)).multiplyScalar(GR + 2.25); s.userData.m = m; s.renderOrder = 5; GL.tags.add(s) }
+    for (const m of Object.keys(WHERE).map(Number)) { const open_ = S.maps.includes(m), seen_ = known(m); if (GL.fog[m]) { GL.fog[m].visible = !seen_; GL.isle[m].visible = seen_ } const s = sprite('globe' + m + open_ + seen_ + (m === S.map), !seen_ ? ['Unknown island', 'Explore'] : [MAPS[m].n, m === S.map ? 'You are here' : open_ ? 'Open' : fmt(MAPS[m].cost)], open_ ? '#12805a' : seen_ ? '#16343c' : '#6a4a1f', '#fff', .92); s.material = s.material.clone(); s.material.depthTest = false; s.material.transparent = true; s.position.copy(onGlobe(m)).multiplyScalar(GR + 2.25); s.userData.m = m; s.renderOrder = 5; GL.tags.add(s) }
     // scanner satellites sweep the sea with a beam; the others are your own in orbit
     wipe(GL.sats); const n = S.sea.scan, all = n + Math.min(5, satCount()); for (let i = 0; i < all; i++) { const g = new Geo; g.box(0, 0, 0, .5, .5, .8, '#d9b45a', { bot: 1 }).box(0, .1, 0, 3.4, .06, .62, '#2b4f8c', { bot: 1 }).cyl(0, -.4, 0, .1, .34, .3, '#e8eaea', { n: 12 }); const o = g.mesh(false, false); o.scale.setScalar(.42); const h = new THREE.Group; h.add(o); if (i < n) h.add(new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.2, 40, 1, true).translate(0, -1.75, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.time }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;varying vec2 u;void main(){float a=.1+.22*smoothstep(.75,1.,fract((1.-u.y)*2.-uTime*.6));gl_FragColor=vec4(vec3(.25,1.,.62)*a*u.y*1.4,1.);}' }))); h.userData.i = i; GL.sats.add(h) }
   }
@@ -160,6 +164,14 @@ function globeTap(x: number, y: number) {
 }
 
 /* ---------- the panel under the globe ---------- */
+(LIVE as any).trip = () => S.exp.trip && CLOCK.ready ? dur((S.exp.trip.end - CLOCK.now()) / 1000) : '';
+/* the panel for an island nobody has charted yet */
+function unknownPage(m: number) {
+  const e = S.exp.trip, here = e && e.m === m;
+  return { t: 'Unknown island', s: 'Not explored', h: `${raidCard()}${islandChips(m)}<p>Sailors tell of land under the fog here. Send an expedition to find out what lies in its ground.</p>${here ? `<div class="box good"><div class="top"><h3>Expedition at sea</h3><b>${live('trip')}</b></div><p>It sails on while you are away.</p></div>` : e ? '<p class="note">Your expedition ship is busy at another island.</p>' : `<div class="st"><div>Voyage<b>${dur(exploreTime(m) / 1000)}</b></div><div>Cost<b class="num">${fmt(exploreCost(m))}</b></div></div>`}`,
+    f: here ? '<button class="b off" data-a="say|The expedition is on its way">On the way</button>' : e ? '<button class="b off" data-a="say|One expedition at a time">Ship is busy</button>' : !CLOCK.ready ? '<button class="b off" data-a="say|Connect to the internet to explore">Needs the server time</button>' : btn('explore|' + m, 'Send expedition', exploreCost(m)) };
+}
+const islandChips = (m: number) => `<div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${known(+i) ? (S.maps.includes(+i) ? '' : '🔒 ') + MAPS[i].n : '❔ Unknown'}</button>`).join('')}</div>`;
 (LIVE as any).raid = () => S.sea.raid ? clock(S.sea.raid.end - S.t) : '0:00';
 const districtList = () => `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>` }).join('');
 function raidCard() {
@@ -167,12 +179,13 @@ function raidCard() {
   return `<div class="box bad"><div class="top"><h3>☠️ Pirates!</h3><b>${live('raid')}</b></div><p>${what}. If you do nothing they take ${fmt(r.loss)}.</p><div class="act" style="display:grid;gap:8px">${btn('raid|pay', 'Pay the ransom', r.ransom)}<button class="b alt" data-a="raid|fight">Fight them off<small>${Math.round(fightOdds() * 100)}% chance. Lose and ${fmt(r.loss * 2)} is gone</small></button></div></div>`;
 }
 (V as any).map = () => {
-  const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map, M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l: string[]) => l.map(g => GOODS[g].n).join(', ');
+  const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map; if (!known(m)) return unknownPage(m);
+  const M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l: string[]) => l.map(g => GOODS[g].n).join(', ');
   const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
   const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
   return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${raidCard()}
-    <div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${S.maps.includes(+i) ? '' : '🔒 '}${MAPS[i].n}</button>`).join('')}</div>
+    ${islandChips(m)}
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
@@ -182,6 +195,7 @@ const baseSail = ACT.sail;
 Object.assign(ACT, {
   isle: m => { sfx.tap(); m = +m; GL.sel = m; aimAt(onGlobe(m)); if (ui && ui.v === 'map') { ui.a = m; render(false) } },
   sail: m => { if (!GL.on || calm) return baseSail(m); sfx.tap(); GL.fly = { m: +m, t: 0 }; ui.a = +m },
+  explore: m => { const c = exploreCost(+m); spend(explore(+m), c, () => { sfx.big(); toast('The expedition has set sail', 'good') }) },
   scan: () => { const n = SCANS[S.sea.scan + 1]; if (n) spend(buyScan(), n.cost, () => { sfx.big(); toast(n.n + ' is watching the sea', 'good') }) },
   raid: how => { const r = S.sea.raid; if (how === 'pay' && r && S.cash < r.ransom) return short(r.ransom); raidNews(endRaid(how)) },
 });
@@ -192,6 +206,7 @@ function raidNews(r: any) {
 let raidSeen = false, seaWait = 0;
 HOOKS.push(dt => {
   globeSwitch();
+  const land = exploreStep(); if (land) { sfx.big(); toast(`Discovered: ${MAPS[land].n}! Open Map`, 'good'); save(); if (ui && ui.v === 'map') redraw() }
   seaWait += dt; if (seaWait > .5) { seaWait = 0; raidNews(stepSea()); if (GL.on && ui && ui.v === 'map') { if (S.orders.length && !held) redraw() } }
   const r = !!S.sea.raid; if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
 });
