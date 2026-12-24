@@ -67,7 +67,7 @@ test('finished products reach states the player has not opened; raw goods do not
 test('drone and oil terminal recipes run', () => {
   const g = game(), S = g.S;
   S.cash = 1e9;
-  Object.assign(S.stock, { plastic: 100, steel: 100, oil: 100 });
+  Object.assign(S.stock, { plastic: 100, alum: 100, oil: 100 });
   const drone = Object.values(g.PLOT).find(p => p.zone === 'F' && p.size === 2), sea = Object.values(g.PLOT).find(p => p.zone === 'O');
   S.b[drone.id] = { k: 'dronef', l: 1, v: 0 };
   S.b[sea.id] = { k: 'oilgas', l: 1, v: 0 };
@@ -334,4 +334,11 @@ test('unknown islands need an expedition before they can be opened', () => {
   assert.strictEqual(g.exploreStep(), 0); t += g.exploreTime(12); assert.strictEqual(g.exploreStep(), 12); assert.ok(g.known(12) && g.A.map(12));
   for (const [m, k] of [[12, 'digco'], [13, 'digba'], [14, 'digau'], [15, 'digre'], [16, 'digdi']]) { assert.ok(g.PLOTS[m].filter(p => g.fits(k, p)).length >= 12, k); assert.ok(g.PLOTS[m].some(p => p.zone === 'P')) }
   for (const k in g.KINDS) for (const q of Object.keys(g.KINDS[k].in || {})) assert.ok(g.GOODS[q], q);
+});
+
+test('aluminium feeds the drone and electric car plants, and both still add value', () => {
+  const g = game(), S = g.S; S.cash = 1e9;
+  for (const k of ['dronef', 'evf']) { const K = g.KINDS[k]; assert.ok(K.in.alum); const cost = Object.entries(K.in).reduce((a, [q, n]) => a + n * g.GOODS[q].p, 0); assert.ok(cost < g.GOODS[K.out].p * .7, k) }
+  const p = g.PLOTS[1].find(p => g.fits('dronef', p)); S.b[p.id] = { k: 'dronef', l: 1, v: 6e5 }; S.stock.plastic = 20; g.tick(5); assert.ok(!S.stock.drone);
+  S.autoBuy = { alum: true }; g.tick(5); assert.ok(S.stock.drone > 0, 'buys aluminium by itself');
 });

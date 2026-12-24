@@ -127,3 +127,5 @@ Bencana setiap 10-15 minit bermain (gempa, taufan, kebakaran), amaran 60 saat, t
 
 ## Ekspedisi
 Pulau 12-16 (arang, bauksit, emas, nadir bumi, berlian) bermula sebagai Unknown island. Ekspedisi: 10% harga pulau, 5-45 minit ikut jam server, satu kapal pada satu masa. Kilang baru: aluminium, cip mikro, barang kemas.
+
+Aluminium: bahan untuk dron (plastik 2 + aluminium 1) dan kereta elektrik (bateri 3 + aluminium 2 + keluli 1 + kaca 2). Simpanan lama yang sudah ada kilang itu dapat auto-buy aluminium.

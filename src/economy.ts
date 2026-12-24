@@ -25,7 +25,7 @@ const KINDS:Record<string,Kind>={
  machf:{n:'Machine factory',cat:'Industry',zone:'F',size:2,price:5e5,inc:0,work:150,out:'mach',rate:.25,in:{steel:2,plastic:1},d:'Builds industrial machines.'},
  elecf:{n:'Electronics plant',cat:'Industry',zone:'F',size:2,price:7e5,inc:0,work:180,out:'elec',rate:.25,in:{glass:2,plastic:1,steel:1},d:'Assembles screens and devices.'},
  carf:{n:'Car plant',cat:'Industry',zone:'F',size:2,price:12e5,inc:0,work:260,out:'car',rate:.25,in:{steel:3,glass:2,plastic:1},d:'A full assembly line.'},
- dronef:{n:'Drone company',cat:'Industry',zone:'F',size:2,price:6e5,inc:0,work:120,out:'drone',rate:.3,in:{plastic:2,steel:1},d:'Designs and builds drones. Sells to every state.'},
+ dronef:{n:'Drone company',cat:'Industry',zone:'F',size:2,price:6e5,inc:0,work:120,out:'drone',rate:.3,in:{plastic:2,alum:1},d:'Designs and builds drones. Sells to every state.'},
  oilgas:{n:'Oil and gas terminal',cat:'Industry',zone:'O',size:2,price:8e5,inc:0,work:160,out:'fuel',rate:.8,in:{oil:2},d:'A seaside plant that refines crude into fuel and gas.'},
  digcu:{n:'Copper excavation',cat:'Industry',zone:'F',size:1,price:4e4,inc:0,work:24,out:'copper',rate:.9,maps:[9],dig:1,d:'An open pit. Survey the ground, then dig the deposit out.'},
  digli:{n:'Lithium field',cat:'Industry',zone:'F',size:1,price:6e4,inc:0,work:18,out:'lithium',rate:.8,maps:[10],dig:1,d:'Brine wells and drying ponds over a surveyed deposit.'},
@@ -39,7 +39,7 @@ const KINDS:Record<string,Kind>={
  chipf:{n:'Microchip plant',cat:'Industry',zone:'F',size:2,price:3e6,inc:0,work:280,out:'chip',rate:.25,in:{rare:1,copper:2,glass:1},hq:3,d:'Clean rooms that print microchips.'},
  jewel:{n:'Jewellery house',cat:'Industry',zone:'F',size:1,price:6e5,inc:0,work:40,out:'jewel',rate:.15,in:{gold:1,diamond:1},hq:3,d:'Sets diamonds in gold. Sold in every state.'},
  battw:{n:'Battery plant',cat:'Industry',zone:'F',size:1,price:12e4,inc:0,work:60,out:'batt',rate:.4,in:{lithium:2,copper:2},hq:2,d:'Turns lithium and copper into batteries.'},
- evf:{n:'Electric car plant',cat:'Industry',zone:'F',size:2,price:2e6,inc:0,work:240,out:'ev',rate:.25,in:{batt:3,steel:3,glass:2},hq:2,d:'Electric cars, sold in every state.'},
+ evf:{n:'Electric car plant',cat:'Industry',zone:'F',size:2,price:2e6,inc:0,work:240,out:'ev',rate:.25,in:{batt:3,alum:2,steel:1,glass:2},hq:2,d:'Electric cars, sold in every state.'},
 };
 const INC=[1,2,3.5,6,10], UPC=[1.4,3.2,7,16];   // income multiple per level, upgrade cost as a multiple of price
 const HQS=[
