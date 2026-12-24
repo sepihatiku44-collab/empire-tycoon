@@ -147,14 +147,15 @@ test('finishing early and the third builder never touch the save', () => {
   assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
 });
 
-test('the mayor taxes by band, once a day, without stacking', () => {
+test('the mayor taxes by band, every ten minutes, without stacking', () => {
   const g = game(), S = g.S, now = Date.now();
   assert.strictEqual(g.taxOf(1e6), 0);
-  assert.strictEqual(g.taxOf(5e8), 2697000);
+  assert.ok(Math.abs(g.taxOf(5e8) - 134850) <= 1);
+  assert.strictEqual(g.TAX_PERIOD, 6e5);
   S.cash = 5e8;
   assert.strictEqual(g.taxStep(now - 9 * g.TAX_PERIOD), 0, 'first day is free');
   const bill = g.taxStep(now);
-  assert.ok(bill > 2.6e6);
+  assert.ok(bill > 1.3e5);
   assert.strictEqual(g.taxStep(now + 5 * g.TAX_PERIOD), 0, 'bills do not stack');
   assert.strictEqual(S.tax.due, bill);
   S.tax.issued = now - g.TAX_GRACE - 1000;

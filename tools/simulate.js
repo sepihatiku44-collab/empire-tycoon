@@ -38,7 +38,7 @@ function simulate(days) {
     /* daily gift and the three missions, roughly */
     taxStep(T); payTax(T); upkeepStep(CAL.day(T)); repairAll();
     const bonus = Math.max(2e4, bizIncome() * 1500); S.cash += bonus; S.earned += bonus;
-    for (let s = 0; s < 1500; s++) { T += 1000; tick(1, null); if (s % 5 === 0) act(); if (!reached[S.hq]) reached[S.hq] = day; }
+    for (let s = 0; s < 1500; s++) { T += 1000; tick(1, null); if (s % 600 === 0) { taxStep(T); payTax(T); } if (s % 5 === 0) act(); if (!reached[S.hq]) reached[S.hq] = day; }
     if ([1, 3, 7, 14, 30, 60, 90].includes(day)) log.push([day, S.hq, netWorth(), bizIncome(), Object.keys(S.b).length]);
   }
   return { reached, log };

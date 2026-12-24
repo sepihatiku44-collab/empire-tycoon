@@ -793,15 +793,16 @@ const fmt = (n, dec) => {
 /* City Foundation: gifts add up, and each step makes every city prettier */
 const BEAUTY = [[5e4, 'Flower beds'], [5e5, 'Street trees'], [5e6, 'Fountains'], [5e7, 'Benches and banners'], [5e8, 'Golden monuments']];
 const beautyLevel = () => BEAUTY.filter(b => (S.donated || 0) >= b[0]).length;
-/* The Mayor's tax: a bill every real day on net worth, each rate only on the part inside its band */
-const TAX_PERIOD = 864e5, TAX_GRACE = 864e5;
-const TAX_BANDS = [[1e6, 0], [1e8, .003], [1e9, .006], [1e10, .01], [Infinity, .015]];
+/* The Mayor's tax: a bill every ten minutes on net worth, each rate only on the part inside its band */
+const TAX_PERIOD = 6e5, TAX_GRACE = 6e5;
+const TAX_BANDS = [[1e6, 0], [1e8, .00015], [1e9, .0003], [1e10, .0005], [Infinity, .00075]];
 const taxOf = (worth) => { let from = 0, sum = 0; for (const [to, rate] of TAX_BANDS) {
     if (worth > from)
         sum += (Math.min(worth, to) - from) * rate;
     from = to;
 } return Math.floor(sum); };
-const taxLate = (now) => S.tax.due > 0 && now > S.tax.issued + TAX_GRACE;
+let taxSpared = false;
+const taxLate = (now) => !taxSpared && S.tax.due > 0 && now > S.tax.issued + TAX_GRACE;
 const taxMul = () => { const now = CLOCK.now(); return taxLate(now) ? .75 : S.tax.good > now ? 1.05 : 1; };
 /* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
 function taxStep(now) {
@@ -1993,6 +1994,86 @@ function contactShade(o, g) { for (const [x, z, w, d] of g.walls) {
 } }
 </script>
 <script>
+/* ---------- FLYERS: the private helicopter and the flying cars of Rocket HQ ---------- */
+/* a part that spins on its own: blades with a faint disc behind them */
+function spinner(r, blades, chord, col = '#2b3236') {
+    const g = new Geo;
+    for (let i = 0; i < blades; i++)
+        g.at(0, 0, 0, i * 6.28319 / blades, q => q.box(r / 2, 0, 0, r, .07, chord, col, { bot: 1 }).box(r * .93, .005, 0, r * .14, .08, chord, '#f2c14e', { bot: 1 }));
+    g.cyl(0, -.05, 0, r * .08, r * .06, .3, '#59666c', { n: 8 });
+    const o = g.mesh(false, false);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: '#9fb0b8', transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = .08;
+    o.add(disc);
+    return o;
+}
+/* a side view (length, height) given width w, so bodies can have a real nose and tail */
+const profile = (g, pts, w, col, m) => g.at(0, 0, 0, -Math.PI / 2, q => q.ext(pts, 0, w, col, m ? { m } : {}));
+function makeHeli(col) {
+    const g = new Geo;
+    profile(g, [[-1.8, -.55], [1.9, -.75], [3.1, -.35], [3.3, .15], [2.4, .85], [.9, 1.25], [-1.2, 1.2], [-2.2, .55]], 2.2, col);
+    profile(g, [[1.35, .15], [3.34, .15], [2.45, .9], [1.35, 1.15]], 2.04, '#3f6f86', 'glass'); // windscreen
+    profile(g, [[-.6, .2], [.9, .2], [.9, .95], [-.6, .95]], 2.26, '#3f6f86', 'glass'); // cabin windows
+    profile(g, [[-1.8, -.2], [2.9, -.38], [2.9, -.2], [-1.8, 0]], 2.3, '#f7f7f3'); // stripe
+    profile(g, [[-7, .55], [-2, .05], [-2, .8], [-7, .85]], .55, col); // tail boom
+    profile(g, [[-7.6, .6], [-6.6, .6], [-7.1, 2.4], [-7.75, 2.4]], .16, '#f7f7f3'); // fin
+    g.box(0, .68, -6.2, 2.6, .1, .55, col, { bot: 1 }); // stabiliser
+    g.box(0, 1.2, -.2, 1.4, .5, 2, '#d7dcde', { t: .7 }).cyl(0, 1.7, 0, .16, .12, .65, '#3a4448', { n: 8 });
+    for (const s of [-1.15, 1.15]) { // skids
+        g.box(s, -1.5, .2, .16, .14, 4.4, '#3a4448', { bot: 1 }).box(s, -1.38, 2.5, .16, .24, .3, '#3a4448');
+        for (const z of [-.8, 1.3])
+            g.box(s * .9, -1.4, z, .12, .85, .14, '#3a4448');
+    }
+    g.box(0, -.85, 2.2, .3, .12, .3, '#fff6dc', { m: 'light', bot: 1 }).box(0, 2.42, -7.45, .18, .18, .18, '#ff4a3d', { m: 'light' });
+    const o = g.mesh(true, false), main = spinner(5.6, 4, .34), tail = spinner(1.05, 3, .16), hub = new THREE.Group;
+    main.position.y = 2.36;
+    o.add(main);
+    hub.position.set(.38, .9, -7.15);
+    hub.rotation.z = -Math.PI / 2;
+    hub.add(tail);
+    o.add(hub);
+    return { o, spin: (t) => { main.rotation.y = t * 19; tail.rotation.y = t * 31; } };
+}
+/* flies from spot to spot: leans forward to speed up, flares to stop, hovers, then turns for the next */
+function heliFly(o, t) {
+    const P = [[-.55, -.4, 24], [.45, -.55, 30], [.6, .35, 22], [-.2, .6, 34], [-.65, .2, 26]];
+    const LEG = 16, HOVER = 5, u = t / LEG, i = Math.floor(u) % P.length, f = (u - Math.floor(u)) * LEG;
+    const a = P[i], b = P[(i + 1) % P.length], k = Math.max(0, (f - HOVER) / (LEG - HOVER));
+    const e = k * k * k * (k * (k * 6 - 15) + 10), acc = k > 0 ? 60 * k * (2 * k * k - 3 * k + 1) : 0;
+    const yawOf = (p, q) => Math.atan2((q[0] - p[0]) * W.hw, (q[1] - p[1]) * W.hd);
+    const prev = yawOf(P[(i + P.length - 1) % P.length], a), next = yawOf(a, b), turn = Math.atan2(Math.sin(next - prev), Math.cos(next - prev));
+    const h = Math.min(1, f / HOVER), bank = f < HOVER ? -turn * Math.sin(h * Math.PI) * .06 : 0;
+    o.position.set((a[0] + (b[0] - a[0]) * e) * W.hw, a[2] + (b[2] - a[2]) * e + Math.sin(t * 1.7) * .35, (a[1] + (b[1] - a[1]) * e) * W.hd);
+    o.rotation.order = 'YXZ';
+    o.rotation.set(acc * .032 + Math.sin(t * 1.3) * .012, prev + turn * h * h * (3 - 2 * h), bank + Math.sin(t * .9) * .015);
+}
+/* a flying car: sleek body, glass canopy, four ducted fans, head and tail lights */
+function makeCar(col) {
+    const g = new Geo;
+    profile(g, [[-2.3, 0], [-1.6, -.32], [1.7, -.32], [2.55, .02], [2.3, .3], [1.1, .55], [-1.9, .62], [-2.4, .4]], 1.75, col);
+    profile(g, [[-1.25, .55], [1.05, .53], [.35, 1.12], [-.65, 1.15]], 1.45, '#35586b', 'glass');
+    g.box(0, 1.12, -.2, 1.35, .09, .85, col, { bot: 1 }).box(0, .6, -2.05, 1.9, .08, .45, '#2b3236', { bot: 1 });
+    for (const s of [-.55, .55])
+        g.box(s, .02, 2.45, .42, .14, .12, '#fff6dc', { m: 'light', bot: 1 }).box(s, .24, -2.4, .45, .14, .1, '#ff4a3d', { m: 'light', bot: 1 });
+    g.box(0, -.36, 0, 1.2, .05, 2.8, '#7fe3ff', { m: 'light', bot: 1 });
+    const fans = [];
+    for (const x of [-1.45, 1.45])
+        for (const z of [-1.45, 1.45]) {
+            g.box(x * .72, -.05, z, .7, .12, .3, '#3a4448', { bot: 1 });
+            for (let i = 0; i < 12; i++)
+                g.at(x, 0, z, i * .5236, q => q.box(0, -.16, .66, .37, .3, .12, col, { bot: 1 }));
+            const fan = spinner(.6, 5, .17, '#aab6bb');
+            fan.position.set(x, -.04, z);
+            fans.push(fan);
+        }
+    const o = g.mesh(true, false);
+    for (const f of fans)
+        o.add(f);
+    return { o, spin: (t) => fans.forEach((f, i) => (f.rotation.y = (i % 2 ? -t : t) * 26)) };
+}
+</script>
+<script>
 /* ---------- WORLD: scene, islands, traffic, trains, ships, camera ---------- */
 let R, scene, cam, sun, hemi, water, waterU, W = null, elapsed = 0, night = 0, storm = 0, rain;
 const rnd = (() => { let s = 7; const f = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; f.seed = v => s = v * 7919 + 13; return f; })();
@@ -2629,12 +2710,10 @@ function buildPlot(id, pop) {
         hqDeco(o);
         if (S.hq === 4) {
             for (let i = 0; i < 3; i++) {
-                const q = new Geo;
-                VM.hover(q);
-                const h = q.mesh(false, false);
+                const car = makeCar(['#e8edf0', '#e2542c', '#2f86d6'][i]), h = car.o, way = i === 1 ? -1 : 1, r = 17 + i * 2.5;
                 o.add(h);
                 W.anim.push(t => { if (!h.parent)
-                    return; const a = t * .35 + i * 2.1, r = 17 + i * 2; h.position.set(Math.cos(a) * r, 12 + i * 13 + Math.sin(t + i), Math.sin(a) * r); h.rotation.y = -a; });
+                    return; const a = way * t * (.36 - i * .04) + i * 2.1; h.position.set(Math.cos(a) * r, 12 + i * 13 + Math.sin(t * 1.4 + i) * .5, Math.sin(a) * r); h.rotation.order = 'YXZ'; h.rotation.set(.04, Math.atan2(-Math.sin(a) * way, Math.cos(a) * way), way * .17); car.spin(t); });
             }
             const q = new Geo;
             q.cyl(0, 0, 0, 7.6, 7.6, .5, '#7fe3ff', { n: 24, m: 'light' });
@@ -3446,9 +3525,16 @@ function luxBuild() {
     const orbit = (o, a, rx, rz, y) => { o.position.set(Math.cos(a) * rx, y, Math.sin(a) * rz); o.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz); };
     add('balloon', g => { g.dome(0, 7.5, 0, 5.2, 5.2, col, { n: 12, s: 4 }).cyl(0, 4.5, 0, 4, 5.2, 3, '#f2b632', { n: 12 }).cyl(0, 1.4, 0, 1.1, 4, 3.1, col, { n: 12 }).box(0, -1.4, 0, 2, 1.6, 2, '#8a5a3a'); for (const s of [-.8, .8])
         g.box(s, 0, s, .12, 1.6, .12, '#3a4448'); }, (t, o) => { o.position.set(Math.cos(t * .04) * W.hw * .6, 34 + Math.sin(t * .5) * 1.5, Math.sin(t * .04) * W.hd * .6); });
-    let rotor = 0;
-    add('heli', g => { g.box(0, 0, 0, 2.6, 2.4, 5, col).box(0, .4, 2.9, 2.2, 1.6, 1, '#8fd0e6').box(0, 1, -4.6, .7, .7, 4.4, col).box(0, 1, -6.8, .2, 2.2, .6, '#f7f7f3').box(0, 2.5, 0, 11, .12, .5, '#2b3236').box(0, 2.5, 0, .5, .12, 11, '#2b3236'); for (const s of [-1.3, 1.3])
-        g.box(s, -.8, 0, .2, .2, 4.6, '#3a4448'); }, (t, o) => orbit(o, t * .22, W.hw * .55, W.hd * .55, 24));
+    if (owned('heli')) {
+        const h = makeHeli(col);
+        W.g.add(h.o);
+        luxMade.push({ o: h.o, w: W });
+        const f = (t) => { heliFly(h.o, t); h.spin(t); };
+        f.keep = 1;
+        f.lux = 1;
+        f(elapsed);
+        W.anim.push(f);
+    }
     add('yacht', g => { g.ext([[-3, 0], [3, 0], [3.6, 2.4], [-3.6, 2.4]], 0, 18, '#f7f7f3').box(0, 2.4, -1, 5, 2, 11, '#fbfbf8').win(0, 2.7, -1, 5, 1.3, 11, 7, 1, 3).box(0, 4.4, -2, 3.6, 1.6, 6, col).box(0, 6, -2, .3, 3, .3, '#9aa5a6'); g.tri([-3.6, 2.4, 9], [0, 2.4, 14], [3.6, 2.4, 9], '#f7f7f3').quad([3, 0, 9], [3.6, 2.4, 9], [0, 2.4, 14], [0, 0, 12.6], '#e6e9ea').quad([0, 0, 12.6], [0, 2.4, 14], [-3.6, 2.4, 9], [-3, 0, 9], '#e6e9ea'); }, (t, o) => { orbit(o, t * .035 + 2, W.hw + 84, W.hd + 78, -1.2); });
     add('jet', g => { g.box(0, 0, 0, 2, 2, 14, '#f7f7f3').box(0, .2, 7.6, 1.5, 1.4, 1.4, '#8fd0e6').box(0, .6, 0, 17, .3, 3, col).box(0, 1, -6, 7, .25, 1.8, col).box(0, 1.8, -6.4, .3, 3.4, 2, col); }, (t, o) => orbit(o, -t * .14, W.hw + 30, W.hd + 30, 62));
 }
@@ -3976,7 +4062,8 @@ function awayPay(sec) {
     return biz + logi + sold;
 }
 function away() { if (!CLOCK.ready)
-    return 0; const s = awaySeconds(); awayDue = false; S.seen = CLOCK.now(); return s < 60 ? 0 : awayPay(s); }
+    return 0; const s = awaySeconds(); awayDue = false; const left = S.seen; S.seen = CLOCK.now(); if (s < 60)
+    return 0; taxSpared = !(left > S.tax.issued + TAX_GRACE); const v = awayPay(s); taxSpared = false; return v; }
 /* on the web the server time arrives a moment after loading; pay for the time away then */
 HOOKS.push(() => { if (!awayDue || !CLOCK.ready || launchT >= 0)
     return; const v = away(); save(); if (v > 0 && report) {
@@ -5742,10 +5829,10 @@ const SHOP = (() => {
 V.tax = () => {
     const t = S.tax, now = CLOCK.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
     let from = 0;
-    const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? +(rate * 100).toFixed(1) + '%' : 'free'}</b></div>`; }).join('');
+    const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? +(rate * 100).toFixed(3) + '%' : 'free'}</b></div>`; }).join('');
     const bill = due ? `<div class="box"><div class="top"><h3>Tax bill</h3><b class="num">${fmt(due)}</b></div><p>${late ? 'Overdue: all your income is 25% lower until this is paid.' : `Pay within ${span((t.issued + TAX_GRACE - now) / 1000)} for a 5% income bonus. After that, income drops 25%.`}</p><button class="b ${S.cash < 1 ? 'off' : ''}" data-a="paytax">${S.cash >= due ? 'Pay ' + fmt(due) : 'Pay what I have: ' + fmt(S.cash)}</button></div>`
         : `<div class="box good"><h3>Nothing to pay</h3><p>Next bill in ${span(Math.max(0, t.next - now) / 1000)}. At your worth today it would be ${fmt(taxOf(netWorth()))}.</p>${t.good > now ? '<p><b>Model taxpayer: +5% income until the next bill.</b></p>' : ''}</div>`;
-    return { t: 'Mayor', s: 'City tax, every day', h: `${bill}
+    return { t: 'Mayor', s: 'City tax, every 10 minutes', h: `${bill}
     <div class="good"><div class="top"><h3>Built with your tax</h3><b class="num">${level} <small>/ ${CIVIC.length}</small></b></div><p>You have paid ${fmt(t.paid)}.${next ? ` ${next[1]} at ${fmt(next[0])}.` : ' The city is complete.'}</p></div>
     <h3 class="sec">Rates on your net worth</h3>${bands}<p class="note">Each rate applies only to the part inside its band. Gifts to the City Foundation since the last bill come off the next one, up to half. Gems cannot pay tax.</p>` };
 };

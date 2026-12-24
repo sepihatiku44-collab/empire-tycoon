@@ -25,7 +25,7 @@ function awayPay(sec){if(!CLOCK.ready&&S.seen)S.seen+=sec*1000;if(S.ad)S.ad.end=
  /* factories keep working at the same quarter rate, and shipments arrive */
  const before=S.earned;for(let i=0;i<60;i++)stepIndustry(t*.5/60);stepOrders(sec);for(const id of finishBuilds())builtNews.push(id);const sold=S.earned-before;
  const r=report||{away:0,paid:0,biz:0,logi:0};report={away:r.away+sec,paid:r.paid+t,biz:r.biz+biz,logi:r.logi+logi+sold};return biz+logi+sold}
-function away(){if(!CLOCK.ready)return 0;const s=awaySeconds();awayDue=false;S.seen=CLOCK.now();return s<60?0:awayPay(s)}
+function away(){if(!CLOCK.ready)return 0;const s=awaySeconds();awayDue=false;const left=S.seen;S.seen=CLOCK.now();if(s<60)return 0;taxSpared=!(left>S.tax.issued+TAX_GRACE);const v=awayPay(s);taxSpared=false;return v}
 /* on the web the server time arrives a moment after loading; pay for the time away then */
 HOOKS.push(()=>{if(!awayDue||!CLOCK.ready||launchT>=0)return;const v=away();save();if(v>0&&report){hud();if(!ui)open('away')}});
 const span=s=>{const m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);return d?`${d}d ${h%24}h`:h?`${h}h ${m%60}m`:`${m}m`};

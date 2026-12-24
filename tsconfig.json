@@ -11,5 +11,5 @@
     "moduleResolution": "node10",
     "module": "ES2022"
   },
-  "files": ["src/globals.d.ts", "src/types.d.ts", "src/economy.ts", "src/trade.ts", "src/materials.ts", "src/models.ts", "src/world.ts", "src/cloud.ts", "src/game.ts", "src/extras.ts", "src/sinks.ts", "src/shop.ts", "src/mayor.ts", "src/calendar.ts", "src/upgrades.ts", "src/upkeep.ts"]
+  "files": ["src/globals.d.ts", "src/types.d.ts", "src/economy.ts", "src/trade.ts", "src/materials.ts", "src/models.ts", "src/flyers.ts", "src/world.ts", "src/cloud.ts", "src/game.ts", "src/extras.ts", "src/sinks.ts", "src/shop.ts", "src/mayor.ts", "src/calendar.ts", "src/upgrades.ts", "src/upkeep.ts"]
 }

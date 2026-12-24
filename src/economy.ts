@@ -337,11 +337,12 @@ const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return
 const BEAUTY=[[5e4,'Flower beds'],[5e5,'Street trees'],[5e6,'Fountains'],[5e7,'Benches and banners'],[5e8,'Golden monuments']] as [number,string][];
 const beautyLevel=()=>BEAUTY.filter(b=>(S.donated||0)>=b[0]).length;
 
-/* The Mayor's tax: a bill every real day on net worth, each rate only on the part inside its band */
-const TAX_PERIOD=864e5, TAX_GRACE=864e5;
-const TAX_BANDS=[[1e6,0],[1e8,.003],[1e9,.006],[1e10,.01],[Infinity,.015]] as [number,number][];
+/* The Mayor's tax: a bill every ten minutes on net worth, each rate only on the part inside its band */
+const TAX_PERIOD=6e5, TAX_GRACE=6e5;
+const TAX_BANDS=[[1e6,0],[1e8,.00015],[1e9,.0003],[1e10,.0005],[Infinity,.00075]] as [number,number][];
 const taxOf=(worth:number)=>{let from=0,sum=0;for(const[to,rate]of TAX_BANDS){if(worth>from)sum+=(Math.min(worth,to)-from)*rate;from=to}return Math.floor(sum)};
-const taxLate=(now:number)=>S.tax.due>0&&now>S.tax.issued+TAX_GRACE;
+let taxSpared=false;
+const taxLate=(now:number)=>!taxSpared&&S.tax.due>0&&now>S.tax.issued+TAX_GRACE;
 const taxMul=()=>{const now=CLOCK.now();return taxLate(now)?.75:S.tax.good>now?1.05:1};
 /* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
 function taxStep(now:number){const t=S.tax;if(!t.next){S.tax={...t,next:now+TAX_PERIOD,gave:S.donated||0};return 0}if(t.next>now+TAX_PERIOD){S.tax={...t,next:now+TAX_PERIOD};return 0}if(now<t.next)return 0;

@@ -91,7 +91,7 @@ npm test            # lot lama tidak berpindah, kilang berfungsi, jual beli
 - Pemain: ☰ → Gems → Buy, scan QR, transfer, taip nombor rujukan. Semak wang sebenar masuk sebelum tekan "Money received".
 
 ## Datuk Bandar (cukai)
-Bil setiap 24 jam ikut kekayaan (percuma bawah $1J, 0.3% / 0.6% / 1% / 1.5% ikut julat). 24 jam untuk bayar; lewat = pendapatan -25%; bayar tepat masa = +5%. Bil tak bertindih.
+Bil setiap 10 minit ikut kekayaan (percuma bawah $1J, 0.015% / 0.03% / 0.05% / 0.075% ikut julat). 10 minit untuk bayar; lewat = pendapatan -25%; bayar tepat masa = +5%. Bil tak bertindih, dan masa offline tak dihukum untuk bil yang belum lewat semasa keluar.
 Untuk pemain yang sign in, bil disimpan dan dikira oleh server (supabase/tax.sql). Lonjakan kekayaan yang mustahil ditanda dan disembunyikan dari leaderboard; dev boleh benarkan semula di Developer panel.
 
 ## Kalendar event
