@@ -132,3 +132,5 @@ Aluminium: bahan untuk dron (plastik 2 + aluminium 1) dan kereta elektrik (bater
 
 ## Rocket HQ, bilik kawalan, Marikh
 Tingkat HQ 6-10: +5% setiap satu, $30B berganda, 2-10 jam. Bilik kawalan (Rocket HQ): baiki, tinjau, bina semula semua pulau sekali tekan. Koloni Marikh: perlu 3 modul stesen; 6 peringkat, barang + duit + masa, +4% setiap satu.
+
+Jualan gem ditutup: `SELLING = false` dalam src/shop.ts menyembunyikan pek, harga dan QR. Tukar ke `true` untuk membukanya semula.
