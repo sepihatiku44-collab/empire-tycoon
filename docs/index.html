@@ -42,7 +42,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #goal{background:var(--gold);color:var(--deep);display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:15px;text-align:left;width:max-content;max-width:calc(100vw - 16px);line-height:1.25}#goal span{font-weight:400;font-size:13px;display:block}
 #toast{left:50%;top:92px;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;width:min(420px,calc(100vw - 24px))}#toast div{background:var(--deep);color:#fff;padding:9px 16px;border-radius:12px;font-size:15px;animation:in .25s}#toast .bad{background:var(--red)}#toast .good{background:var(--go)}
 @keyframes in{from{opacity:0;transform:translateY(-8px)}}
-#launch{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:32px 16px 24px;color:#fff;text-align:center;pointer-events:none;text-shadow:0 2px 10px #0f262c,0 0 3px #0f262c}#launch b{display:block;font-size:64px;line-height:1.05}#launch span{font-size:18px;font-weight:600}#launch button{pointer-events:auto;background:var(--pine);padding:0 28px;text-shadow:none}
+#launch{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:14px 16px 24px;color:#fff;text-align:center;pointer-events:none;text-shadow:0 2px 10px #0f262c,0 0 3px #0f262c}#launch b{display:block;font-size:44px;line-height:1.05}#launch span{font-size:18px;font-weight:600}#launch button{pointer-events:auto;background:var(--pine);padding:0 28px;text-shadow:none}
 #pops{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}#pops .shiptag{position:absolute;left:0;top:0;display:grid;justify-items:center;padding:4px 9px;border-radius:10px;background:#0f262cd9;color:#fff;font-size:12px;line-height:1.35;white-space:nowrap}#pops .shiptag[hidden]{display:none}#pops .shiptag b{position:static;opacity:1;font-size:13px;text-shadow:none;color:var(--gold)}#pops b{position:absolute;left:0;top:0;color:#fff;font-size:17px;text-shadow:0 0 3px #0b4a2b,0 2px 4px #0b4a2b,0 0 1px #0b4a2b;opacity:0;will-change:transform}
 @media(max-width:760px){#toast{top:80px}.tabs button{font-size:13px;padding:0 6px}}
 </style>
@@ -4204,11 +4204,12 @@ function animPad(t) {
         pad.glow.scale.setScalar(17 + 26 * night + 2 * Math.sin(t * 37));
         pad.glow.material.opacity = power * (.32 + .5 * night);
     }
-    if (lit !== pad.quiet) {
-        pad.quiet = lit;
+    const quiet = T >= 0;
+    if (quiet !== pad.quiet) {
+        pad.quiet = quiet;
         for (const c of W.g.children)
             if (c.isSprite)
-                c.visible = !lit;
+                c.visible = !quiet;
     } // no signs in the way of the view
     if (!T || T < 0) { // cold tanks vent wisps of vapour while it waits
         pad.vent -= dt;
@@ -4226,20 +4227,27 @@ function animPad(t) {
     pad.owed += dt * (HI() ? 62 : 30);
     while (pad.owed > 1) {
         pad.owed--;
-        const s = Math.random() < .5 ? -1 : 1, q = Math.random();
+        const s = Math.random() < .16 ? 1 : -1, q = Math.random(); // nearly all of it leaves by the far end, so the engines stay in view
         if (q < near)
-            puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9 + (s > 0 ? (Math.random() < .5 ? -14 : 14) : 0), vz: s * (s > 0 ? 5 + Math.random() * 7 : 18 + Math.random() * 16), vy: 1.5 + Math.random() * 4, lift: 3.5, r: 3 + Math.random() * 2.5, grow: 4.6, life: 4.4 + Math.random() * 2.6, a: .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
+            puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9 + (s > 0 ? (Math.random() < .5 ? -24 : 24) : (Math.random() - .5) * 26), vz: s * (s > 0 ? 3 + Math.random() * 3 : 18 + Math.random() * 16), vy: s > 0 ? 0 : 1.5 + Math.random() * 4, lift: s > 0 ? .4 : 3.5, r: s > 0 ? 1.6 : 3 + Math.random() * 2.5, grow: s > 0 ? 1.8 : 4.6, life: 4.4 + Math.random() * 2.6, a: s > 0 ? .4 : .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
         else
-            puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ + (Math.random() - .5) * 7, { vx: (Math.random() - .5) * 3, vy: -7, vz: (Math.random() - .5) * 3, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] });
+            puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ - 4 - Math.random() * 6, { vx: (Math.random() - .5) * 5, vy: -7, vz: -2 - Math.random() * 5, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] });
     }
 }
-/** The ground camera stands on the clear side, between mission control and the tanks; from the tower's top on it flies with the rocket. */
+/** The ground camera watches from the water; from the tower's top on it flies with the rocket. */
 function launchCam(far) {
     const T = launchT, x = PADX + rocketX(), y = rocketY() + DECK, k = Math.max(0, Math.min(1, (T - 13) / 3.5)), e = k * k * (3 - 2 * k);
-    const g = new THREE.Vector3(PADX + 7, 15 + y * .3, PADZ + 108 * far), c = new THREE.Vector3(x + 26 * far, y - 6, PADZ + 58 * far);
+    // the ground camera hangs over the water between the city and the pad, so no building of the player's can ever stand in front; a wide lens makes up for being close
+    const shore = -W.hd - 21, z0 = Math.min(PADZ + 64, shore - 4);
+    const g = new THREE.Vector3(PADX + 9, 13 + y * .3, z0), c = new THREE.Vector3(x + 26 * far, y - 6, PADZ + 58 * far);
+    const fov = (cam.aspect < .8 ? 54 : 52) * (1 - e) + 32 * e;
+    if (Math.abs(cam.fov - fov) > .01) {
+        cam.fov = fov;
+        cam.updateProjectionMatrix();
+    }
     cam.position.copy(g).lerp(c, e);
     const lean = -pad.rk.rotation.z;
-    cam.lookAt(x + Math.sin(lean) * 17 * e, y + 15 + 2 * e * Math.cos(lean), PADZ);
+    cam.lookAt(x + Math.sin(lean) * 17 * e, y + 18 + 1.5 * e * Math.cos(lean), PADZ);
     cam.clearViewOffset();
 }
 /* ---------- in orbit: the last stage over the globe, the fairing opens and the satellite is let go ---------- */
@@ -6977,7 +6985,7 @@ function stepLaunch(dt) { if (launchT < 0)
     rumble(); put('lc', launchT < 10 ? c : launchT < ORBIT_AT ? 'Lift-off' : 'Orbit'); put('ls', launchT < 8.6 ? SATS[S.space.m.k].n : launchT < 10 ? 'Ignition' : launchT < 16 ? 'Climbing' : launchT < ORBIT_AT ? 'Boosters away' : launchT < ORBIT_AT + 4 ? 'In space' : launchT < ORBIT_AT + 8 ? 'Fairing open' : launchT < ORBIT_AT + 12 ? 'Satellite released' : 'In orbit'); if (launchT >= ORBIT_AT + 17)
     endLaunch(); }
 function endLaunch() { if (launchT < 0)
-    return; launchT = -1; orbitEnd(); $('launch').hidden = true; $('play').hidden = false; $('pops').hidden = false; $('toast').hidden = false; const k = A.orbit(); if (k) {
+    return; launchT = -1; orbitEnd(); cam.fov = 32; cam.updateProjectionMatrix(); $('launch').hidden = true; $('play').hidden = false; $('pops').hidden = false; $('toast').hidden = false; const k = A.orbit(); if (k) {
     sfx.big();
     toast(`${SATS[k].n} is in orbit: ${SATS[k].t}`, 'good');
     save();

@@ -137,23 +137,26 @@ function animPad(t: number) {
   // spent boosters: springs push them off, then they fall behind and tumble
   k.boosters.forEach((b: any) => { const s = b.userData.s, d = Math.max(0, T - 16.2); b.position.set(-d * d * .5, -d * d * 3.4, s * (3.42 + d * 2.4 + d * d * .6)); b.rotation.set(s * d * d * .16, 0, d * .12) });
   pad.glow.visible = lit; if (lit) { pad.glow.position.set(PADX + rocketX(), Math.max(3, tail - 4), 0); pad.glow.scale.setScalar(17 + 26 * night + 2 * Math.sin(t * 37)); pad.glow.material.opacity = power * (.32 + .5 * night) }
-  if (lit !== pad.quiet) { pad.quiet = lit; for (const c of W.g.children as any[]) if (c.isSprite) c.visible = !lit }   // no signs in the way of the view
+  const quiet = T >= 0; if (quiet !== pad.quiet) { pad.quiet = quiet; for (const c of W.g.children as any[]) if (c.isSprite) c.visible = !quiet }   // no signs in the way of the view
   if (!T || T < 0) { // cold tanks vent wisps of vapour while it waits
     pad.vent -= dt; if (pad.vent <= 0) { pad.vent = .22; const a = Math.random() < .5; puff(PADX + 2.3, PADZ * 0 + DECK + (a ? 19.6 : 8.6), PADZ + (a ? .6 : -.5), { vx: 2.2, vy: -.5, r: .5, grow: 1.5, life: 1.7, a: .36, c: [.9, .92, .94] }) } return;
   }
   if (!lit) return;
   // the deluge turns to steam and leaves by both ends of the trench, then the smoke trail follows it up
   const near = Math.exp(-y / 26); pad.owed += dt * (HI() ? 62 : 30);
-  while (pad.owed > 1) { pad.owed--; const s = Math.random() < .5 ? -1 : 1, q = Math.random();
-    if (q < near) puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9 + (s > 0 ? (Math.random() < .5 ? -14 : 14) : 0), vz: s * (s > 0 ? 5 + Math.random() * 7 : 18 + Math.random() * 16), vy: 1.5 + Math.random() * 4, lift: 3.5, r: 3 + Math.random() * 2.5, grow: 4.6, life: 4.4 + Math.random() * 2.6, a: .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
-    else puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ + (Math.random() - .5) * 7, { vx: (Math.random() - .5) * 3, vy: -7, vz: (Math.random() - .5) * 3, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] }) }
+  while (pad.owed > 1) { pad.owed--; const s = Math.random() < .16 ? 1 : -1, q = Math.random();   // nearly all of it leaves by the far end, so the engines stay in view
+    if (q < near) puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9 + (s > 0 ? (Math.random() < .5 ? -24 : 24) : (Math.random() - .5) * 26), vz: s * (s > 0 ? 3 + Math.random() * 3 : 18 + Math.random() * 16), vy: s > 0 ? 0 : 1.5 + Math.random() * 4, lift: s > 0 ? .4 : 3.5, r: s > 0 ? 1.6 : 3 + Math.random() * 2.5, grow: s > 0 ? 1.8 : 4.6, life: 4.4 + Math.random() * 2.6, a: s > 0 ? .4 : .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
+    else puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ - 4 - Math.random() * 6, { vx: (Math.random() - .5) * 5, vy: -7, vz: -2 - Math.random() * 5, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] }) }
 }
 
-/** The ground camera stands on the clear side, between mission control and the tanks; from the tower's top on it flies with the rocket. */
+/** The ground camera watches from the water; from the tower's top on it flies with the rocket. */
 function launchCam(far: number) {
   const T = launchT, x = PADX + rocketX(), y = rocketY() + DECK, k = Math.max(0, Math.min(1, (T - 13) / 3.5)), e = k * k * (3 - 2 * k);
-  const g = new THREE.Vector3(PADX + 7, 15 + y * .3, PADZ + 108 * far), c = new THREE.Vector3(x + 26 * far, y - 6, PADZ + 58 * far);
-  cam.position.copy(g).lerp(c, e); const lean = -pad.rk.rotation.z; cam.lookAt(x + Math.sin(lean) * 17 * e, y + 15 + 2 * e * Math.cos(lean), PADZ); cam.clearViewOffset();
+  // the ground camera hangs over the water between the city and the pad, so no building of the player's can ever stand in front; a wide lens makes up for being close
+  const shore = -W.hd - 21, z0 = Math.min(PADZ + 64, shore - 4);
+  const g = new THREE.Vector3(PADX + 9, 13 + y * .3, z0), c = new THREE.Vector3(x + 26 * far, y - 6, PADZ + 58 * far);
+  const fov = (cam.aspect < .8 ? 54 : 52) * (1 - e) + 32 * e; if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix() }
+  cam.position.copy(g).lerp(c, e); const lean = -pad.rk.rotation.z; cam.lookAt(x + Math.sin(lean) * 17 * e, y + 18 + 1.5 * e * Math.cos(lean), PADZ); cam.clearViewOffset();
 }
 
 /* ---------- in orbit: the last stage over the globe, the fairing opens and the satellite is let go ---------- */
