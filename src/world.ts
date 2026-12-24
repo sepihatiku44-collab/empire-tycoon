@@ -140,7 +140,7 @@ function loadMap(id){
  // neighbour islands on the horizon
  w.isles=[];Object.keys(MAPS).map(Number).filter(m=>m!==id).forEach((m,i)=>{const a=-2.85+i*.4,q=new Geo,t=THEME[m];q.cyl(0,-2,0,46,38,3,t.s,{n:14}).cyl(0,1,0,37,33,2,t.g,{n:14});for(let j=0;j<16;j++){const b=j*2.4,d=4+j*1.7,h=(5+(j*7%5)*4)*(m==5?2:m==3?1.6:1)*(1-d/50);q.box(Math.cos(b)*d,3,Math.sin(b)*d,6,h,6,pick(['#f4f1e8','#c9d6d8','#e8d9c5','#7cc7e0'],j))}for(let j=0;j<9;j++)P.tree(q,Math.cos(j*.7)*30,Math.sin(j*.7)*30,2.4,t.tr[0]);
   const o=q.mesh(false,false);o.position.set(Math.cos(a)*(hw+(i%2?300:210)),0,Math.sin(a)*(hd+(i%2?280:190)));w.g.add(o);const s=sprite('isle'+m+S.maps.includes(m),[MAPS[m].n,S.maps.includes(m)?'Open':fmt(MAPS[m].cost)],S.maps.includes(m)?'#12a05c':'#16343c','#fff',17);s.position.set(o.position.x,56,o.position.z);w.g.add(s);w.isles.push({m,box:new THREE.Box3().setFromCenterAndSize(_v.set(o.position.x,28,o.position.z),new THREE.Vector3(80,72,70))})});
- pad=null;buildPad();beautify();megaBuild();resortBuild();
+ pad=null;buildPad();beautify();megaBuild();resortBuild();if(typeof trophyBuild==='function')trophyBuild();
  for(const p of PLOTS[id])w.plots[p.id]={p,o:null};
  w.curtain={};refreshAll();luxBuild();showBuild();
  // ambient sailboats and ferry
@@ -153,7 +153,7 @@ const topOf=o=>new THREE.Box3().setFromObject(o).max.y;
 function buildPlot(id:string,pop?:boolean){const e=W.plots[id];if(!e)return;if(e.o)free(e.o);const p=e.p,b=S.b[id],o=e.o=new THREE.Group,sz=p.size===2?31:15;o.position.set(p.x,.25,p.z);e.arrow=null;W.g.add(o);const seed=p.no+p.d.charCodeAt(0);
  if(p.zone==='H'){const g=new Geo;HQ[S.hq](g);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);const s=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),new THREE.MeshBasicMaterial({map:nameTex(),toneMapped:false}));s.position.set(0,1.9,15.2);const bk=new Geo;bk.box(0,0,14.95,9.6,3.4,.4,'#16343c');o.add(s,bk.mesh());hqDeco(o);
   if(S.hq===4){for(let i=0;i<3;i++){const q=new Geo;VM.hover(q);const h=q.mesh(false,false);o.add(h);W.anim.push(t=>{if(!h.parent)return;const a=t*.35+i*2.1,r=17+i*2;h.position.set(Math.cos(a)*r,12+i*13+Math.sin(t+i),Math.sin(a)*r);h.rotation.y=-a})}const q=new Geo;q.cyl(0,0,0,7.6,7.6,.5,'#7fe3ff',{n:24,m:'light'});const ring=q.mesh(false,false);o.add(ring);W.anim.push(t=>{ring.position.y=4+(t*9%62);const k=1-(ring.position.y/66)*.15;ring.scale.set(k,1,k)})}}
- else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);levelTrim(g,b.l,sz)}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
+ else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);levelTrim(g,b.l,sz,b.p)}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
  else if(S.rv[id]){const r=S.rv[id],g=new Geo,c=BRAND[r.r];B[r.k](g,r.l,seed);lotDetails(g,KINDS[r.k].cat,sz,seed);contactShade(o,g);for(const q of[-1,1])g.box(q*sz/2,0,0,.55,.35,sz,c).box(0,0,q*sz/2,sz,.35,.55,c);P.flag(g,-sz/2+1,sz/2-1,6,c);const m=g.mesh();o.add(m);e.top=topOf(m);if(pop)e.pop=0;const s=sprite('rv'+r.r,[r.r],c,'#fff',2.6);s.position.y=e.top+2.4;o.add(s)}
  else{const g=new Geo,lk=!plotOpen(p),c=p.zone==='C'?'#d9b98a':p.zone==='O'?'#8fa3a8':'#a9a89c';g.box(0,0,0,sz-.6,.1,sz-.6,'#f7f3e8').box(0,.02,0,sz-1.6,.12,sz-1.6,c);if(!lk){g.cyl(-1.2,0,0,.13,.13,3,'#8a5a3a',{n:5}).cyl(1.2,0,0,.13,.13,3,'#8a5a3a',{n:5});const s=sprite('sale'+p.zone,['FOR SALE'],p.zone==='C'?'#e2542c':p.zone==='I'?'#b3771a':'#1c6e8c','#fff',p.size===2?3.2:2.2);s.position.y=p.size===2?4.6:3.9;o.add(s)}for(let i=0;i<4;i++)g.box((i<2?-1:1)*(sz/2-.7),0,(i%2?-1:1)*(sz/2-.7),.35,1,.35,'#fff');o.add(g.mesh(false));e.top=4}
  e.box=new THREE.Box3(new THREE.Vector3(p.x-sz/2,0,p.z-sz/2),new THREE.Vector3(p.x+sz/2,Math.max(1,e.top),p.z+sz/2));R.shadowMap.needsUpdate=true}
@@ -263,7 +263,9 @@ function hit(x,y){nd.set(x/innerWidth*2-1,1-y/innerHeight*2);cam.updateMatrixWor
 /* catalogue pictures, drawn once by the same renderer */
 const THUMB:Record<string,string>={};
 /* what each level adds around a building, so progress shows on the map */
-function levelTrim(g:Geo,l:number,sz:number){const r=sz/2-.6;
+function levelTrim(g:Geo,l:number,sz:number,stars=0){const r=sz/2-.6;
+ /* a gold star post for each prestige step */
+ for(let i=0;i<stars;i++){const x=(i-(stars-1)/2)*1.6;g.cyl(x,0,r,.16,.12,3.4,'#f2c14e',{n:6}).ball(x,3.8,r,.55,'#ffd76a',{n:8})}
  if(l>1)for(const x of[-r,r])g.cyl(x,0,r,.12,.09,2.6,'#47585e',{n:5}).ball(x,2.8,r,.34,'#ffe9a3',{n:6});
  if(l>2){for(const x of[-r*.55,r*.55])g.box(x,0,r,r*.5,.55,.5,'#4f9a4a');for(const x of[-r,r])P.tree(g,x,r*.45,.45)}
  if(l>3)for(const x of[-r,r])P.flag(g,x,-r,5,'#e2542c');

@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -235,4 +235,43 @@ test('days and time away are counted on the calendar clock', () => {
   g.CLOCK.ready = false;
   g.tick(5, null);
   assert.strictEqual(S.seen, server + 605e3);
+});
+
+test('prestige, wages, wear and the auction take money', () => {
+  const g = game(), S = g.S;
+  S.cash = 1e9;
+  const lot = g.PLOTS[1].find(p => g.vacant(p) && g.plotOpen(p) && g.fits('shop1', p));
+  assert.ok(g.A.buy(lot.id, 'shop1'));
+  const b = S.b[lot.id];
+  b.done = 1; g.finishBuilds();
+  assert.ok(!g.canPrestige(lot.id), 'level 5 first');
+  b.l = 5;
+  const income = g.incOf(lot.id), cost = g.prestigeCost(lot.id), cash = S.cash;
+  assert.ok(g.prestige(lot.id));
+  assert.strictEqual(S.cash, cash - cost);
+  b.done = 1; g.finishBuilds();
+  assert.deepStrictEqual([b.l, b.p], [5, 1]);
+  assert.ok(Math.abs(g.incOf(lot.id) / income - 1.15) < 1e-9);
+
+  assert.strictEqual(g.upkeepStep(100), null, 'first day is free');
+  const before = S.cash, r = g.upkeepStep(130);
+  assert.ok(r.ok && before - S.cash === r.bill, 'one day of wages however long away');
+  assert.strictEqual(b.wear, 50);
+  assert.ok(g.repairTotal() > 0 && g.repairAll() === 1 && g.repairTotal() === 0);
+  S.cash = 0; g.upkeepStep(131);
+  assert.ok(S.up.owed > 0);
+  S.cash = 1e9;
+  assert.ok(g.payWages() && S.up.owed === 0);
+
+  g.aucRoll(5);
+  S.cash = 0;
+  assert.strictEqual(g.aucBid(), '');
+  assert.strictEqual(S.cash, 0);
+  S.cash = 1e12;
+  let out = '';
+  for (let i = 0; i < 40 && out !== 'won'; i++) out = g.aucBid();
+  assert.strictEqual(out, 'won');
+  assert.strictEqual(S.trophies.length, 1);
+  assert.strictEqual(S.cash, 1e12 - S.auc.price, 'only the winning bid is paid');
+  assert.strictEqual(g.aucBid(), '');
 });

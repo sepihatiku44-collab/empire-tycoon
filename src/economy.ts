@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -143,7 +143,7 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1)*(calOn('contractor')?.8:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>taxMul()*(CLOCK.ready&&S.cal.boost===CAL.day(CLOCK.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
+const globalMul=()=>taxMul()*(S.up.owed>0?.85:1)*(CLOCK.ready&&S.cal.boost===CAL.day(CLOCK.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK=1200, FLEET_PACE=1/20;
 const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)**.45)*(mul(k,map))*INC[l-1]:0;
@@ -176,6 +176,34 @@ const CAL={off:false,day:(now:number)=>Math.floor((now+288e5)/864e5),week:(now:n
 const dayStamp=(now:number,offset=0)=>{const d=new Date((CAL.day(now)+offset)*864e5);return`${d.getUTCFullYear()}-${d.getUTCMonth()+1}-${d.getUTCDate()}`};
 /* seconds since the game was last seen running, by the calendar clock */
 const awaySeconds=()=>S.seen?Math.max(0,(CLOCK.now()-S.seen)/1000):0;
+/* ---- prestige: stars 1 to 5 (levels 6 to 10) on a level-5 business, very dear, 15% more income each ---- */
+const PRESTIGE_MAX=5;
+const boostOf=(b:Biz)=>(1+.15*(b.p||0))*(1-(b.wear||0)/200);
+const canPrestige=(id:string)=>{const b=S.b[id],K=b&&KINDS[b.k];return!!b&&!b.done&&b.l>=5&&(b.p||0)<PRESTIGE_MAX&&(K.inc>0||K.cat==='Industry')};
+const prestigeCost=(id:string)=>Math.round(priceOf(S.b[id].k,PLOT[id].map)*UPC[3]*2**((S.b[id].p||0)+1));
+function prestige(id:string){if(!canPrestige(id)||!freeBuilders())return false;const c=prestigeCost(id),b=S.b[id];if(!pay(c))return false;b.v+=c;b.prest=1;startWork(b,c);return true}
+/* ---- wages and wear: charged by the calendar day ---- */
+const standing=()=>Object.keys(S.b).filter(i=>!S.b[i].fresh);
+/* 1% of each building's value a day, half as much again where there is a manager */
+const wagesDue=()=>Math.round(standing().reduce((a,i)=>a+S.b[i].v*(S.b[i].mgr?.015:.01),0));
+/* wear is in percent: 5 more each day, never over 50 (which costs 25% of that building's income) */
+const repairCost=(id:string)=>Math.ceil(S.b[id].v*(S.b[id].wear||0)*.0003);
+const repairTotal=()=>standing().reduce((a,i)=>a+repairCost(i),0);
+function repairAll(){let n=0;for(const i of standing().sort((a,b)=>repairCost(a)-repairCost(b))){const c=repairCost(i);if(!c)continue;if(!pay(c))break;delete S.b[i].wear;n++}return n}
+/* once per new day, however many days went by: pays one day of wages; returns what happened */
+function upkeepStep(day:number){const u=S.up;if(!u.day){S.up={day,owed:0};return null}if(day<=u.day)return null;
+ const days=day-u.day;for(const i of standing())S.b[i].wear=Math.min(50,(S.b[i].wear||0)+5*days);
+ const bill=u.owed>0?u.owed:wagesDue(),ok=S.cash>=bill;if(ok)S.cash-=bill;S.up={day,owed:ok?0:bill};return{bill,ok}}
+function payWages(){const c=S.up.owed;if(!c||!pay(c))return false;S.up={...S.up,owed:0};return true}
+/* ---- the weekly auction: one monument, a rival who stops at a secret price ---- */
+const TROPHIES:[string,string][]=[['statue','Golden Statue'],['clock','Clock Tower'],['wheel','Ferris Wheel'],['fountain','Grand Fountain'],['light','Lighthouse'],['globe','World Globe']];
+const lotOf=(w:number)=>TROPHIES[w%TROPHIES.length];
+function aucRoll(w:number){if(S.auc.w===w)return;const price=Math.round(Math.max(1e6,netWorth()*.01));S.auc={w,price,max:Math.round(price*(1.2+Math.random()*1.3)),done:0}}
+/* raising by a tenth: the hammer falls for you once you reach the rival's limit; you pay only if you win */
+function aucBid(){const a=S.auc;if(a.done)return'';const bid=Math.ceil(a.price*1.1);if(S.cash<bid)return'';
+ if(bid>=a.max){S.cash-=bid;const k=lotOf(a.w)[0];if(!S.trophies.includes(k))S.trophies=[...S.trophies,k];S.auc={...a,price:bid,done:1};return'won'}
+ S.auc={...a,price:Math.ceil(bid*1.05)};return'outbid'}
+
 const calOn=(k:string)=>{if(CAL.off||!CLOCK.ready)return false;const now=CLOCK.now();return CAL.daily(CAL.day(now))===k||CAL.weekly(CAL.week(now))===k};
 /* a new day or week starts counting afresh */
 function calRoll(now:number){if(!CLOCK.ready)return;const d=CAL.day(now),w=CAL.week(now),c=S.cal;
@@ -201,8 +229,8 @@ const startWork=(b:Biz,cost:number)=>{const ms=buildTime(cost)*(calBoost('fast')
 const workLeft=(id:string)=>{const d=S.b[id]&&S.b[id].done;return!d?0:!CLOCK.ready||d<0?-1:Math.max(0,d-CLOCK.now())};
 /* finished work takes effect; returns the lots that just completed */
 function finishBuilds(){if(!CLOCK.ready)return[];const now=CLOCK.now();for(const i of jobs()){const b=S.b[i];if(b.done<0)b.done=now-b.done;else if(b.done>now+288e5)b.done=now+288e5/* no job is longer than 8 hours */}
- const out=jobs().filter(i=>S.b[i].done<=now);for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.dur;delete b.done}S.stats.built=(S.stats.built||0)+out.length;return out}
-const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*(KINDS[b.k].cat==='Commercial'&&calBoost('rush')?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
+ const out=jobs().filter(i=>S.b[i].done<=now);for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else if(b.prest){b.p=(b.p||0)+1;delete b.prest}else b.l++;delete b.dur;delete b.done}S.stats.built=(S.stats.built||0)+out.length;return out}
+const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*boostOf(b)*(b.promo>S.t?2:1)*(KINDS[b.k].cat==='Commercial'&&calBoost('rush')?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);
 const cargoOpen=c=>lv('ware')>=CARGO[c].need;

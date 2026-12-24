@@ -98,7 +98,7 @@ HOOKS.push(dt=>{
  if(tick30>=30){tick30=0;S.hist.push([Math.round(earning()),Math.round(netWorth())]);if(S.hist.length>60)S.hist.shift();if(ui&&ui.v==='rewards'&&ui.k==='Stats')redraw()}
  if(tick1<1)return;tick1=0;week();
  for(const[id,n,test,v]of AWARDS)if(!S.ach.includes(id)&&test()){S.ach.push(id);give(v,`Award, ${n.toLowerCase()}`);save();break}
- $('giftdot').hidden=!(giftReady()||claimable()||S.tax.due>0||calReady());
+ $('giftdot').hidden=!(giftReady()||claimable()||S.tax.due>0||S.up.owed>0||calReady());
  /* once a day the gift comes to you, after the welcome-back summary has been closed */
  if(giftReady()&&S.tutDone&&!ui&&!placing&&launchT<0&&popped!==dayKey()&&!awayDue){popped=dayKey();open('rewards',undefined,'Daily')}});
 let popped='';

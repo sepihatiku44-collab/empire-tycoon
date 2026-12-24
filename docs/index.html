@@ -245,7 +245,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -333,7 +333,7 @@ const mul = (k, map) => isLogi(k) ? Math.sqrt(MAPS[map].m) : MAPS[map].m;
 const priceOf = (k, map) => KINDS[k].price * mul(k, map);
 const upCost = (id, l = S.b[id].l) => l >= 5 ? Infinity : priceOf(S.b[id].k, PLOT[id].map) * UPC[l - 1] * (evOn('build') ? .75 : 1) * (calOn('contractor') ? .8 : 1);
 const mgrCost = id => { const b = S.b[id]; return priceOf(b.k, PLOT[id].map) * INC[b.l - 1] * .5; };
-const globalMul = () => taxMul() * (CLOCK.ready && S.cal.boost === CAL.day(CLOCK.now()) ? 1.1 : 1) * (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
+const globalMul = () => taxMul() * (S.up.owed > 0 ? .85 : 1) * (CLOCK.ready && S.cal.boost === CAL.day(CLOCK.now()) ? 1.1 : 1) * (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK = 1200, FLEET_PACE = 1 / 20;
 const incAt = (k, map, l) => KINDS[k].inc ? priceOf(k, 1) / (PAYBACK * (KINDS[k].price / 5000) ** .45) * (mul(k, map)) * INC[l - 1] : 0;
@@ -368,6 +368,74 @@ const CAL = { off: false, day: (now) => Math.floor((now + 288e5) / 864e5), week:
 const dayStamp = (now, offset = 0) => { const d = new Date((CAL.day(now) + offset) * 864e5); return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`; };
 /* seconds since the game was last seen running, by the calendar clock */
 const awaySeconds = () => S.seen ? Math.max(0, (CLOCK.now() - S.seen) / 1000) : 0;
+/* ---- prestige: stars 1 to 5 (levels 6 to 10) on a level-5 business, very dear, 15% more income each ---- */
+const PRESTIGE_MAX = 5;
+const boostOf = (b) => (1 + .15 * (b.p || 0)) * (1 - (b.wear || 0) / 200);
+const canPrestige = (id) => { const b = S.b[id], K = b && KINDS[b.k]; return !!b && !b.done && b.l >= 5 && (b.p || 0) < PRESTIGE_MAX && (K.inc > 0 || K.cat === 'Industry'); };
+const prestigeCost = (id) => Math.round(priceOf(S.b[id].k, PLOT[id].map) * UPC[3] * 2 ** ((S.b[id].p || 0) + 1));
+function prestige(id) { if (!canPrestige(id) || !freeBuilders())
+    return false; const c = prestigeCost(id), b = S.b[id]; if (!pay(c))
+    return false; b.v += c; b.prest = 1; startWork(b, c); return true; }
+/* ---- wages and wear: charged by the calendar day ---- */
+const standing = () => Object.keys(S.b).filter(i => !S.b[i].fresh);
+/* 1% of each building's value a day, half as much again where there is a manager */
+const wagesDue = () => Math.round(standing().reduce((a, i) => a + S.b[i].v * (S.b[i].mgr ? .015 : .01), 0));
+/* wear is in percent: 5 more each day, never over 50 (which costs 25% of that building's income) */
+const repairCost = (id) => Math.ceil(S.b[id].v * (S.b[id].wear || 0) * .0003);
+const repairTotal = () => standing().reduce((a, i) => a + repairCost(i), 0);
+function repairAll() { let n = 0; for (const i of standing().sort((a, b) => repairCost(a) - repairCost(b))) {
+    const c = repairCost(i);
+    if (!c)
+        continue;
+    if (!pay(c))
+        break;
+    delete S.b[i].wear;
+    n++;
+} return n; }
+/* once per new day, however many days went by: pays one day of wages; returns what happened */
+function upkeepStep(day) {
+    const u = S.up;
+    if (!u.day) {
+        S.up = { day, owed: 0 };
+        return null;
+    }
+    if (day <= u.day)
+        return null;
+    const days = day - u.day;
+    for (const i of standing())
+        S.b[i].wear = Math.min(50, (S.b[i].wear || 0) + 5 * days);
+    const bill = u.owed > 0 ? u.owed : wagesDue(), ok = S.cash >= bill;
+    if (ok)
+        S.cash -= bill;
+    S.up = { day, owed: ok ? 0 : bill };
+    return { bill, ok };
+}
+function payWages() { const c = S.up.owed; if (!c || !pay(c))
+    return false; S.up = { ...S.up, owed: 0 }; return true; }
+/* ---- the weekly auction: one monument, a rival who stops at a secret price ---- */
+const TROPHIES = [['statue', 'Golden Statue'], ['clock', 'Clock Tower'], ['wheel', 'Ferris Wheel'], ['fountain', 'Grand Fountain'], ['light', 'Lighthouse'], ['globe', 'World Globe']];
+const lotOf = (w) => TROPHIES[w % TROPHIES.length];
+function aucRoll(w) { if (S.auc.w === w)
+    return; const price = Math.round(Math.max(1e6, netWorth() * .01)); S.auc = { w, price, max: Math.round(price * (1.2 + Math.random() * 1.3)), done: 0 }; }
+/* raising by a tenth: the hammer falls for you once you reach the rival's limit; you pay only if you win */
+function aucBid() {
+    const a = S.auc;
+    if (a.done)
+        return '';
+    const bid = Math.ceil(a.price * 1.1);
+    if (S.cash < bid)
+        return '';
+    if (bid >= a.max) {
+        S.cash -= bid;
+        const k = lotOf(a.w)[0];
+        if (!S.trophies.includes(k))
+            S.trophies = [...S.trophies, k];
+        S.auc = { ...a, price: bid, done: 1 };
+        return 'won';
+    }
+    S.auc = { ...a, price: Math.ceil(bid * 1.05) };
+    return 'outbid';
+}
 const calOn = (k) => { if (CAL.off || !CLOCK.ready)
     return false; const now = CLOCK.now(); return CAL.daily(CAL.day(now)) === k || CAL.weekly(CAL.week(now)) === k; };
 /* a new day or week starts counting afresh */
@@ -415,6 +483,10 @@ function finishBuilds() {
         const b = S.b[i];
         if (b.fresh)
             delete b.fresh;
+        else if (b.prest) {
+            b.p = (b.p || 0) + 1;
+            delete b.prest;
+        }
         else
             b.l++;
         delete b.dur;
@@ -424,7 +496,7 @@ function finishBuilds() {
     return out;
 }
 const incOf = id => { const b = S.b[id]; if (b.fresh)
-    return 0; return incAt(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * (b.promo > S.t ? 2 : 1) * (KINDS[b.k].cat === 'Commercial' && calBoost('rush') ? 2 : 1) * globalMul() * satMul(KINDS[b.k].cat) * evMul(KINDS[b.k].cat === 'Commercial' ? 'shop' : KINDS[b.k].cat === 'Office' ? 'office' : '') * rivalCut(id); };
+    return 0; return incAt(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * boostOf(b) * (b.promo > S.t ? 2 : 1) * (KINDS[b.k].cat === 'Commercial' && calBoost('rush') ? 2 : 1) * globalMul() * satMul(KINDS[b.k].cat) * evMul(KINDS[b.k].cat === 'Commercial' ? 'shop' : KINDS[b.k].cat === 'Office' ? 'office' : '') * rivalCut(id); };
 const bizIncome = () => { let s = 0; for (const id in S.b)
     s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
@@ -959,7 +1031,7 @@ function stepIndustry(dt) {
         ids.sort((a, b) => order.indexOf(S.b[a].k) - order.indexOf(S.b[b].k));
         for (const id of ids) {
             const b = S.b[id], K = KINDS[b.k], out = K.out;
-            let q = factoryRate(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * (b.promo > S.t ? 2 : 1) * dt;
+            let q = factoryRate(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * boostOf(b) * (b.promo > S.t ? 2 : 1) * dt;
             q = Math.min(q, Math.max(0, cap - have(out)));
             let state = q > 0 ? 'Running' : 'Storage full';
             for (const g in K.in || {}) {
@@ -2497,6 +2569,8 @@ function loadMap(id) {
     beautify();
     megaBuild();
     resortBuild();
+    if (typeof trophyBuild === 'function')
+        trophyBuild();
     for (const p of PLOTS[id])
         w.plots[p.id] = { p, o: null };
     w.curtain = {};
@@ -2576,7 +2650,7 @@ function buildPlot(id, pop) {
         else {
             B[b.k](g, b.l, seed);
             lotDetails(g, KINDS[b.k].cat, sz, seed);
-            levelTrim(g, b.l, sz);
+            levelTrim(g, b.l, sz, b.p);
         }
         if (b.done)
             workSite(g, sz);
@@ -3062,8 +3136,13 @@ function hit(x, y) {
 /* catalogue pictures, drawn once by the same renderer */
 const THUMB = {};
 /* what each level adds around a building, so progress shows on the map */
-function levelTrim(g, l, sz) {
+function levelTrim(g, l, sz, stars = 0) {
     const r = sz / 2 - .6;
+    /* a gold star post for each prestige step */
+    for (let i = 0; i < stars; i++) {
+        const x = (i - (stars - 1) / 2) * 1.6;
+        g.cyl(x, 0, r, .16, .12, 3.4, '#f2c14e', { n: 6 }).ball(x, 3.8, r, .55, '#ffd76a', { n: 8 });
+    }
     if (l > 1)
         for (const x of [-r, r])
             g.cyl(x, 0, r, .12, .09, 2.6, '#47585e', { n: 5 }).ball(x, 2.8, r, .34, '#ffe9a3', { n: 6 });
@@ -3956,9 +4035,9 @@ const V = {
     bld(id) {
         const b = S.b[id], p = PLOT[id], K = KINDS[b.k], u = upCost(id);
         return { t: K.n, s: pName(p), h: `<img class="hero" alt="" src="${THUMB[b.k]}"><div class="pips" aria-label="Level ${b.l} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= b.l ? 'f' : ''}"></i>`).join('')}</div>
-   <div class="st"><div>Level<b>${b.l} of 5</b></div><div>${isFactory(b.k) ? 'Makes' : 'Income'}${live('inc', id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work * (1 + (b.l - 1) * .7))}</b></div></div>${nextCard(id)}
+   <div class="st"><div>Level<b>${b.p ? `${5 + b.p} of 10 ${'★'.repeat(b.p)}` : `${b.l} of 5`}</b></div><div>${isFactory(b.k) ? 'Makes' : 'Income'}${live('inc', id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work * (1 + (b.l - 1) * .7))}</b></div></div>${nextCard(id)}${careCard(id)}
    ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(b.fresh ? incAt(b.k, p.map, b.l + 1) * globalMul() : incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>${GOODS[K.out].export ? exportList(K.out) : ''}` : ''}`,
-            f: (b.done && workLeft(id) < 0 ? `<button class="b off" data-a="say|Connect to the internet to continue">Waiting for server</button>` : b.done ? `<button class="b gem" data-a="skipjob|${id}">Finish 💎${live('gemcost', id)}<small>${b.fresh ? 'Building' : 'Upgrading'} · ${live('job', id)}</small></button>` : b.l < 5 && !freeBuilders() ? '<button class="b off" data-a="say|All builders are busy">Builders busy</button>' : b.l < 5 ? btn('up|' + id, 'Upgrade', u, '', `takes ${dur(buildTime(u))}`) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
+            f: (b.done && workLeft(id) < 0 ? `<button class="b off" data-a="say|Connect to the internet to continue">Waiting for server</button>` : b.done ? `<button class="b gem" data-a="skipjob|${id}">Finish 💎${live('gemcost', id)}<small>${b.fresh ? 'Building' : 'Upgrading'} · ${live('job', id)}</small></button>` : b.l < 5 && !freeBuilders() ? '<button class="b off" data-a="say|All builders are busy">Builders busy</button>' : b.l < 5 ? btn('up|' + id, 'Upgrade', u, '', `takes ${dur(buildTime(u))}`) : canPrestige(id) ? btn('prestige|' + id, `Prestige ★${(b.p || 0) + 1}`, prestigeCost(id), '', `takes ${dur(buildTime(prestigeCost(id)))}`) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
     },
     man(id) {
         const b = S.b[id], K = KINDS[b.k], l = { garage: 'Buy vehicles', term: 'Buy trains', port: 'Buy ships', ware: 'Choose cargo', yard: 'Choose cargo' }[b.k];
@@ -5007,7 +5086,7 @@ HOOKS.push(dt => {
             save();
             break;
         }
-    $('giftdot').hidden = !(giftReady() || claimable() || S.tax.due > 0 || calReady());
+    $('giftdot').hidden = !(giftReady() || claimable() || S.tax.due > 0 || S.up.owed > 0 || calReady());
     /* once a day the gift comes to you, after the welcome-back summary has been closed */
     if (giftReady() && S.tutDone && !ui && !placing && launchT < 0 && popped !== dayKey() && !awayDue) {
         popped = dayKey();
@@ -6014,6 +6093,128 @@ HOOKS.push(() => {
         el.style.setProperty('--p', (left < 0 || !all ? 0 : Math.max(0, Math.min(100, 100 - left / all * 100))) + '%');
         el.style.transform = `translate(${(_v.x + 1) / 2 * innerWidth - 38}px,${(1 - _v.y) / 2 * innerHeight - 30}px)`;
     });
+});
+</script>
+<script>
+/* ---------- COSTS AND AUCTION: wages, repairs, prestige note and the weekly monument (rules in economy.ts) ---------- */
+/* on a building's panel: how worn it is, and what prestige would add */
+function careCard(id) {
+    const b = S.b[id];
+    const worn = b.wear ? `<div class="box"><div class="top"><h3>Wear ${b.wear}%</h3><b class="num">-${b.wear / 2}%</b></div><p>This building earns less until it is repaired.</p><button class="b ${S.cash < repairCost(id) ? 'off' : ''}" data-a="repair|${id}">Repair ${fmt(repairCost(id))}</button></div>` : '';
+    const star = canPrestige(id) ? `<p class="note">Prestige ★${(b.p || 0) + 1} (level ${6 + (b.p || 0)}) adds 15% to this building.</p>` : '';
+    return worn + star;
+}
+V.costs = () => {
+    const owed = S.up.owed, fix = repairTotal(), worn = standing().filter(i => S.b[i].wear).length;
+    return { t: 'Running costs', s: 'Charged each day', h: `
+    <div class="${owed ? 'box' : 'good'}"><div class="top"><h3>Wages</h3><b class="num">${fmt(owed || wagesDue())}</b></div><p>${owed ? 'Unpaid: all income is 15% lower until you pay.' : 'Taken by itself at the start of each day: 1% of building value, 1.5% with a manager.'}</p>${owed ? `<button class="b ${S.cash < owed ? 'off' : ''}" data-a="wages">Pay ${fmt(owed)}</button>` : ''}</div>
+    <div class="${worn ? 'box' : 'good'}"><div class="top"><h3>Repairs</h3><b class="num">${fmt(fix)}</b></div><p>${worn ? `${worn} building${worn > 1 ? 's are' : ' is'} worn. Each day adds 5% wear, up to 50%, which takes a quarter of that building's income.` : 'Everything is in good shape.'}</p>${worn ? `<button class="b ${S.cash < 1 ? 'off' : ''}" data-a="repairall">Repair all</button>` : ''}</div>
+    <p class="note">The Mayor's tax is separate: see ☰ → Mayor.</p>` };
+};
+V.auction = () => {
+    if (!CLOCK.ready)
+        return { t: 'Auction', s: 'Waiting for the server time', h: '<p class="note">Connect to the internet to join the auction.</p>' };
+    aucRoll(CAL.week(CLOCK.now()));
+    const a = S.auc, [kind, name] = lotOf(a.w), bid = Math.ceil(a.price * 1.1), start = a.w * 7 - 3;
+    return { t: 'Weekly auction', s: `${calDate(start)}–${calDate(start + 6)}`, h: `<div class="good"><div class="top"><h3>${name}</h3><b class="num">${fmt(a.price)}</b></div><p>A monument for your city, east of Starter Town.</p>${a.done ? '<p><b>Yours ✓</b> A new lot opens on Monday.</p>' : `<button class="b ${S.cash < bid ? 'off' : ''}" data-a="bid_auc">Bid ${fmt(bid)}</button><p class="note">A rival keeps raising until their limit. You pay only if you win.</p>`}</div>
+    <h3 class="sec">Your monuments</h3>${TROPHIES.map(([k, n]) => `<div class="row"><span class="n">${S.trophies.includes(k) ? '🏆' : '▫️'}</span><span>${n}</span></div>`).join('')}` };
+};
+Object.assign(ACT, {
+    prestige: id => { const c = prestigeCost(id); spend(prestige(id), c, () => { sfx.up(); buildPlot(id); toast('Prestige work started', 'good'); }); },
+    repair: id => { const c = repairCost(id); spend(pay(c), c, () => { delete S.b[id].wear; sfx.coin(); }); save(); hud(); render(); },
+    repairall: () => { if (!repairAll()) {
+        sfx.no();
+        return toast('Not enough cash to repair anything', 'bad');
+    } sfx.coin(); toast('Repairs done', 'good'); save(); hud(); render(); },
+    wages: () => { if (!payWages()) {
+        sfx.no();
+        return toast('Not enough cash for the wages', 'bad');
+    } sfx.coin(); toast('Wages paid', 'good'); save(); hud(); render(); },
+    bid_auc: () => {
+        if (!CLOCK.ready)
+            return;
+        aucRoll(CAL.week(CLOCK.now()));
+        const r = aucBid();
+        if (!r) {
+            sfx.no();
+            return toast('Not enough cash for that bid', 'bad');
+        }
+        if (r === 'won') {
+            sfx.big();
+            toast(`You won the ${lotOf(S.auc.w)[1]}`, 'good');
+            trophyBuild();
+        }
+        else {
+            sfx.tap();
+            toast('The rival raised the price', 'bad');
+        }
+        save();
+        hud();
+        render();
+    }
+});
+/* won monuments stand on their own islets off the east coast of Starter Town */
+function trophyBuild() {
+    const w = W;
+    if (w.trophy)
+        free(w.trophy);
+    w.trophy = null;
+    if (W.id !== 1 || !S.trophies.length)
+        return;
+    const g = new Geo, gold = '#f2c14e', stone = '#efe7d8';
+    TROPHIES.forEach(([k], i) => {
+        if (!S.trophies.includes(k))
+            return;
+        const x = W.hw + 62, z = (i - 2.5) * 44;
+        g.cyl(x, -4, z, 17, 15, 3.6, '#d8c9a3', { n: 20 }).cyl(x, -.4, z, 14, 14, .6, '#86b866', { n: 20 }).box((x - 14 + W.hw) / 2, -.3, z, x - 14 - W.hw, .5, 4, '#b7bdbb');
+        if (k === 'statue')
+            g.box(x, .2, z, 5, 3, 5, stone).cyl(x, 3.2, z, 1.6, 1, 6, gold, { n: 8 }).ball(x, 10.4, z, 1.4, gold, { n: 8 }).box(x + 2, 7, z, 3, .6, .6, gold);
+        if (k === 'clock') {
+            g.box(x, .2, z, 5, 17, 5, '#b9674e').box(x, 17.2, z, 6, 1, 6, stone).cyl(x, 18.2, z, 3.6, 0, 5, '#1c6e8c', { n: 4 });
+            for (const s of [-1, 1])
+                g.box(x, 13, z + s * 2.6, 3, 3, .2, '#fff').box(x + s * 2.6, 13, z, .2, 3, 3, '#fff');
+        }
+        if (k === 'wheel') {
+            for (let n = 0; n < 16; n++) {
+                const a = n / 16 * 6.283;
+                g.box(x + Math.cos(a) * 9, 11 + Math.sin(a) * 9, z, 1.6, 1.6, 2.2, n % 2 ? '#e2542c' : '#2f86d6').box(x + Math.cos(a) * 4.5, 11.6 + Math.sin(a) * 4.5, z, .5, .5, .5, stone);
+            }
+            g.box(x - 2, .2, z, 1, 11, 1, stone).box(x + 2, .2, z, 1, 11, 1, stone).ball(x, 11.6, z, 1.2, gold, { n: 8 });
+        }
+        if (k === 'fountain')
+            g.cyl(x, .2, z, 8, 8, 1.2, stone, { n: 20 }).cyl(x, 1.4, z, 7, 7, .2, '#8fd0e6', { n: 20 }).cyl(x, 1.4, z, 1, .7, 5, stone, { n: 8 }).cyl(x, 6.4, z, 3.2, 3.2, .5, stone, { n: 16 }).cyl(x, 6.9, z, .5, .1, 4, '#cfeaf2', { n: 8 }).ball(x, 11.2, z, 1, '#cfeaf2', { n: 8 });
+        if (k === 'light') {
+            for (let n = 0; n < 6; n++)
+                g.cyl(x, .2 + n * 3, z, 3.4 - n * .3, 3.1 - n * .3, 3, n % 2 ? '#e2542c' : '#f7f7f3', { n: 12 });
+            g.cyl(x, 18.2, z, 2, 2, 2.4, '#ffe9a3', { n: 10, m: 'light' }).cyl(x, 20.6, z, 2.4, 0, 2, '#23282c', { n: 10 });
+        }
+        if (k === 'globe')
+            g.box(x, .2, z, 6, 2, 6, stone).cyl(x, 2.2, z, .7, .7, 3, gold, { n: 8 }).ball(x, 10, z, 5, '#2f86d6', { n: 16 }).cyl(x, 9.7, z, 6, 6, .6, gold, { n: 24 });
+    });
+    w.trophy = g.mesh();
+    W.g.add(w.trophy);
+    R.shadowMap.needsUpdate = true;
+}
+const menuCosts = V.menu;
+V.menu = () => {
+    const r = menuCosts(), row = (v, name, hint, dot) => `<button data-a="go|${v}"><svg class="i"><use href="#cup"/></svg><span>${name}${dot ? '<i class="newdot"></i>' : ''}<small>${hint}</small></span></button>`;
+    r.h = r.h.replace('<div class="menu">', '<div class="menu">' + row('costs', 'Running costs', 'Wages and repairs', S.up.owed > 0) + row('auction', 'Weekly auction', 'Bid for a monument', CLOCK.ready && !S.auc.done));
+    return r;
+};
+let upWait = 0;
+HOOKS.push(dt => {
+    upWait += dt;
+    if (upWait < 1 || !CLOCK.ready)
+        return;
+    upWait = 0;
+    const r = upkeepStep(CAL.day(CLOCK.now()));
+    if (!r)
+        return;
+    toast(r.ok ? `Wages paid: ${fmt(r.bill)}. See ☰ → Running costs` : `You cannot cover wages of ${fmt(r.bill)}: income is 15% lower`, r.ok ? '' : 'bad');
+    save();
+    hud();
+    if (ui && ['costs', 'bld'].includes(ui.v))
+        redraw();
 });
 </script>
 </body></html>

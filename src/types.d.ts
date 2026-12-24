@@ -6,7 +6,7 @@ type SatKey = 'com' | 'nav' | 'biz';
 type MatKey = 'solid' | 'glass' | 'light' | 'metal';
 
 interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[] }
-interface Biz { k: string; l: number; v: number; done?: number; dur?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }
+interface Biz { k: string; l: number; v: number; done?: number; dur?: number; p?: number; prest?: number; wear?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }
 interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number }
 interface Plot { id: string; map: number; d: string; x: number; z: number; size: number; zone: Zone; r: number; c: number; no: number }
 interface Haul { n: string; cost: number; load: number; t: number }
@@ -17,6 +17,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  up: { day: number; owed: number }; auc: { w: number; price: number; max: number; done: number }; trophies: string[];
   seen: number;
   cal: { d: number; done: number; until: number; boost: number; base: { trips: number; don: number }; w: number; wdone: number; wbase: { cars: number; exp: number; built: number; goal: number } };
   tax: { next: number; due: number; issued: number; good: number; paid: number; gave: number; srv?: number };

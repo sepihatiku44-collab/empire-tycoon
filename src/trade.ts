@@ -44,7 +44,7 @@ let factoryState:Record<string,string>={};
 function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].k)&&!S.b[i].fresh);
  if(ids.length){const cap=stockCap(),order=Object.keys(KINDS);ids.sort((a,b)=>order.indexOf(S.b[a].k)-order.indexOf(S.b[b].k));
   for(const id of ids){const b=S.b[id],K=KINDS[b.k],out=K.out;
-   let q=factoryRate(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*dt;
+   let q=factoryRate(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*boostOf(b)*(b.promo>S.t?2:1)*dt;
    q=Math.min(q,Math.max(0,cap-have(out)));let state=q>0?'Running':'Storage full';
    for(const g in K.in||{}){const need=q*K.in[g];
     if(S.autoBuy[g]&&have(g)<need){const extra=Math.min(need-have(g),S.cash/(GOODS[g].p*1.25));if(extra>0){S.cash-=extra*GOODS[g].p*1.25;S.stock[g]=have(g)+extra}}

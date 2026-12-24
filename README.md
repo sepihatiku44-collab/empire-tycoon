@@ -101,3 +101,6 @@ Masa event diambil dari server (public.server_now), bukan jam telefon; hari bert
 ## Naik taraf bangunan
 Setiap level menambah hiasan di map. Panel bangunan menunjukkan pratonton level seterusnya; Business → Upgrade list menyusun yang paling berbaloi; bar masa di atas bangunan. Masa binaan ikut jam server di versi web; tanpa internet, binaan menunggu.
 Hadiah harian, misi harian/mingguan dan pendapatan offline juga ikut jam server (waktu Malaysia). Tanpa internet, hadiah dan misi tak boleh dituntut; pendapatan offline dikira bila tersambung.
+
+## Kos dan lelongan
+Prestige ★1-5 (level 6-10) selepas level 5: +15% setiap satu. Gaji harian 1% nilai bangunan (1.5% dengan pengurus); tak cukup duit = -15%. Haus 5% sehari (maksimum 50%), baiki dengan bayaran. Lelongan mingguan: 6 mercu tanda bergilir, bayar hanya jika menang.
