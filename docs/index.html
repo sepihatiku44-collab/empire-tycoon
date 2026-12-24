@@ -1106,9 +1106,9 @@ function stepOrders(dt) { const done = []; for (const o of S.orders) {
 </script>
 <script>
 /* ---------- MATERIALS: textures are made in code; shaders add surface detail in world space ---------- */
-const U = { time: { value: 0 }, noise: { value: null }, wave: { value: null }, day: { value: 1 }, rooms: { value: 1 } };
+const U = { time: { value: 0 }, noise: { value: null }, wave: { value: null }, day: { value: 1 }, rooms: { value: 1 }, wind: { value: new THREE.Vector3(.3, .1, .3) } };
 /* surface types, read by the shader from the `surf` vertex attribute */
-const SF = { plain: 0, asphalt: 1, grass: 2, paving: 3, sand: 4, brick: 5, roof: 6, concrete: 7, ribbed: 8, wood: 9, pane: 10, grid: 11, clad: 12 };
+const SF = { plain: 0, asphalt: 1, grass: 2, paving: 3, sand: 4, brick: 5, roof: 6, concrete: 7, ribbed: 8, wood: 9, pane: 10, grid: 11, clad: 12, leaf: 13, cloth: 14 };
 /** Value noise that tiles: `cells` random values per side, smoothly blended. */
 function tileNoise(n, cells, seed) {
     let s = seed * 9301 + 49297;
@@ -1163,13 +1163,27 @@ function textureDetail(hi) { for (const t of [U.noise.value, U.wave.value]) {
     t.anisotropy = hi ? 4 : 1;
     t.needsUpdate = true;
 } }
-const VERT_HEAD = 'attribute float surf;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
+const VERT_HEAD = 'attribute float surf;\nuniform float uTime;\nuniform vec3 uWind;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
 const VERT_BODY = `#include <begin_vertex>
  { vec4 wp = vec4(transformed, 1.); vec3 wn = objectNormal;
    #ifdef USE_INSTANCING
      wp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn;
    #endif
    vWp = (modelMatrix * wp).xyz; vWn = normalize(mat3(modelMatrix) * wn); vSurf = surf; }`;
+/* leaves bend with the wind, more the higher they are; flags ripple from the pole outwards */
+const VERT_WIND = `if (surf > 12.5) {
+   vec3 push = vec3(0.);
+   if (surf < 13.5) {
+     float bend = pow(clamp(vWp.y - .5, 0., 9.), 1.4) * .02, ph = vWp.x * .21 + vWp.z * .17;
+     push = vec3(uWind.x, 0., uWind.y) * bend * (1. + .7 * sin(uTime * 1.9 + ph));
+     push.xz += bend * .35 * uWind.z * vec2(sin(uTime * 5.3 + vWp.y * 2.1 + ph * 6.), cos(uTime * 4.7 + vWp.x * 2.3));
+   } else {
+     float s = (surf - 14.) / .45, wind = min(uWind.z, 1.3);
+     push = vec3(-.1 * s, -.42 * s * s * (1. - min(wind, 1.)), sin(vWp.x * 2.8 - uTime * (4. + wind * 5.)) * s * (.16 + .26 * wind));
+   }
+   mvPosition.xyz += (viewMatrix * vec4(push, 0.)).xyz;
+   gl_Position = projectionMatrix * mvPosition;
+ }`;
 const FRAG_HEAD = 'uniform sampler2D uNoise;\nuniform float uTime, uDay, uRooms;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
 /* matte surfaces: ground and wall textures, darkening near the ground, drifting cloud shadows.
    Kept to two texture reads per pixel so that phones can keep up. */
@@ -1211,6 +1225,7 @@ const SOLID_COLOR = `#include <color_fragment>
     float fade = clamp(1.6 - fwidth(t), 0., 1.);
     f = 1. + fade * .2 * (k == 8 ? sin(t) : step(.86, fract(t / 6.2832)) * -2.2) + grain * .1;
   }
+  if (k == 14) f = 1. + .24 * cos(vWp.x * 2.8 - uTime * 6.5);     // folds in a flag
   if (wall) f *= 1. - .2 * smoothstep(.5, .82, pat.r) * smoothstep(.2, .7, nz.g);        // rain streaks
   if (abs(n.y) < .6) f *= mix(.66, 1., smoothstep(.2, 2.6, vWp.y));
   float cloud = sin(vWp.x * .031 + uTime * .06) * sin(vWp.z * .043 - uTime * .024) + .55 * sin((vWp.x + vWp.z) * .019 + uTime * .031);
@@ -1223,7 +1238,8 @@ function patch(m, key, colorCode, o = {}) {
         s.uniforms.uTime = U.time;
         s.uniforms.uDay = U.day;
         s.uniforms.uRooms = U.rooms;
-        s.vertexShader = VERT_HEAD + (o.vert || '') + s.vertexShader.replace('#include <begin_vertex>', VERT_BODY + (o.vertBody || ''));
+        s.uniforms.uWind = U.wind;
+        s.vertexShader = VERT_HEAD + (o.vert || '') + s.vertexShader.replace('#include <begin_vertex>', VERT_BODY + (o.vertBody || '')).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_WIND);
         s.fragmentShader = FRAG_HEAD + (o.vert || '').replace(/attribute.*\n/, '') + s.fragmentShader.replace('#include <color_fragment>', colorCode);
         if (o.emissive)
             s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= ' + o.emissive + ';');
@@ -1400,6 +1416,7 @@ function meshData(name) {
     }
     return unpacked[name] = out;
 }
+const LEAFY = new Set(['oak', 'maple', 'pine', 'bush', 'palm', 'blossom']);
 class Geo {
     b;
     m;
@@ -1407,6 +1424,7 @@ class Geo {
     surf = 0;
     walls = [];
     pn = [];
+    vents = [];
     solids = [];
     constructor() { this.b = { solid: [[], [], [], []], glass: [[], [], [], []], light: [[], [], [], []], metal: [[], [], [], []] }; this.m = new THREE.Matrix4; this.st = []; }
     /** run f with every solid face given one surface texture */
@@ -1439,7 +1457,7 @@ class Geo {
                     o[0].push(e[0] * px + e[4] * py + e[8] * pz + e[12], e[1] * px + e[5] * py + e[9] * pz + e[13], e[2] * px + e[6] * py + e[10] * pz + e[14]);
                     o[1].push((e[0] * nx + e[4] * ny + e[8] * nz) * k, (e[1] * nx + e[5] * ny + e[9] * nz) * k, (e[2] * nx + e[6] * ny + e[10] * nz) * k);
                     o[2].push(t ? C[j] * tr : C[j], t ? C[j + 1] * tg : C[j + 1], t ? C[j + 2] * tb : C[j + 2]);
-                    o[3].push(0);
+                    o[3].push(LEAFY.has(name) ? SF.leaf : 0);
                 }
             }
         }, s);
@@ -1612,7 +1630,17 @@ const P = {
             for (let k = 0; k < n; k++)
                 P.cont(g, x + i * 2.7, k * 2.45, z + j * (L + .7), pick(CCOL, q + k * 3), 0, L);
         } },
-    flag(g, x, z, h, c) { g.cyl(x, 0, z, .12, .08, h, '#dfe5e6', { n: 5 }).box(x + 1.1, h - 1.4, z, 2.1, 1.2, .08, c, { bot: 1 }); },
+    flag(g, x, z, h, c) {
+        g.cyl(x, 0, z, .12, .08, h, '#dfe5e6', { n: 5 }); /* cloth in seven strips; the fraction in `surf` says how far each edge is from the pole */
+        const N = 7, S_ = g.b.solid[3];
+        for (let i = 0; i < N; i++) {
+            const a = i / N, b = (i + 1) / N, X = (t) => x + .08 + t * 2.1, y0 = h - 1.4, y1 = h - .2, put = (q) => { const n = S_.length; q.forEach((t, j) => S_[n - 6 + j] = SF.cloth + t * .45); };
+            g.quad([X(a), y0, z], [X(b), y0, z], [X(b), y1, z], [X(a), y1, z], c);
+            put([a, b, b, a, b, a]);
+            g.quad([X(b), y0, z], [X(a), y0, z], [X(a), y1, z], [X(b), y1, z], c);
+            put([b, a, a, b, a, b]);
+        }
+    },
     tank(g, x, y, z) { g.cyl(x, y + .8, z, 1, 1, 1.6, '#b9c4c6', { n: 8 }).cyl(x, y + 2.4, z, 1.1, 0, .7, '#8b9a9e', { n: 8 }).box(x, y, z, 1.3, .8, 1.3, '#7d8b8f'); },
     ac(g, x, y, z) { g.box(x, y, z, 1.4, .8, 1.2, '#c9d2d3').cyl(x, y + .8, z, .42, .42, .07, '#3c474d', { n: 10 }).box(x, y + .25, z + .62, 1.1, .3, .05, '#6b767c'); },
     /* a flat roof at height y: parapet round the edge and the usual clutter */
@@ -1723,7 +1751,7 @@ function hull(g, L, W, c, h) {
 }
 /* ---------- industry: raw producers, processors and the three big factories ---------- */
 const pile = (g, x, z, r, c) => g.cyl(x, .1, z, r, 0, r * .85, c, { n: 9 });
-const chimney = (g, x, z, h) => { g.tex(SF.brick, g => g.cyl(x, .1, z, .62, .44, h, '#8d5a45', { n: 12 })).cyl(x, h * .9, z, .52, .52, .22, '#9b9184', { n: 12 }).cyl(x, h + .1, z, .54, .54, .3, '#4a4d4e', { n: 12 }).box(x, 0, z, 1.6, .5, 1.6, '#a7afae'); };
+const chimney = (g, x, z, h) => { g.tex(SF.brick, g => g.cyl(x, .1, z, .62, .44, h, '#8d5a45', { n: 12 })).cyl(x, h * .9, z, .52, .52, .22, '#9b9184', { n: 12 }).cyl(x, h + .1, z, .54, .54, .3, '#4a4d4e', { n: 12 }).box(x, 0, z, 1.6, .5, 1.6, '#a7afae'); _v.set(x, h + .5, z).applyMatrix4(g.m); g.vents.push([_v.x, _v.y, _v.z]); };
 /* a sawtooth roof: sheet metal slopes with glass facing the light */
 const saw = (g, x, y, z, w, d, n, c) => {
     const s = w / n;
@@ -2544,6 +2572,521 @@ function makeCar(col) {
 }
 </script>
 <script>
+/* ---------- PHYSICS: gravity, collisions, springs, pendulums, buoyancy and wind ----------
+   Only for show: nothing here touches money or time. Units: 1 is about 1.3 m, G is a little strong so that it reads at city scale. */
+const G = 12, SEA = -1.5;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const physOn = () => (S.set.phys ?? !calm) && !S.set.saver;
+/* wind: a steady breeze with gusts, much stronger in a storm */
+const WIND = { x: 1, z: 0, f: .35 };
+function stepWind(t) {
+    const gust = .5 + .5 * Math.sin(t * .37) * Math.sin(t * .83 + 1.7), a = .5 + Math.sin(t * .05) * .5;
+    WIND.f = (.25 + .35 * gust) * (1 - storm) + (1.1 + .7 * gust) * storm;
+    WIND.x = Math.cos(a);
+    WIND.z = Math.sin(a);
+    U.wind.value.set(WIND.x * WIND.f, WIND.z * WIND.f, WIND.f);
+    waterU.swell.value = 1 + storm * 1.5;
+}
+/** Height of the sea at a point: the same sum of waves as the water shader. */
+const waveAt = (x, z, t) => SEA + (Math.sin(x * .09 + t * .9) * .3 + Math.sin(z * .13 - t * 1.1 + x * .05) * .25) * waterU.swell.value;
+/** Ground height, or null over open water. */
+const groundAt = (x, z) => Math.abs(x) < W.hw + 24 && Math.abs(z) < W.hd + 22 || (z > 0 && z < W.hd + 40 && x > W.quay.x0 - 3 && x < W.quay.x1 + 3) ? .22 : null;
+let bodies = [], bodyMesh = null, coinMesh = null, dropMesh = null;
+const BODY_MAX = () => HI() ? 190 : 100;
+const _p = new THREE.Vector3, _r = new THREE.Vector3, _s3 = new THREE.Vector3, _dq = new THREE.Quaternion;
+function bodyMeshes() {
+    if (bodyMesh)
+        return;
+    bodyMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshLambertMaterial, 190);
+    coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 2, 18), new THREE.MeshStandardMaterial({ color: '#e0a92e', metalness: .75, roughness: .3 }), 190);
+    dropMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0b1416', transparent: true, opacity: .28, depthWrite: false }), 190);
+    for (const m of [bodyMesh, coinMesh, dropMesh]) {
+        m.frustumCulled = false;
+        m.count = 0;
+        scene.add(m);
+    }
+}
+function addBody(x, y, z, hx, hy, hz, v, o = {}) {
+    if (bodies.length >= BODY_MAX()) {
+        const i = bodies.findIndex(b => b.still > 10);
+        bodies.splice(Math.max(0, i), 1);
+    }
+    const n = () => Math.random() - .5;
+    bodies.push({ p: { x, y, z }, v: { ...v }, w: { x: n() * 9, y: n() * 9, z: n() * 9 }, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(n() * 6, n() * 6, n() * 6)), hx, hy, hz, r: (hx + hy + hz) / 3 * 1.15, k: (hx * hx + hy * hy + hz * hz) * 2 / 9, e: o.coin ? .45 : .24, t: 0, life: o.life || 5, still: 0, coin: !!o.coin, c: o.c, skip: o.skip });
+}
+/** One contact at offset r from the centre, against a surface with an upward normal. */
+function contact(b, rx, ry, rz, depth) {
+    const { v, w } = b, vx = v.x + w.y * rz - w.z * ry, vy = v.y + w.z * rx - w.x * rz, vz = v.z + w.x * ry - w.y * rx;
+    b.p.y += depth * .35;
+    if (vy >= 0)
+        return;
+    const j = -(1 + (vy < -1.2 ? b.e : 0)) * vy / (1 + (rx * rx + rz * rz) / b.k), slide = Math.hypot(vx, vz);
+    let fx = 0, fz = 0;
+    if (slide > 1e-3) {
+        const stop = slide / (1 + (ry * ry) / b.k), f = Math.min(.55 * j, stop) / slide;
+        fx = -vx * f;
+        fz = -vz * f;
+    }
+    v.x += fx;
+    v.y += j;
+    v.z += fz;
+    w.x += (ry * fz - rz * j) / b.k;
+    w.y += (rz * fx - rx * fz) / b.k;
+    w.z += (rx * j - ry * fx) / b.k;
+}
+function stepBody(b, h, t, walls) {
+    const { p, v, w } = b;
+    v.y -= G * h;
+    const air = Math.exp(-h * .12);
+    v.x = v.x * air + WIND.x * WIND.f * h * .4;
+    v.z = v.z * air + WIND.z * WIND.f * h * .4;
+    p.x += v.x * h;
+    p.y += v.y * h;
+    p.z += v.z * h;
+    const wl = Math.hypot(w.x, w.y, w.z);
+    if (wl > 1e-4) {
+        const a = Math.min(wl, 24) * h;
+        _dq.set(w.x / wl * Math.sin(a / 2), w.y / wl * Math.sin(a / 2), w.z / wl * Math.sin(a / 2), Math.cos(a / 2));
+        b.q.premultiply(_dq).normalize();
+    }
+    // walls of standing buildings
+    for (const a of walls) {
+        if (a === b.skip || p.y > a.max.y || p.x < a.min.x + 1.6 - b.r || p.x > a.max.x - 1.6 + b.r || p.z < a.min.z + 1.6 - b.r || p.z > a.max.z - 1.6 + b.r)
+            continue;
+        const l = p.x - a.min.x - 1.6 + b.r, r = a.max.x - 1.6 + b.r - p.x, n = p.z - a.min.z - 1.6 + b.r, f = a.max.z - 1.6 + b.r - p.z, m = Math.min(l, r, n, f);
+        if (m > 2)
+            continue;
+        if (m === l) {
+            p.x -= l;
+            v.x = -Math.abs(v.x) * .4;
+        }
+        else if (m === r) {
+            p.x += r;
+            v.x = Math.abs(v.x) * .4;
+        }
+        else if (m === n) {
+            p.z -= n;
+            v.z = -Math.abs(v.z) * .4;
+        }
+        else {
+            p.z += f;
+            v.z = Math.abs(v.z) * .4;
+        }
+    }
+    const floor = groundAt(p.x, p.z);
+    if (floor === null) { // afloat: push up by the depth under water, with heavy drag
+        const under = waveAt(p.x, p.z, t) - p.y + b.hy;
+        if (under > 0) {
+            v.y += Math.min(1, under / (b.hy * 2)) * G * (b.coin ? .5 : 1.7) * h;
+            const d = Math.exp(-h * 2.6);
+            v.x *= d;
+            v.y *= d;
+            v.z *= d;
+            w.x *= d;
+            w.y *= d;
+            w.z *= d;
+        }
+        return;
+    }
+    if (p.y - floor < b.hx + b.hy + b.hz) {
+        let touch = 0;
+        for (let i = 0; i < 8; i++) {
+            _r.set(i & 1 ? b.hx : -b.hx, i & 2 ? b.hy : -b.hy, i & 4 ? b.hz : -b.hz).applyQuaternion(b.q);
+            const depth = floor - (p.y + _r.y);
+            if (depth > 0) {
+                contact(b, _r.x, _r.y, _r.z, depth);
+                touch++;
+            }
+        }
+        if (touch) {
+            const d = Math.exp(-h * 1.6);
+            w.x *= d;
+            w.y *= d;
+            w.z *= d;
+            b.still = Math.hypot(v.x, v.y, v.z) + Math.hypot(w.x, w.y, w.z) * b.r < .55 ? b.still + 1 : 0;
+        }
+    }
+}
+function stepBodies(dt, t) {
+    if (!bodies.length) {
+        if (bodyMesh && (bodyMesh.count || coinMesh.count))
+            bodyMesh.count = coinMesh.count = dropMesh.count = 0;
+        return;
+    }
+    bodyMeshes();
+    const walls = Object.values(W.plots).filter((e) => e.top > 4.5 && e.box).map((e) => e.box), n = Math.max(1, Math.min(6, Math.ceil(dt / .017))), h = dt / n;
+    for (let s = 0; s < n; s++) {
+        for (const b of bodies)
+            if (b.still < 14)
+                stepBody(b, h, t, walls);
+        // bodies against each other, as spheres
+        for (let i = 0; i < bodies.length; i++)
+            for (let j = i + 1; j < bodies.length; j++) {
+                const a = bodies[i], b = bodies[j];
+                if (a.still >= 14 && b.still >= 14)
+                    continue;
+                const dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, dz = b.p.z - a.p.z, R = a.r + b.r, d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 >= R * R || d2 < 1e-6)
+                    continue;
+                const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, push = (R - d) * .25, ma = a.k ** 1.5, mb = b.k ** 1.5, ka = mb / (ma + mb), kb = 1 - ka;
+                a.p.x -= nx * push * ka;
+                a.p.y -= ny * push * ka;
+                a.p.z -= nz * push * ka;
+                b.p.x += nx * push * kb;
+                b.p.y += ny * push * kb;
+                b.p.z += nz * push * kb;
+                const vn = (b.v.x - a.v.x) * nx + (b.v.y - a.v.y) * ny + (b.v.z - a.v.z) * nz;
+                if (vn >= 0)
+                    continue;
+                const j2 = -1.15 * vn;
+                a.v.x -= nx * j2 * ka;
+                a.v.y -= ny * j2 * ka;
+                a.v.z -= nz * j2 * ka;
+                b.v.x += nx * j2 * kb;
+                b.v.y += ny * j2 * kb;
+                b.v.z += nz * j2 * kb;
+                if (vn < -1)
+                    a.still = b.still = 0;
+            }
+    }
+    let nb = 0, nc = 0, nd = 0;
+    for (const b of bodies) {
+        b.t += dt;
+        const k = Math.max(0, Math.min(1, (b.life - b.t) / .6));
+        _m.compose(_p.set(b.p.x, b.p.y, b.p.z), b.q, _s3.set(b.hx * k, b.hy * k, b.hz * k));
+        if (b.coin)
+            coinMesh.setMatrixAt(nc++, _m);
+        else {
+            bodyMesh.setMatrixAt(nb, _m);
+            bodyMesh.setColorAt(nb++, b.c);
+        }
+        const f = groundAt(b.p.x, b.p.z);
+        if (f !== null && b.p.y < 14) {
+            const r = b.r * 1.5 * k * (1 - Math.max(0, b.p.y - f) / 16);
+            _m.compose(_p.set(b.p.x, f + .08, b.p.z), _q.identity(), _s3.set(r, 1, r));
+            dropMesh.setMatrixAt(nd++, _m);
+        }
+    }
+    bodies = bodies.filter(b => b.t < b.life && b.p.y > -6);
+    bodyMesh.count = nb;
+    coinMesh.count = nc;
+    dropMesh.count = nd;
+    for (const m of [bodyMesh, coinMesh, dropMesh]) {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor)
+            m.instanceColor.needsUpdate = true;
+    }
+}
+/** Coins thrown up from a delivery; they fall, bounce and roll to a stop. */
+function coinBurst(at, n = 6) {
+    if (!at || !physOn() || document.hidden)
+        return;
+    for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283, s = 1 + Math.random() * 2.4;
+        addBody(at.x, at.y, at.z, .5, .08, .5, { x: Math.cos(a) * s, y: 6 + Math.random() * 3, z: Math.sin(a) * s }, { coin: true, life: 3.4 });
+    }
+}
+const PUFFS = 260;
+let puffs = [], puffMesh = null;
+function puffPoints() {
+    if (puffMesh)
+        return;
+    const g = new THREE.BufferGeometry;
+    for (const [k, n] of [['position', 3], ['tone', 3], ['look', 2]])
+        g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(PUFFS * n), n));
+    puffMesh = new THREE.Points(g, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { uNoise: U.noise, uDay: U.day, px: { value: 1 }, sky: waterU.sky },
+        vertexShader: 'attribute vec3 tone;attribute vec2 look;uniform float px;varying vec3 vC;varying float vA,vS,vD;void main(){vec4 m=modelViewMatrix*vec4(position,1.);vC=tone;vA=look.y;vS=position.x*.37+position.z*.21;vD=-m.z;gl_PointSize=min(900.,look.x*px/-m.z);gl_Position=projectionMatrix*m;}',
+        fragmentShader: `uniform sampler2D uNoise;uniform float uDay;uniform vec3 sky;varying vec3 vC;varying float vA,vS,vD;
+     void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),n=texture2D(uNoise,gl_PointCoord*.32+vS).g;float a=smoothstep(1.,.15,r+(n-.5)*.75)*vA;if(a<.01)discard;
+      vec3 c=vC*(.78+.34*(-p.y*.5+.5)+(n-.5)*.35)*mix(.22,1.,uDay);
+      gl_FragColor=vec4(c,a);
+      #include <tonemapping_fragment>
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,sky,smoothstep(330.,900.,vD));
+      #include <colorspace_fragment>
+     }`,
+    }));
+    puffMesh.frustumCulled = false;
+    puffMesh.renderOrder = 2;
+    scene.add(puffMesh);
+}
+const DUST = [.62, .56, .47], SMOKE = [.6, .6, .6];
+function puff(x, y, z, o = {}) { if (puffs.length < PUFFS)
+    puffs.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 2, r: 1, grow: 1.5, a: .5, c: DUST, lift: 0, ...o }); }
+function dustRing(x, z, half, force, n = 22) {
+    for (let i = 0; i < n; i++) {
+        const a = i / n * 6.283 + Math.random() * .3, c = Math.cos(a), s = Math.sin(a), k = half / Math.max(Math.abs(c), Math.abs(s)), f = force * (.6 + Math.random() * .7);
+        puff(x + c * k, .6, z + s * k, { vx: c * f, vz: s * f, vy: .5 + Math.random(), r: .9 + Math.random(), grow: 2.2, life: 1 + Math.random() * .9, a: .42 });
+    }
+}
+function stepPuffs(dt) {
+    if (!puffs.length && !(puffMesh && puffMesh.visible))
+        return;
+    puffPoints();
+    puffMesh.visible = puffs.length > 0;
+    const g = puffMesh.geometry, P0 = g.attributes.position, T0 = g.attributes.tone, L0 = g.attributes.look, drag = Math.exp(-dt * 2.2);
+    puffMesh.material.uniforms.px.value = R.domElement.height / Math.tan(cam.fov * Math.PI / 360);
+    let n = 0;
+    for (const p of puffs) {
+        // drag pulls each puff towards the speed of the air around it, which also rises if the smoke is warm
+        const ax = WIND.x * WIND.f * 4.5, az = WIND.z * WIND.f * 4.5, up = p.lift * Math.exp(-p.t * .5);
+        p.vx = ax + (p.vx - ax) * drag;
+        p.vz = az + (p.vz - az) * drag;
+        p.vy = up + (p.vy - up) * drag;
+        p.x += p.vx * dt;
+        p.y = Math.max(.4, p.y + p.vy * dt);
+        p.z += p.vz * dt;
+        p.t += dt;
+        const k = p.t / p.life;
+        P0.setXYZ(n, p.x, p.y, p.z);
+        T0.setXYZ(n, p.c[0], p.c[1], p.c[2]);
+        L0.setXY(n++, p.r + p.grow * p.t, p.a * Math.min(1, k * 8) * Math.max(0, 1 - k));
+    }
+    puffs = puffs.filter(p => p.t < p.life);
+    g.setDrawRange(0, n);
+    P0.needsUpdate = T0.needsUpdate = L0.needsUpdate = true;
+}
+/* working factories smoke from their chimneys */
+let smokeWait = 0;
+function stepSmoke(dt) {
+    smokeWait -= dt;
+    if (smokeWait > 0)
+        return;
+    smokeWait = .28;
+    const v = [];
+    for (const id in W.plots) {
+        const e = W.plots[id];
+        if (e.vents && S.b[id] && !S.b[id].done && factoryState[id] === 'Running')
+            for (const q of e.vents)
+                v.push(q);
+    }
+    v.sort((a, b) => Math.hypot(a[0] - C.x, a[2] - C.z) - Math.hypot(b[0] - C.x, b[2] - C.z));
+    for (const [x, y, z] of v.slice(0, 9))
+        puff(x + (Math.random() - .5) * .3, y, z + (Math.random() - .5) * .3, { vy: 3, lift: 2.2, r: .7, grow: 1.25, life: 4.2, a: .34, c: SMOKE });
+}
+/* ---------- buildings: they drop into place on a spring, and collapse when sold ---------- */
+function stepDrop(e, dt) {
+    const o = e.o;
+    if (!o)
+        return void delete e.pop;
+    if (!physOn()) {
+        o.position.y = .25;
+        o.scale.setScalar(1);
+        delete e.pop;
+        R.shadowMap.needsUpdate = true;
+        return;
+    }
+    const d = e.pop || (e.pop = { y: Math.min(9, 3.5 + e.top * .14), v: 0, s: 0, sv: 0, hit: false });
+    for (let i = 0; i < 4; i++) {
+        const h = dt / 4;
+        if (!d.hit) {
+            d.v += G * 1.6 * h;
+            d.y -= d.v * h;
+            if (d.y <= 0) {
+                d.y = 0;
+                d.hit = true;
+                d.sv = -d.v * .17;
+                dustRing(e.p.x, e.p.z, e.p.size === 2 ? 15 : 7.2, 5);
+                bump(d.v * .02);
+                thud(.09);
+            }
+        }
+        else {
+            d.sv += (-420 * d.s - 13 * d.sv) * h;
+            d.s += d.sv * h;
+        }
+    }
+    o.position.y = .25 + d.y;
+    o.scale.set(1 - d.s * .45, 1 + d.s, 1 - d.s * .45);
+    if (d.hit && Math.abs(d.s) < .0015 && Math.abs(d.sv) < .03) {
+        o.position.y = .25;
+        o.scale.setScalar(1);
+        delete e.pop;
+        R.shadowMap.needsUpdate = true;
+    }
+}
+let falling = [];
+/** Take a sold building off its plot and let it fall. Call before the plot is redrawn. */
+function collapse(id) {
+    const e = W.plots[id];
+    if (!e || !e.o || !physOn())
+        return;
+    const o = e.o, bits = [];
+    if (e.arrow)
+        e.arrow.visible = false;
+    // debris takes its colours from the walls it came from
+    o.updateMatrixWorld(true);
+    o.traverse((m) => { if (m.material !== MAT.solid || !m.geometry)
+        return; const P1 = m.geometry.attributes.position, C1 = m.geometry.attributes.color; for (let i = 0; i < 60; i++) {
+        const k = Math.random() * P1.count | 0;
+        if (P1.getY(k) > Math.min(2.6, e.top * .3))
+            bits.push({ at: P1.getY(k), c: new THREE.Color(C1.getX(k), C1.getY(k), C1.getZ(k)) });
+    } });
+    o.scale.setScalar(1);
+    e.o = null;
+    delete e.pop;
+    falling.push({ o, y: 0, v: 0, top: e.top, half: e.p.size === 2 ? 11 : 5, x: e.p.x, z: e.p.z, owed: 0, tilt: (Math.random() - .5) * .16, bits, w: W, box: e.box });
+    // the charges go off: dust bursts from the foot of every wall
+    dustRing(e.p.x, e.p.z, e.p.size === 2 ? 10 : 4.8, 7, 30);
+    for (const f of falling.slice(-1))
+        f.owed = 9;
+    thud(.16, 1.1);
+}
+function stepFalling(dt) {
+    for (const f of falling) {
+        if (f.w !== W) {
+            f.y = 1e9;
+            continue;
+        }
+        // each storey met on the way down takes some of the speed, so it falls slower than a stone
+        f.v += G * .72 * dt;
+        const dy = f.v * dt;
+        f.y += dy;
+        f.o.position.y = .25 - f.y;
+        f.o.rotation.z = f.tilt * f.y / f.top;
+        f.o.position.x = f.x + Math.sin(f.y * 9) * .07;
+        const left = f.top - f.y;
+        f.owed += dy / f.top * (f.half > 8 ? 105 : 55) + dt * 16;
+        let first = true;
+        while (f.owed > 1 && f.bits.length) {
+            f.owed--;
+            const b = f.bits[Math.random() * f.bits.length | 0], side = Math.random() * 6.283, c = Math.cos(side), s = Math.sin(side), k = f.half * (.35 + Math.random() * .65), out = 1.5 + Math.random() * 4.5, z = f.half > 8 ? 1.5 : 1;
+            addBody(f.x + c * k, .8 + Math.random() * Math.max(2, Math.min(14, left * .5)), f.z + s * k, (.18 + Math.random() * .5) * z, (.12 + Math.random() * .22) * z, (.18 + Math.random() * .5) * z, { x: c * out, y: 1 + Math.random() * 4, z: s * out }, { c: b.c, life: 4.5 + Math.random() * 2, skip: f.box });
+            for (let q = first ? 3 : 1; q--;) {
+                const u = Math.random() * 6.283, cu = Math.cos(u), su = Math.sin(u);
+                puff(f.x + cu * f.half, .6 + Math.random() * 1.6, f.z + su * f.half, { vx: cu * out * 1.3, vz: su * out * 1.3, vy: 1 + Math.random() * 3, r: 2.4 + Math.random() * 2.4, grow: 3, life: 1.8 + Math.random() * 1.6, a: .55 });
+            }
+            first = false;
+        }
+        bump(Math.min(.012, f.v * .0016));
+        if (f.y > f.top) {
+            dustRing(f.x, f.z, f.half + 1, 6, 26);
+            thud(.14, .7);
+        }
+    }
+    const done = falling.filter(f => f.y > f.top);
+    if (done.length) {
+        for (const f of done)
+            free(f.o);
+        falling = falling.filter(f => f.y <= f.top);
+        R.shadowMap.needsUpdate = true;
+    }
+}
+/* a jolt through the ground: the camera rides it out on a damped spring */
+const JOLT = { y: 0, v: 0 };
+function bump(k) { JOLT.v -= Math.min(.5, k) * 14; }
+function stepJolt(dt) { for (let i = 0; i < 4; i++) {
+    JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4;
+    JOLT.y += JOLT.v * dt / 4;
+} if (Math.abs(JOLT.y) > .002)
+    cam.position.y += JOLT.y; }
+const thud = (vol, len = .28) => { beep(58, len, vol, 'sine'); beep(41, len * 1.3, vol * .8, 'triangle'); };
+/* ---------- loads on cables ---------- */
+/** A pendulum in two directions. The pivot moves; the load lags behind it, overshoots and swings. */
+class Sway {
+    a = 0;
+    b = 0;
+    va = 0;
+    vb = 0;
+    x = NaN;
+    z = 0;
+    ux = 0;
+    uz = 0;
+    step(dt, x, z, L) {
+        if (!(dt > 0))
+            return;
+        const ux = (x - this.x) / dt, uz = (z - this.z) / dt, jump = !(Math.hypot(x - this.x, z - this.z) < 4);
+        let ax = jump ? 0 : (ux - this.ux) / dt, az = jump ? 0 : (uz - this.uz) / dt;
+        const lim = (q) => Math.max(-14, Math.min(14, q));
+        this.x = x;
+        this.z = z;
+        this.ux = jump ? 0 : ux;
+        this.uz = jump ? 0 : uz;
+        ax = lim(ax) - WIND.x * WIND.f * .9;
+        az = lim(az) - WIND.z * WIND.f * .9;
+        for (let i = 0; i < 3; i++) {
+            const h = dt / 3;
+            this.va += (-(G * Math.sin(this.a) + ax * Math.cos(this.a)) / L - this.va * .55) * h;
+            this.vb += (-(G * Math.sin(this.b) + az * Math.cos(this.b)) / L - this.vb * .55) * h;
+            this.a += this.va * h;
+            this.b += this.vb * h;
+        }
+        this.a = Math.max(-.7, Math.min(.7, this.a));
+        this.b = Math.max(-.7, Math.min(.7, this.b));
+    }
+    /** hang an object L below the pivot */
+    hang(o, x, y, z, L) { o.position.set(x + Math.sin(this.a) * L, y - Math.cos(this.a) * Math.cos(this.b) * L, z + Math.sin(this.b) * L); o.rotation.set(-this.b, 0, this.a); }
+}
+/* ---------- vehicles: weight shifts on the springs ---------- */
+function suspend(m, dt, accel, turn) {
+    const s = m.sus || (m.sus = { p: 0, vp: 0, r: 0, vr: 0 });
+    m.o.rotation.order = 'YXZ';
+    if (!physOn()) {
+        m.o.rotation.x = m.o.rotation.z = 0;
+        return;
+    }
+    const pt = Math.max(-.05, Math.min(.05, -accel * .0045)), rt = Math.max(-.07, Math.min(.07, turn * .0055));
+    for (let i = 0; i < 3; i++) {
+        const h = dt / 3;
+        s.vp += ((pt - s.p) * 90 - s.vp * 7) * h;
+        s.p += s.vp * h;
+        s.vr += ((rt - s.r) * 80 - s.vr * 6) * h;
+        s.r += s.vr * h;
+    }
+    m.o.rotation.x = s.p;
+    m.o.rotation.z = s.r;
+}
+/* ---------- boats: lifted by the water under the bow, stern and both sides ---------- */
+function floatBoat(o, len, beam, draft, dt, t, heel = 0) {
+    const s = o.userData.sea || (o.userData.sea = { y: o.position.y, v: 0, p: 0, vp: 0, r: 0, vr: 0 }), { x, z } = o.position, a = o.rotation.y, fx = Math.sin(a), fz = Math.cos(a);
+    const at = (l, b) => waveAt(x + fx * l + fz * b, z + fz * l - fx * b, t);
+    const bow = at(len / 2, 0), stern = at(-len / 2, 0), left = at(0, beam / 2), right = at(0, -beam / 2);
+    const y = (bow + stern + left + right) / 4 + draft, p = -Math.atan2(bow - stern, len), r = Math.atan2(left - right, beam) * .8 + heel * WIND.f;
+    const k = 220 / (len + 4), d = Math.sqrt(k) * .7; // a long hull is heavy and answers slowly
+    for (let i = 0; i < 3; i++) {
+        const h = dt / 3;
+        s.v += ((y - s.y) * k - s.v * d) * h;
+        s.y += s.v * h;
+        s.vp += ((p - s.p) * k - s.vp * d) * h;
+        s.p += s.vp * h;
+        s.vr += ((-r - s.r) * k - s.vr * d) * h;
+        s.r += s.vr * h;
+    }
+    if (Math.abs(s.y - y) > 3)
+        s.y = y;
+    o.rotation.order = 'YXZ';
+    o.position.y = s.y;
+    o.rotation.x = s.p;
+    o.rotation.z = s.r;
+}
+function stepPhysics(dt, t) {
+    if (dt <= 0)
+        return;
+    for (const [o, len, beam, draft, heel] of W.boats || [])
+        floatBoat(o, len, beam, draft, dt, t, heel);
+    for (const id in W.plots) {
+        const e = W.plots[id];
+        if (e.load) {
+            const L = e.load.L + Math.sin(t * .4 + e.p.x) * e.load.L * .3;
+            e.load.sw.step(dt, e.load.x + Math.sin(t * .6 + e.p.z) * .7, e.load.z, L);
+            e.load.sw.hang(e.load.o, e.load.x + Math.sin(t * .6 + e.p.z) * .7, e.load.y, e.load.z, L);
+            e.load.cable.scale.y = L;
+        }
+    }
+    if (physOn())
+        stepSmoke(dt);
+    else if (bodies.length || puffs.length || falling.length) {
+        bodies = [];
+        puffs = [];
+        falling.forEach(f => free(f.o));
+        falling = [];
+    }
+    stepFalling(dt);
+    stepBodies(dt, t);
+    stepPuffs(dt);
+}
+</script>
+<script>
 /* ---------- WORLD: scene, islands, traffic, trains, ships, camera ---------- */
 let R, scene, cam, sun, hemi, water, waterU, W = null, elapsed = 0, night = 0, storm = 0, rain;
 const rnd = (() => { let s = 7; const f = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; f.seed = v => s = v * 7919 + 13; return f; })();
@@ -2583,10 +3126,10 @@ function initWorld(canvas) {
     sun.castShadow = true;
     sun.shadow.bias = -.0004;
     sun.shadow.normalBias = .18;
-    waterU = { t: { value: 0 }, sky: { value: sky }, deep: { value: new THREE.Color('#0d4f6e') }, shal: { value: new THREE.Color('#2a9a9c') }, halfs: { value: new THREE.Vector2(140, 100) }, night: { value: 0 }, uWave: U.wave, sunCol: { value: sun.color }, sunDir: { value: sun.position.clone().normalize() } };
+    waterU = { t: { value: 0 }, swell: { value: 1 }, sky: { value: sky }, deep: { value: new THREE.Color('#0d4f6e') }, shal: { value: new THREE.Color('#2a9a9c') }, halfs: { value: new THREE.Vector2(140, 100) }, night: { value: 0 }, uWave: U.wave, sunCol: { value: sun.color }, sunDir: { value: sun.position.clone().normalize() } };
     const g = new THREE.PlaneGeometry(1800, 1800, 90, 90);
     g.rotateX(-Math.PI / 2);
-    water = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: waterU, vertexShader: `uniform float t;varying vec3 p;varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=sin(w.x*.09+t*.9)*.3+sin(w.z*.13-t*1.1+w.x*.05)*.25;w.y+=h;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    water = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: waterU, vertexShader: `uniform float t,swell;varying vec3 p;varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=sin(w.x*.09+t*.9)*.3+sin(w.z*.13-t*1.1+w.x*.05)*.25;h*=swell;w.y+=h;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
         fragmentShader: `uniform float t,night;uniform vec3 sky,deep,shal,sunCol,sunDir;uniform vec2 halfs;uniform sampler2D uWave;varying vec3 p;varying float h;
  void main(){vec2 q=abs(p.xz)-halfs;float d=length(max(q,0.))+min(max(q.x,q.y),0.);float s=1.-smoothstep(0.,52.,d);
  vec4 a=texture2D(uWave,p.xz*.014+vec2(t*.008,t*.005)),b=texture2D(uWave,p.zx*.034-vec2(t*.013,t*.017));
@@ -3135,6 +3678,7 @@ function loadMap(id) {
         const o = q.mesh(false, false);
         o.scale.setScalar(1.5);
         w.g.add(o);
+        (w.boats || (w.boats = [])).push([o, 6, 2.4, .3, .3]);
         w.anim.push(t => { const a = t * .018 * (i % 2 ? 1 : -1) + i * 2.1, x = Math.cos(a) * (hw + 62 + i * 12), z = Math.sin(a) * (hd + (Math.sin(a) > 0 ? 82 : 60) + i * 14); o.position.set(x, -1.2 + Math.sin(t + i) * .2, z); o.rotation.y = Math.atan2(-Math.sin(a) * (i % 2 ? 1 : -1) * (hw + 62), Math.cos(a) * (i % 2 ? 1 : -1) * (hd + 60)); });
     }
     {
@@ -3142,6 +3686,7 @@ function loadMap(id) {
         q.ext([[-2.4, 0], [2.4, 0], [2.8, 2], [-2.8, 2]], 0, 13, '#fff').box(0, 2, -1, 4.4, 2.4, 8, '#e2542c').win(0, 2.2, -1, 4.4, 2, 8, 2, 1, 5).cyl(0, 4.4, -3, .6, .6, 1.6, '#16343c', { n: 7 });
         const o = q.mesh(false, false);
         w.g.add(o);
+        (w.boats || (w.boats = [])).push([o, 13, 5, .1, 0]);
         w.anim.push(t => { const u = (t % 50) / 50, k = u < .3 ? 0 : u < .65 ? (u - .3) / .35 : u < .7 ? 1 : 1 - (u - .7) / .3, e = k * k * (3 - 2 * k); const px = o.position.x, pz = o.position.z; o.position.set(fx + 5.6 - e * 190, -1.4 + Math.sin(t * 1.3) * .12, hd + 34 + e * 110); const mx = o.position.x - px, mz = o.position.z - pz; if (Math.hypot(mx, mz) > .001 && t > .2) {
             let r = Math.atan2(mx, mz) - o.rotation.y;
             r = Math.atan2(Math.sin(r), Math.cos(r));
@@ -3160,6 +3705,8 @@ function buildPlot(id, pop) {
         return;
     if (e.o)
         free(e.o);
+    e.load = e.vents = null;
+    delete e.pop;
     const p = e.p, b = S.b[id], o = e.o = new THREE.Group, sz = p.size === 2 ? 31 : 15;
     o.position.set(p.x, .25, p.z);
     e.arrow = null;
@@ -3209,6 +3756,9 @@ function buildPlot(id, pop) {
         e.top = topOf(m);
         if (pop)
             e.pop = 0;
+        e.vents = g.vents.map(v => [v[0] + p.x, v[1] + .25, v[2] + p.z]);
+        if (b.done)
+            e.load = craneLoad(o, sz);
         const a = arrow();
         a.scale.setScalar(3.4);
         a.position.y = e.top + 3;
@@ -3303,12 +3853,16 @@ function cranes() { if (W.cr)
     const o = g.mesh();
     o.position.set(W.quay.x0 + w * (i + .5) / k, 0, W.hd + 34);
     const h = new Geo;
-    h.box(0, 0, 0, .14, 12, .14, '#23282c').box(0, 0, 0, 2.4, .4, 3, '#f2b632');
+    h.box(0, 0, 0, 2.4, .4, 3, '#f2b632');
     P.cont(h, 0, -2.4, 0, pick(CCOL, i + 1), 1.5708);
-    const hk = h.mesh(false, false);
+    const cb = new Geo;
+    for (const q of [-.8, .8])
+        cb.box(q, 0, 0, .09, 1, .09, '#23282c');
+    const hk = h.mesh(false, false), cable = cb.mesh(false, false);
+    hk.add(cable);
     o.add(hk);
     W.g.add(o);
-    W.cr.push({ o, hk, i, live: n > 0 });
+    W.cr.push({ o, hk, cable, i, live: n > 0, sw: new Sway });
 } R.shadowMap.needsUpdate = true; }
 /* highlight frames */
 let selM, hiM;
@@ -3356,8 +3910,10 @@ const near = (a, b) => a[0] === b[0] && a[1] === b[1] && !a[2] === !b[2];
 function stepMover(m, dt) {
     if (m.wait > 0) {
         m.wait -= dt;
-        if (m.wait > 0 && m.path.length === 0)
+        if (m.wait > 0 && m.path.length === 0) {
+            suspend(m, dt, 0, 0);
             return;
+        }
     }
     if (!m.path.length) {
         const t = m.plan(m);
@@ -3375,7 +3931,13 @@ function stepMover(m, dt) {
         if (o !== m && o.seg === m.seg && o.s > m.s && o.s - m.s < (m.len || 5) + (o.len || 5) * .5) {
             v = Math.min(v, (o.v || 0) * .8);
         }
-    m.v = v;
+    /* real speed: it takes time to build up, slows for corners and rolls to a stop at the end of the trip */
+    const next = m.path[1] && nodeXZ(m.path[1]), turns = next && Math.abs((next[0] - b[0]) * uz - (next[1] - b[1]) * ux) > 1, limit = next ? (turns ? m.sp * .5 : m.sp) : 0;
+    v = Math.min(v, Math.sqrt(limit * limit + 2 * 5 * Math.max(0, L - m.s)) + .6);
+    const was = m.v || 0;
+    m.v = v > was ? Math.min(v, was + 5 * dt) : Math.max(v, was - 14 * dt);
+    v = m.v;
+    const accel = (v - was) / Math.max(dt, .001);
     m.s += v * dt;
     const k = Math.min(m.s, L);
     const tx = a[0] + ux * k - uz * 1.75, tz = a[1] + uz * k + ux * 1.75, f = 1 - Math.exp(-dt * 5);
@@ -3388,7 +3950,9 @@ function stepMover(m, dt) {
     m.z += (tz - m.z) * f;
     let d = Math.atan2(ux, uz) - m.ry;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    m.ry += d * (1 - Math.exp(-dt * 6));
+    const dry = d * (1 - Math.exp(-dt * 6));
+    m.ry += dry;
+    suspend(m, dt, accel, v * dry / Math.max(dt, .001));
     m.o.position.set(m.x, .08, m.z);
     m.o.rotation.y = m.ry;
     if (m.s >= L) {
@@ -3486,14 +4050,14 @@ function buildShips() {
         const tag = document.createElement('div');
         tag.className = 'shiptag';
         $('pops').append(tag);
-        W.sh.push({ o, u, x, z, quay, lift, stack, tag, off: [.0, .37, .69][i], name: u ? SHIPS[k].n : VISITORS[(i + W.id * 2) % VISITORS.length],
+        W.sh.push({ o, u, x, z, quay, lift, stack, tag, len: { feeder: 26, freight: 40, mega: 58 }[k], sw: new Sway, off: [.0, .37, .69][i], name: u ? SHIPS[k].n : VISITORS[(i + W.id * 2) % VISITORS.length],
             inn: new THREE.CatmullRomCurve3([[x + 430, far - 60], [x + 230, far + W.hd - 40], [x + 90, W.hd + 72 + i * 8], [x + 34, z + 7], [x, z]].map(p => new THREE.Vector3(p[0], 0, p[1]))), out: new THREE.CatmullRomCurve3([[x, z], [x - 34, z + 7], [x - 90, W.hd + 76 + i * 8], [x - 250, far + W.hd - 30], [x - 430, far - 120]].map(p => new THREE.Vector3(p[0], 0, p[1]))) });
     }
 }
 /* One trip as a fraction f. Berthed from .68 round to .24 (unloading, then loading), sailing out until .46, sailing in until .68.
    Your ships are paid when f wraps to 0, which is while they are alongside. */
 const tagAt = new THREE.Vector3;
-function stepShips(t) {
+function stepShips(t, dt) {
     let working = false;
     const show = playing && !ui && !placing && launchT < 0 && C.d < 430;
     for (const s of W.sh) {
@@ -3504,12 +4068,20 @@ function stepShips(t) {
             const g = (f >= .68 ? f - .68 : f + .32) / .56, unloading = g < .6;
             s.o.position.set(s.x, -1.3 + Math.sin(t + s.x) * .08, s.z);
             s.o.rotation.y = -Math.PI / 2;
+            floatBoat(s.o, s.len, s.len / 5, .2, dt, t);
             /* six boxes go ashore, then four go back aboard */
             const step = unloading ? g / .6 * 6 : (g - .6) / .4 * 4, done = Math.floor(step), part = step - done, ashore = unloading ? done : 6 - done, e = unloading ? part : 1 - part;
             s.stack.forEach((b, n) => b.visible = n < ashore - (unloading ? 0 : 1));
             s.lift.visible = true;
             const to = s.stack[Math.max(0, Math.min(5, unloading ? done : ashore - 1))].position;
             s.lift.position.set(s.x + (to.x - s.x) * e, 2.6 + (to.y - 2.6) * e + Math.sin(e * Math.PI) * 7, s.z + (to.z - s.z) * e);
+            if (physOn()) {
+                const q = s.lift.position, L = 9;
+                s.sw.step(dt, q.x, q.z, L);
+                s.sw.hang(s.lift, q.x, q.y + L, q.z, L);
+            }
+            else
+                s.lift.rotation.set(0, 0, 0);
             status = unloading ? 'Unloading' : 'Loading';
             left = (f >= .68 ? 1.24 - f : .24 - f) * period / rate;
         }
@@ -3520,6 +4092,7 @@ function stepShips(t) {
             const c = leaving ? s.out : s.inn, p = c.getPoint(k), d = c.getTangent(k);
             s.o.position.set(p.x, -1.3 + Math.sin(t + s.x) * .1, p.z);
             s.o.rotation.y = Math.atan2(d.x, d.z);
+            floatBoat(s.o, s.len, s.len / 5, .2, dt, t);
             s.lift.visible = false;
             s.stack.forEach((b, n) => b.visible = !leaving && n < 4);
             status = leaving ? 'Departing' : 'Arriving';
@@ -3558,36 +4131,32 @@ function animate(dt) {
     const t = elapsed;
     waterU.t.value = t;
     U.time.value = t;
+    stepWind(t);
     for (const m of W.unit)
         stepMover(m, dt);
     const L = railLen(W);
     W.trS = (W.trS || 0) + dt * 13;
     for (const tr of W.tr)
         tr.forEach((o, j) => { const p = railAt(W, W.trS - j * 7.3 + tr.i * L / Math.max(1, W.tr.length)); o.position.set(p.x, .34, p.z); o.rotation.y = Math.atan2(p.dx, p.dz); });
-    const working = stepShips(t);
+    const working = stepShips(t, dt);
     for (const c of W.cr) {
         const a = t * .5 + c.i * 1.7, on = working || !c.live && 0;
-        c.hk.position.set(0, on ? 6 + Math.sin(a * 2) * 4.2 + 0 : 9, on ? 5 + Math.sin(a) * 11 : 2);
-        c.hk.scale.y = 1;
+        const L = 14 - (on ? 6 + Math.sin(a * 2) * 4.2 : 9), z = on ? 5 + Math.sin(a) * 11 : 2;
+        if (physOn())
+            c.sw.step(dt, 0, z, L + 2);
+        else
+            c.sw.a = c.sw.b = 0;
+        c.sw.hang(c.hk, 0, 14, z, L);
+        c.cable.scale.y = L;
     }
     for (const f of W.anim)
         f(t);
     animPad(t);
+    stepPhysics(dt, t);
     for (const id in W.plots) {
         const e = W.plots[id];
-        if (e.pop !== undefined) {
-            e.pop += dt * 2.6;
-            const k = e.pop;
-            if (k >= 1) {
-                e.o.scale.setScalar(1);
-                delete e.pop;
-                R.shadowMap.needsUpdate = true;
-            }
-            else {
-                const s = 1 + Math.sin(k * Math.PI * 2.2) * (1 - k) * .28;
-                e.o.scale.set(1 / Math.sqrt(s), Math.max(.05, Math.min(1, k * 3)) * s, 1 / Math.sqrt(s));
-            }
-        }
+        if (e.pop !== undefined)
+            stepDrop(e, dt);
         if (e.arrow && e.arrow.visible)
             e.arrow.position.y = e.top + 3 + Math.sin(t * 3 + e.p.x) * .5;
     }
@@ -4118,8 +4687,11 @@ function workSite(g, sz) {
     for (let i = 0; i < 4; i++)
         g.box(-r + 2 + i * 1.1, .2, r - 2, .9, .8 + i % 2 * .5, 1.4, '#b9674e');
     const cx = r - 1.5, cz = -r + 1.5, top = h + sz * .35;
-    g.box(cx, 0, cz, .7, top, .7, '#f2b632').box(cx - sz * .2, top, cz, sz * .55, .5, .5, '#f2b632').box(cx - sz * .4, top - 3, cz, .1, 3, .1, '#2b3236').box(cx - sz * .4, top - 4, cz, 1.6, 1, 1.6, '#8a5a3a');
+    g.box(cx, 0, cz, .7, top, .7, '#f2b632').box(cx - sz * .2, top, cz, sz * .55, .5, .5, '#f2b632');
 }
+/* the load on a site crane hangs free, so it is its own object */
+function craneLoad(o, sz) { const h = sz * .42, r = sz / 2 - 1.2, x = r - 1.5 - sz * .4, z = -r + 1.5, y = h + sz * .35, g = new Geo, c = new Geo; g.box(0, -.5, 0, 1.7, .22, 1.7, '#8a6a4a', { bot: 1 }); for (let i = 0; i < 6; i++)
+    g.box(-.45 + (i % 3) * .45, -.28 + (i > 2 ? .3 : 0), 0, .4, .28, 1.3, '#99604b'); c.box(0, 0, 0, .07, 1, .07, '#2b3236'); const m = g.mesh(false, false), k = c.mesh(false, false); m.add(k); o.add(m); return { o: m, cable: k, x, y, z, L: sz * .3, sw: new Sway }; }
 </script>
 <script>
 /* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
@@ -4702,9 +5274,9 @@ const V = {
         return { t: 'Global tycoons', s: 'Simulated rivals. Tap one to see or buy it.', h: show.map(x => { const r = t[x], c = `<span class="n num">${x + 1}</span><span>${esc(r.n)}</span><b class="num">${fmt(r.w)}</b>`; return r.me ? `<div class="row me">${c}</div>` : `<button class="row" data-a="open|co|${r.n}">${c}</button>`; }).join('') + (own.length ? `<h3 class="sec">Companies you own</h3>` + own.map(n => `<button class="row" data-a="open|co|${n}"><span class="n"></span><span>${n}</span><b class="num">+${fmt(S.acq[n].v / 700 * globalMul())}/s</b></button>`).join('') : '') + `<div class="st"><div>Tycoon score${live('score')}</div><div>${i ? 'Gap to #' + i : 'Lead over #2'}<b class="num">${fmt(Math.abs(i ? t[i - 1].w - t[i].w : t[0].w - t[1].w))}</b></div><div>Logistics revenue<b class="num">${fmt(S.logi)}</b></div><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div></div>` };
     },
     set() {
-        const seg = (k, o) => `<div class="tabs" style="margin:6px 0 0">${o.map(([v, l]) => `<button data-a="set|${k}|${v}" aria-pressed="${String(k === 'hi' ? HI() : k === 'saver' ? !!S.set.saver : S.set[k] ?? true) === String(v)}">${l}</button>`).join('')}</div>`;
+        const seg = (k, o) => `<div class="tabs" style="margin:6px 0 0">${o.map(([v, l]) => `<button data-a="set|${k}|${v}" aria-pressed="${String(k === 'hi' ? HI() : k === 'saver' ? !!S.set.saver : k === 'phys' ? physOn() : S.set[k] ?? true) === String(v)}">${l}</button>`).join('')}</div>`;
         return { t: 'Settings', s: 'Saves by itself every 10 seconds', h: `<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky', [['cycle', 'Day and night'], ['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']])}<h3 class="sec">Graphics</h3>${seg('hi', [['true', 'Detailed'], ['false', 'Fast']])}<h3 class="sec">Battery saver</h3>${seg('saver', [['true', 'On'], ['false', 'Off']])}<p class="note" style="margin:6px 0 0">30 frames a second and a softer picture.</p><h3 class="sec">Sound</h3>${seg('sound', [['true', 'On'], ['false', 'Off']])}${CLOUD.panel()}
-   <h3 class="sec">Music</h3>${seg('music', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Weather</h3>${seg('weather', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Help</h3><p style="margin:0"><button class="b alt" data-a="tutagain">Show the tips again</button></p><h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
+   <h3 class="sec">Music</h3>${seg('music', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Weather</h3>${seg('weather', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Physics effects</h3>${seg('phys', [['true', 'On'], ['false', 'Off']])}<p class="note" style="margin:4px 0 0">Falling debris, dust, smoke and swinging loads. Battery saver turns them off too.</p><h3 class="sec">Help</h3><p style="margin:0"><button class="b alt" data-a="tutagain">Show the tips again</button></p><h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
    ${confirmReset ? `<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn() ? ', including the cloud copy' : ''}.</p>` : ''}`, f: confirmReset ? `<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>` : `<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>` };
     },
 };
@@ -4900,6 +5472,7 @@ const ACT = {
     } confirmSell = id; sfx.tap(); render(); },
     sell: id => { const v = A.sellPrice(id); if (A.sell(id)) {
         sfx.coin();
+        collapse(id);
         toast('Sold for ' + fmt(v), 'good');
         buildPlot(id, false);
         cranes();
@@ -5310,7 +5883,7 @@ function step(real) {
                 report = keep;
         }
         else {
-            tick(real, (u, v) => pop(payAt(u), '+' + fmt(v)));
+            tick(real, (u, v) => { const at = payAt(u); pop(at, '+' + fmt(v)); coinBurst(at); });
             for (const o of stepOrders(real)) {
                 sfx.coin();
                 toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`, 'good');
@@ -5323,6 +5896,7 @@ function step(real) {
     if (!playing)
         C.tyaw += dt * .04;
     stepCam(dt);
+    stepJolt(dt);
     animate(dt);
     stepPops(dt);
     R.render(scene, cam);

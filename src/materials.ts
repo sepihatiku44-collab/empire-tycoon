@@ -1,8 +1,8 @@
 /* ---------- MATERIALS: textures are made in code; shaders add surface detail in world space ---------- */
-const U = { time: { value: 0 }, noise: { value: null as any }, wave: { value: null as any }, day: { value: 1 }, rooms: { value: 1 } };
+const U = { time: { value: 0 }, noise: { value: null as any }, wave: { value: null as any }, day: { value: 1 }, rooms: { value: 1 }, wind: { value: new THREE.Vector3(.3, .1, .3) } };
 
 /* surface types, read by the shader from the `surf` vertex attribute */
-const SF = { plain: 0, asphalt: 1, grass: 2, paving: 3, sand: 4, brick: 5, roof: 6, concrete: 7, ribbed: 8, wood: 9, pane: 10, grid: 11, clad: 12 };
+const SF = { plain: 0, asphalt: 1, grass: 2, paving: 3, sand: 4, brick: 5, roof: 6, concrete: 7, ribbed: 8, wood: 9, pane: 10, grid: 11, clad: 12, leaf: 13, cloth: 14 };
 
 /** Value noise that tiles: `cells` random values per side, smoothly blended. */
 function tileNoise(n: number, cells: number, seed: number) {
@@ -55,13 +55,27 @@ function makeTextures() {
 makeTextures();
 function textureDetail(hi: boolean) { for (const t of [U.noise.value, U.wave.value]) { t.anisotropy = hi ? 4 : 1; t.needsUpdate = true; } }
 
-const VERT_HEAD = 'attribute float surf;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
+const VERT_HEAD = 'attribute float surf;\nuniform float uTime;\nuniform vec3 uWind;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
 const VERT_BODY = `#include <begin_vertex>
  { vec4 wp = vec4(transformed, 1.); vec3 wn = objectNormal;
    #ifdef USE_INSTANCING
      wp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn;
    #endif
    vWp = (modelMatrix * wp).xyz; vWn = normalize(mat3(modelMatrix) * wn); vSurf = surf; }`;
+/* leaves bend with the wind, more the higher they are; flags ripple from the pole outwards */
+const VERT_WIND = `if (surf > 12.5) {
+   vec3 push = vec3(0.);
+   if (surf < 13.5) {
+     float bend = pow(clamp(vWp.y - .5, 0., 9.), 1.4) * .02, ph = vWp.x * .21 + vWp.z * .17;
+     push = vec3(uWind.x, 0., uWind.y) * bend * (1. + .7 * sin(uTime * 1.9 + ph));
+     push.xz += bend * .35 * uWind.z * vec2(sin(uTime * 5.3 + vWp.y * 2.1 + ph * 6.), cos(uTime * 4.7 + vWp.x * 2.3));
+   } else {
+     float s = (surf - 14.) / .45, wind = min(uWind.z, 1.3);
+     push = vec3(-.1 * s, -.42 * s * s * (1. - min(wind, 1.)), sin(vWp.x * 2.8 - uTime * (4. + wind * 5.)) * s * (.16 + .26 * wind));
+   }
+   mvPosition.xyz += (viewMatrix * vec4(push, 0.)).xyz;
+   gl_Position = projectionMatrix * mvPosition;
+ }`;
 const FRAG_HEAD = 'uniform sampler2D uNoise;\nuniform float uTime, uDay, uRooms;\nvarying float vSurf;\nvarying vec3 vWp;\nvarying vec3 vWn;\n';
 
 /* matte surfaces: ground and wall textures, darkening near the ground, drifting cloud shadows.
@@ -104,6 +118,7 @@ const SOLID_COLOR = `#include <color_fragment>
     float fade = clamp(1.6 - fwidth(t), 0., 1.);
     f = 1. + fade * .2 * (k == 8 ? sin(t) : step(.86, fract(t / 6.2832)) * -2.2) + grain * .1;
   }
+  if (k == 14) f = 1. + .24 * cos(vWp.x * 2.8 - uTime * 6.5);     // folds in a flag
   if (wall) f *= 1. - .2 * smoothstep(.5, .82, pat.r) * smoothstep(.2, .7, nz.g);        // rain streaks
   if (abs(n.y) < .6) f *= mix(.66, 1., smoothstep(.2, 2.6, vWp.y));
   float cloud = sin(vWp.x * .031 + uTime * .06) * sin(vWp.z * .043 - uTime * .024) + .55 * sin((vWp.x + vWp.z) * .019 + uTime * .031);
@@ -117,7 +132,8 @@ function patch(m: any, key: string, colorCode: string, o: { emissive?: string; v
     s.uniforms.uTime = U.time;
     s.uniforms.uDay = U.day;
     s.uniforms.uRooms = U.rooms;
-    s.vertexShader = VERT_HEAD + (o.vert || '') + s.vertexShader.replace('#include <begin_vertex>', VERT_BODY + (o.vertBody || ''));
+    s.uniforms.uWind = U.wind;
+    s.vertexShader = VERT_HEAD + (o.vert || '') + s.vertexShader.replace('#include <begin_vertex>', VERT_BODY + (o.vertBody || '')).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_WIND);
     s.fragmentShader = FRAG_HEAD + (o.vert || '').replace(/attribute.*\n/, '') + s.fragmentShader.replace('#include <color_fragment>', colorCode);
     if (o.emissive) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= ' + o.emissive + ';');
     for (const [chunk, code] of o.frag || []) s.fragmentShader = s.fragmentShader.replace(chunk, chunk + '\n' + code);

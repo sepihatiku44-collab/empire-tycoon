@@ -6,6 +6,6 @@ mkdir -p gen docs
 python3 tools/gen_models.py gen/meshes.js
 npx tsc
 { cat src/page.html
-  for f in gen/meshes.js build/economy.js build/trade.js build/materials.js build/models.js build/buildings.js build/flyers.js build/world.js build/cloud.js build/game.js build/extras.js build/sinks.js build/shop.js build/mayor.js build/calendar.js build/upgrades.js build/upkeep.js build/orbit.js; do echo '<script>'; cat $f; echo '</script>'; done
+  for f in gen/meshes.js build/economy.js build/trade.js build/materials.js build/models.js build/buildings.js build/flyers.js build/physics.js build/world.js build/cloud.js build/game.js build/extras.js build/sinks.js build/shop.js build/mayor.js build/calendar.js build/upgrades.js build/upkeep.js build/orbit.js; do echo '<script>'; cat $f; echo '</script>'; done
   echo '</body></html>'; } > docs/index.html
 ls -l docs/index.html

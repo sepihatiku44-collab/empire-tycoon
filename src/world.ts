@@ -18,9 +18,9 @@ function initWorld(canvas){
  hemi=new THREE.HemisphereLight('#d4e8ff','#a08c68',1.6);scene.add(hemi);
  sun=new THREE.DirectionalLight('#ffe6bd',2.9);sun.position.set(-120,190,95);scene.add(sun,sun.target);sun.castShadow=true;
  sun.shadow.bias=-.0004;sun.shadow.normalBias=.18;
- waterU={t:{value:0},sky:{value:sky},deep:{value:new THREE.Color('#0d4f6e')},shal:{value:new THREE.Color('#2a9a9c')},halfs:{value:new THREE.Vector2(140,100)},night:{value:0},uWave:U.wave,sunCol:{value:sun.color},sunDir:{value:sun.position.clone().normalize()}};
+ waterU={t:{value:0},swell:{value:1},sky:{value:sky},deep:{value:new THREE.Color('#0d4f6e')},shal:{value:new THREE.Color('#2a9a9c')},halfs:{value:new THREE.Vector2(140,100)},night:{value:0},uWave:U.wave,sunCol:{value:sun.color},sunDir:{value:sun.position.clone().normalize()}};
  const g=new THREE.PlaneGeometry(1800,1800,90,90);g.rotateX(-Math.PI/2);
- water=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:waterU,vertexShader:`uniform float t;varying vec3 p;varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=sin(w.x*.09+t*.9)*.3+sin(w.z*.13-t*1.1+w.x*.05)*.25;w.y+=h;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ water=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:waterU,vertexShader:`uniform float t,swell;varying vec3 p;varying float h;void main(){vec4 w=modelMatrix*vec4(position,1.);h=sin(w.x*.09+t*.9)*.3+sin(w.z*.13-t*1.1+w.x*.05)*.25;h*=swell;w.y+=h;p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`uniform float t,night;uniform vec3 sky,deep,shal,sunCol,sunDir;uniform vec2 halfs;uniform sampler2D uWave;varying vec3 p;varying float h;
  void main(){vec2 q=abs(p.xz)-halfs;float d=length(max(q,0.))+min(max(q.x,q.y),0.);float s=1.-smoothstep(0.,52.,d);
  vec4 a=texture2D(uWave,p.xz*.014+vec2(t*.008,t*.005)),b=texture2D(uWave,p.zx*.034-vec2(t*.013,t*.017));
@@ -144,16 +144,16 @@ function loadMap(id){
  for(const p of PLOTS[id])w.plots[p.id]={p,o:null};
  w.curtain={};refreshAll();luxBuild();showBuild();
  // ambient sailboats and ferry
- for(let i=0;i<(id===5?1:3);i++){const q=new Geo;VM.sail(q);const o=q.mesh(false,false);o.scale.setScalar(1.5);w.g.add(o);w.anim.push(t=>{const a=t*.018*(i%2?1:-1)+i*2.1,x=Math.cos(a)*(hw+62+i*12),z=Math.sin(a)*(hd+(Math.sin(a)>0?82:60)+i*14);o.position.set(x,-1.2+Math.sin(t+i)*.2,z);o.rotation.y=Math.atan2(-Math.sin(a)*(i%2?1:-1)*(hw+62),Math.cos(a)*(i%2?1:-1)*(hd+60))})}
- {const q=new Geo;q.ext([[-2.4,0],[2.4,0],[2.8,2],[-2.8,2]],0,13,'#fff').box(0,2,-1,4.4,2.4,8,'#e2542c').win(0,2.2,-1,4.4,2,8,2,1,5).cyl(0,4.4,-3,.6,.6,1.6,'#16343c',{n:7});const o=q.mesh(false,false);w.g.add(o);w.anim.push(t=>{const u=(t%50)/50,k=u<.3?0:u<.65?(u-.3)/.35:u<.7?1:1-(u-.7)/.3,e=k*k*(3-2*k);const px=o.position.x,pz=o.position.z;o.position.set(fx+5.6-e*190,-1.4+Math.sin(t*1.3)*.12,hd+34+e*110);const mx=o.position.x-px,mz=o.position.z-pz;if(Math.hypot(mx,mz)>.001&&t>.2){let r=Math.atan2(mx,mz)-o.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.rotation.y+=r*.06}})}
+ for(let i=0;i<(id===5?1:3);i++){const q=new Geo;VM.sail(q);const o=q.mesh(false,false);o.scale.setScalar(1.5);w.g.add(o);((w as any).boats||((w as any).boats=[])).push([o,6,2.4,.3,.3]);w.anim.push(t=>{const a=t*.018*(i%2?1:-1)+i*2.1,x=Math.cos(a)*(hw+62+i*12),z=Math.sin(a)*(hd+(Math.sin(a)>0?82:60)+i*14);o.position.set(x,-1.2+Math.sin(t+i)*.2,z);o.rotation.y=Math.atan2(-Math.sin(a)*(i%2?1:-1)*(hw+62),Math.cos(a)*(i%2?1:-1)*(hd+60))})}
+ {const q=new Geo;q.ext([[-2.4,0],[2.4,0],[2.8,2],[-2.8,2]],0,13,'#fff').box(0,2,-1,4.4,2.4,8,'#e2542c').win(0,2.2,-1,4.4,2,8,2,1,5).cyl(0,4.4,-3,.6,.6,1.6,'#16343c',{n:7});const o=q.mesh(false,false);w.g.add(o);((w as any).boats||((w as any).boats=[])).push([o,13,5,.1,0]);w.anim.push(t=>{const u=(t%50)/50,k=u<.3?0:u<.65?(u-.3)/.35:u<.7?1:1-(u-.7)/.3,e=k*k*(3-2*k);const px=o.position.x,pz=o.position.z;o.position.set(fx+5.6-e*190,-1.4+Math.sin(t*1.3)*.12,hd+34+e*110);const mx=o.position.x-px,mz=o.position.z-pz;if(Math.hypot(mx,mz)>.001&&t>.2){let r=Math.atan2(mx,mz)-o.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.rotation.y+=r*.06}})}
  buildUnits();camLimits();R.shadowMap.needsUpdate=true}
 
 /* buildings and plots */
 const topOf=o=>new THREE.Box3().setFromObject(o).max.y;
-function buildPlot(id:string,pop?:boolean){const e=W.plots[id];if(!e)return;if(e.o)free(e.o);const p=e.p,b=S.b[id],o=e.o=new THREE.Group,sz=p.size===2?31:15;o.position.set(p.x,.25,p.z);e.arrow=null;W.g.add(o);const seed=p.no+p.d.charCodeAt(0);
+function buildPlot(id:string,pop?:boolean){const e=W.plots[id];if(!e)return;if(e.o)free(e.o);(e as any).load=(e as any).vents=null;delete e.pop;const p=e.p,b=S.b[id],o=e.o=new THREE.Group,sz=p.size===2?31:15;o.position.set(p.x,.25,p.z);e.arrow=null;W.g.add(o);const seed=p.no+p.d.charCodeAt(0);
  if(p.zone==='H'){const g=new Geo;HQ[S.hq](g);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);const s=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),new THREE.MeshBasicMaterial({map:nameTex(),toneMapped:false}));s.position.set(0,1.9,15.2);const bk=new Geo;bk.box(0,0,14.95,9.6,3.4,.4,'#16343c');o.add(s,bk.mesh());hqDeco(o);
   if(S.hq===4){for(let i=0;i<3;i++){const car=makeCar(['#e8edf0','#e2542c','#2f86d6'][i]),h=car.o,way=i===1?-1:1,r=17+i*2.5;o.add(h);W.anim.push(t=>{if(!h.parent)return;const a=way*t*(.36-i*.04)+i*2.1;h.position.set(Math.cos(a)*r,12+i*13+Math.sin(t*1.4+i)*.5,Math.sin(a)*r);h.rotation.order='YXZ';h.rotation.set(.04,Math.atan2(-Math.sin(a)*way,Math.cos(a)*way),way*.17);car.spin(t)})}const q=new Geo;q.cyl(0,0,0,7.6,7.6,.5,'#7fe3ff',{n:24,m:'light'});const ring=q.mesh(false,false);o.add(ring);W.anim.push(t=>{ring.position.y=4+(t*9%62);const k=1-(ring.position.y/66)*.15;ring.scale.set(k,1,k)})}}
- else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);levelTrim(g,b.l,sz,b.p)}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
+ else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);levelTrim(g,b.l,sz,b.p)}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;(e as any).vents=g.vents.map(v=>[v[0]+p.x,v[1]+.25,v[2]+p.z]);if(b.done)(e as any).load=craneLoad(o,sz);const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
  else if(S.rv[id]){const r=S.rv[id],g=new Geo,c=BRAND[r.r];B[r.k](g,r.l,seed);lotDetails(g,KINDS[r.k].cat,sz,seed);contactShade(o,g);for(const q of[-1,1])g.box(q*sz/2,0,0,.55,.35,sz,c).box(0,0,q*sz/2,sz,.35,.55,c);P.flag(g,-sz/2+1,sz/2-1,6,c);const m=g.mesh();o.add(m);e.top=topOf(m);if(pop)e.pop=0;const s=sprite('rv'+r.r,[r.r],c,'#fff',2.6);s.position.y=e.top+2.4;o.add(s)}
  else{const g=new Geo,lk=!plotOpen(p),c=p.zone==='C'?'#d9b98a':p.zone==='O'?'#8fa3a8':'#a9a89c';g.box(0,0,0,sz-.6,.1,sz-.6,'#f7f3e8').box(0,.02,0,sz-1.6,.12,sz-1.6,c);if(!lk){g.cyl(-1.2,0,0,.13,.13,3,'#8a5a3a',{n:5}).cyl(1.2,0,0,.13,.13,3,'#8a5a3a',{n:5});const s=sprite('sale'+p.zone,['FOR SALE'],p.zone==='C'?'#e2542c':p.zone==='I'?'#b3771a':'#1c6e8c','#fff',p.size===2?3.2:2.2);s.position.y=p.size===2?4.6:3.9;o.add(s)}for(let i=0;i<4;i++)g.box((i<2?-1:1)*(sz/2-.7),0,(i%2?-1:1)*(sz/2-.7),.35,1,.35,'#fff');o.add(g.mesh(false));e.top=4}
  e.box=new THREE.Box3(new THREE.Vector3(p.x-sz/2,0,p.z-sz/2),new THREE.Vector3(p.x+sz/2,Math.max(1,e.top),p.z+sz/2));R.shadowMap.needsUpdate=true}
@@ -162,7 +162,7 @@ function refreshAll(){W.anim=W.anim.filter(f=>f.keep);for(const id in W.plots)bu
 function curtains(){for(const d in W.curtain)free(W.curtain[d]);W.curtain={};if(W.id!==1)return;const done=new Set;for(const p of PLOTS[1])if(!S.dist.includes(p.d)){let c=W.curtain[p.d];if(!c){c=W.curtain[p.d]=new THREE.Group;c.n=0;c.sx=0;c.sz=0;W.g.add(c)}const k=p.r+','+p.c;if(done.has(k))continue;done.add(k);const x=(p.c+.5)*40-W.hw,z=(p.r+.5)*40-W.hd;const m=new THREE.Mesh(curtainG,curtainM);m.position.set(x,.75,z);c.add(m);c.n++;c.sx+=x;c.sz+=z}
  for(const d in W.curtain){const c=W.curtain[d],s=sprite('dist'+d,[DIST[d].n,'Open for '+fmt(DIST[d].cost)],'#16343c','#fff',9.5);s.position.set(c.sx/c.n,9,c.sz/c.n);c.add(s);c.box=new THREE.Box3().setFromCenterAndSize(s.position,new THREE.Vector3(18,9,18))}}
 const curtainG=new THREE.BoxGeometry(33,.1,33),curtainM=new THREE.MeshBasicMaterial({color:'#24505a',transparent:true,opacity:.42,depthWrite:false});(curtainG as any).keep=1;
-function cranes(){if(W.cr)W.cr.forEach(c=>free(c.o));W.cr=[];const n=Object.keys(S.b).filter(i=>PLOT[i].map===W.id&&S.b[i].k==='port').reduce((a,i)=>a+S.b[i].l,0);const k=Math.min(6,n?1+n:1),w=W.quay.x1-W.quay.x0;for(let i=0;i<k;i++){const g=new Geo,c=i%2?'#1c6e8c':'#e2542c';for(const x of[-3.2,3.2])for(const z of[-4.5,4.5])g.box(x,0,z,.8,13,.8,c);g.box(0,8,-4.5,7,.8,.8,c).box(0,8,4.5,7,.8,.8,c).box(0,13,0,7.2,1,10,c).box(0,14,5,1.6,1,30,c).box(0,14,-3,.7,7,.7,c).box(0,15,-7,3.4,2.4,3.4,'#f7f7f3').box(0,20.6,-3,.5,.5,.5,'#ff5a4a',{m:'light'});const o=g.mesh();o.position.set(W.quay.x0+w*(i+.5)/k,0,W.hd+34);const h=new Geo;h.box(0,0,0,.14,12,.14,'#23282c').box(0,0,0,2.4,.4,3,'#f2b632');P.cont(h,0,-2.4,0,pick(CCOL,i+1),1.5708);const hk=h.mesh(false,false);o.add(hk);W.g.add(o);W.cr.push({o,hk,i,live:n>0})}R.shadowMap.needsUpdate=true}
+function cranes(){if(W.cr)W.cr.forEach(c=>free(c.o));W.cr=[];const n=Object.keys(S.b).filter(i=>PLOT[i].map===W.id&&S.b[i].k==='port').reduce((a,i)=>a+S.b[i].l,0);const k=Math.min(6,n?1+n:1),w=W.quay.x1-W.quay.x0;for(let i=0;i<k;i++){const g=new Geo,c=i%2?'#1c6e8c':'#e2542c';for(const x of[-3.2,3.2])for(const z of[-4.5,4.5])g.box(x,0,z,.8,13,.8,c);g.box(0,8,-4.5,7,.8,.8,c).box(0,8,4.5,7,.8,.8,c).box(0,13,0,7.2,1,10,c).box(0,14,5,1.6,1,30,c).box(0,14,-3,.7,7,.7,c).box(0,15,-7,3.4,2.4,3.4,'#f7f7f3').box(0,20.6,-3,.5,.5,.5,'#ff5a4a',{m:'light'});const o=g.mesh();o.position.set(W.quay.x0+w*(i+.5)/k,0,W.hd+34);const h=new Geo;h.box(0,0,0,2.4,.4,3,'#f2b632');P.cont(h,0,-2.4,0,pick(CCOL,i+1),1.5708);const cb=new Geo;for(const q of[-.8,.8])cb.box(q,0,0,.09,1,.09,'#23282c');const hk=h.mesh(false,false),cable=cb.mesh(false,false);hk.add(cable);o.add(hk);W.g.add(o);W.cr.push({o,hk,cable,i,live:n>0,sw:new Sway})}R.shadowMap.needsUpdate=true}
 
 /* highlight frames */
 let selM,hiM;const frameGeo=(list,c)=>{const g=new Geo;for(const p of list){const s=p.size===2?31:15;for(const q of[-1,1])g.box(p.x+q*s/2,0,p.z,.7,.5,s+.7,c,{m:'light'}).box(p.x,0,p.z+q*s/2,s+.7,.5,.7,c,{m:'light'})}return g.mesh(false,false)};
@@ -176,11 +176,13 @@ const dockNode=()=>[0,0,1],spurNode=()=>[Math.round((W.spurX+W.hw)/40),W.RN];
 function route(a,b){const out=[];let c=a;if(a[2]){c=spurNode();out.push(c)}const t=b[2]?spurNode():b;let x=c[0],y=c[1],xf=rnd()<.5;while(x!==t[0]||y!==t[1]){if(rnd()<.3)xf=!xf;if((xf&&x!==t[0])||y===t[1])x+=Math.sign(t[0]-x);else y+=Math.sign(t[1]-y);out.push([x,y])}if(b[2])out.push(b);return out}
 function mover(kind,arg,sp,plan,extra){const g=new Geo;(VM[kind])(g,arg);const o=g.mesh(false,true);o.add(blob(...SIZE[kind] as [number,number]));scene.add(o);const m={o,sp,plan,at:[rnd()*(W.CN+1)|0,rnd()*(W.RN+1)|0],path:[],s:0,wait:rnd()*2,x:0,z:0,ry:0,...extra};const[a,b]=nodeXZ(m.at);m.x=a;m.z=b;o.position.set(a,.08,b);W.unit.push(m);return m}
 const near=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&!a[2]===!b[2];
-function stepMover(m,dt){if(m.wait>0){m.wait-=dt;if(m.wait>0&&m.path.length===0)return}
+function stepMover(m,dt){if(m.wait>0){m.wait-=dt;if(m.wait>0&&m.path.length===0){suspend(m,dt,0,0);return}}
  if(!m.path.length){const t=m.plan(m);if(near(t,m.at)){m.wait=1;return}m.path=route(m.at,t);m.s=0}
  const a=nodeXZ(m.at),b=nodeXZ(m.path[0]),L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;m.seg=m.at+'>'+m.path[0];
- let v=m.sp;for(const o of W.unit)if(o!==m&&o.seg===m.seg&&o.s>m.s&&o.s-m.s<(m.len||5)+(o.len||5)*.5){v=Math.min(v,(o.v||0)*.8);}m.v=v;m.s+=v*dt;const k=Math.min(m.s,L);
- const tx=a[0]+ux*k-uz*1.75,tz=a[1]+uz*k+ux*1.75,f=1-Math.exp(-dt*5);if(m.fresh===undefined){m.x=tx;m.z=tz;m.fresh=0}m.x+=(tx-m.x)*f;m.z+=(tz-m.z)*f;let d=Math.atan2(ux,uz)-m.ry;d=Math.atan2(Math.sin(d),Math.cos(d));m.ry+=d*(1-Math.exp(-dt*6));
+ let v=m.sp;for(const o of W.unit)if(o!==m&&o.seg===m.seg&&o.s>m.s&&o.s-m.s<(m.len||5)+(o.len||5)*.5){v=Math.min(v,(o.v||0)*.8);}
+ /* real speed: it takes time to build up, slows for corners and rolls to a stop at the end of the trip */
+ const next=m.path[1]&&nodeXZ(m.path[1]),turns=next&&Math.abs((next[0]-b[0])*uz-(next[1]-b[1])*ux)>1,limit=next?(turns?m.sp*.5:m.sp):0;v=Math.min(v,Math.sqrt(limit*limit+2*5*Math.max(0,L-m.s))+.6);const was=m.v||0;m.v=v>was?Math.min(v,was+5*dt):Math.max(v,was-14*dt);v=m.v;const accel=(v-was)/Math.max(dt,.001);m.s+=v*dt;const k=Math.min(m.s,L);
+ const tx=a[0]+ux*k-uz*1.75,tz=a[1]+uz*k+ux*1.75,f=1-Math.exp(-dt*5);if(m.fresh===undefined){m.x=tx;m.z=tz;m.fresh=0}m.x+=(tx-m.x)*f;m.z+=(tz-m.z)*f;let d=Math.atan2(ux,uz)-m.ry;d=Math.atan2(Math.sin(d),Math.cos(d));const dry=d*(1-Math.exp(-dt*6));m.ry+=dry;suspend(m,dt,accel,v*dry/Math.max(dt,.001));
  m.o.position.set(m.x,.08,m.z);m.o.rotation.y=m.ry;if(m.s>=L){m.s=0;m.at=m.path.shift();if(!m.path.length){m.wait=m.stop??0;m.v=0;m.arrive&&m.arrive(m)}}}
 const mine=(f)=>Object.keys(S.b).filter(i=>PLOT[i].map===W.id&&f(S.b[i].k)).map(i=>nodeOf(PLOT[i]));
 const randNode=()=>[rnd()*(W.CN+1)|0,rnd()*(W.RN+1)|0];
@@ -203,22 +205,23 @@ function buildShips(){(W.sh||[]).forEach(s=>{free(s.o);free(s.quay);s.tag.remove
   const quay=new THREE.Group,c=new Geo;P.cont(c,0,0,0,colour,Math.PI/2,5);const lift=c.mesh(false,true);quay.add(lift);
   const stack=[];for(let n=0;n<6;n++){const b=lift.clone();b.position.set(x-6+(n%3)*6,.1+Math.floor(n/3)*2.45,W.hd+34.5);quay.add(b);stack.push(b)}W.g.add(quay);
   const tag=document.createElement('div');tag.className='shiptag';$('pops').append(tag);
-  W.sh.push({o,u,x,z,quay,lift,stack,tag,off:[.0,.37,.69][i],name:u?SHIPS[k].n:VISITORS[(i+W.id*2)%VISITORS.length],
+  W.sh.push({o,u,x,z,quay,lift,stack,tag,len:{feeder:26,freight:40,mega:58}[k],sw:new Sway,off:[.0,.37,.69][i],name:u?SHIPS[k].n:VISITORS[(i+W.id*2)%VISITORS.length],
    inn:new THREE.CatmullRomCurve3([[x+430,far-60],[x+230,far+W.hd-40],[x+90,W.hd+72+i*8],[x+34,z+7],[x,z]].map(p=>new THREE.Vector3(p[0],0,p[1]))),out:new THREE.CatmullRomCurve3([[x,z],[x-34,z+7],[x-90,W.hd+76+i*8],[x-250,far+W.hd-30],[x-430,far-120]].map(p=>new THREE.Vector3(p[0],0,p[1])))})}}
 /* One trip as a fraction f. Berthed from .68 round to .24 (unloading, then loading), sailing out until .46, sailing in until .68.
    Your ships are paid when f wraps to 0, which is while they are alongside. */
 const tagAt=new THREE.Vector3;
-function stepShips(t){let working=false;const show=playing&&!ui&&!placing&&launchT<0&&C.d<430;
+function stepShips(t,dt){let working=false;const show=playing&&!ui&&!placing&&launchT<0&&C.d<430;
  for(const s of W.sh){const period=s.u?s.u.def.t:80,f=s.u?s.u.t/period:(elapsed/period+s.off)%1,rate=s.u?speedOf('ship'):1,docked=f>=.68||f<.24;let status:string,left:number;
-  if(docked){working=true;const g=(f>=.68?f-.68:f+.32)/.56,unloading=g<.6;s.o.position.set(s.x,-1.3+Math.sin(t+s.x)*.08,s.z);s.o.rotation.y=-Math.PI/2;
+  if(docked){working=true;const g=(f>=.68?f-.68:f+.32)/.56,unloading=g<.6;s.o.position.set(s.x,-1.3+Math.sin(t+s.x)*.08,s.z);s.o.rotation.y=-Math.PI/2;floatBoat(s.o,s.len,s.len/5,.2,dt,t);
    /* six boxes go ashore, then four go back aboard */
    const step=unloading?g/.6*6:(g-.6)/.4*4,done=Math.floor(step),part=step-done,ashore=unloading?done:6-done,e=unloading?part:1-part;
    s.stack.forEach((b,n)=>b.visible=n<ashore-(unloading?0:1));s.lift.visible=true;
    const to=s.stack[Math.max(0,Math.min(5,unloading?done:ashore-1))].position;
    s.lift.position.set(s.x+(to.x-s.x)*e,2.6+(to.y-2.6)*e+Math.sin(e*Math.PI)*7,s.z+(to.z-s.z)*e);
+   if(physOn()){const q=s.lift.position,L=9;s.sw.step(dt,q.x,q.z,L);s.sw.hang(s.lift,q.x,q.y+L,q.z,L)}else s.lift.rotation.set(0,0,0);
    status=unloading?'Unloading':'Loading';left=(f>=.68?1.24-f:.24-f)*period/rate}
   else{const leaving=f<.46;let k=leaving?(f-.24)/.22:(f-.46)/.22;k=leaving?k*k:1-(1-k)*(1-k);const c=leaving?s.out:s.inn,p=c.getPoint(k),d=c.getTangent(k);
-   s.o.position.set(p.x,-1.3+Math.sin(t+s.x)*.1,p.z);s.o.rotation.y=Math.atan2(d.x,d.z);s.lift.visible=false;s.stack.forEach((b,n)=>b.visible=!leaving&&n<4);
+   s.o.position.set(p.x,-1.3+Math.sin(t+s.x)*.1,p.z);s.o.rotation.y=Math.atan2(d.x,d.z);floatBoat(s.o,s.len,s.len/5,.2,dt,t);s.lift.visible=false;s.stack.forEach((b,n)=>b.visible=!leaving&&n<4);
    status=leaving?'Departing':'Arriving';left=(.68-f)*period/rate}
   tagAt.copy(s.o.position);tagAt.y=15;tagAt.project(cam);const on=show&&tagAt.z<1&&Math.abs(tagAt.x)<.92&&Math.abs(tagAt.y)<.8;s.tag.hidden=!on;
   if(!on)continue;
@@ -231,13 +234,13 @@ function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
 
 function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t;
- for(const m of W.unit)stepMover(m,dt);
+ stepWind(t);for(const m of W.unit)stepMover(m,dt);
  const L=railLen(W);W.trS=(W.trS||0)+dt*13;for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
- const working=stepShips(t);
- for(const c of W.cr){const a=t*.5+c.i*1.7,on=working||!c.live&&0;c.hk.position.set(0,on?6+Math.sin(a*2)*4.2+0:9,on?5+Math.sin(a)*11:2);c.hk.scale.y=1}
+ const working=stepShips(t,dt);
+ for(const c of W.cr){const a=t*.5+c.i*1.7,on=working||!c.live&&0;const L=14-(on?6+Math.sin(a*2)*4.2:9),z=on?5+Math.sin(a)*11:2;if(physOn())c.sw.step(dt,0,z,L+2);else c.sw.a=c.sw.b=0;c.sw.hang(c.hk,0,14,z,L);c.cable.scale.y=L}
  for(const f of W.anim)f(t);
- animPad(t);
- for(const id in W.plots){const e=W.plots[id];if(e.pop!==undefined){e.pop+=dt*2.6;const k=e.pop;if(k>=1){e.o.scale.setScalar(1);delete e.pop;R.shadowMap.needsUpdate=true}else{const s=1+Math.sin(k*Math.PI*2.2)*(1-k)*.28;e.o.scale.set(1/Math.sqrt(s),Math.max(.05,Math.min(1,k*3))*s,1/Math.sqrt(s))}}if(e.arrow&&e.arrow.visible)e.arrow.position.y=e.top+3+Math.sin(t*3+e.p.x)*.5}
+ animPad(t);stepPhysics(dt,t);
+ for(const id in W.plots){const e=W.plots[id];if(e.pop!==undefined)stepDrop(e,dt);if(e.arrow&&e.arrow.visible)e.arrow.position.y=e.top+3+Math.sin(t*3+e.p.x)*.5}
  if(selM)selM.position.y=.35+Math.sin(t*5)*.15;if(hiM)hiM.position.y=.35+Math.sin(t*5)*.2;
  // day and night
  const ph=(S.t%300)/300;let n=S.set.sky==='day'?0:S.set.sky==='night'?1:S.set.sky==='sunset'?.4:ph<.55?0:ph<.65?(ph-.55)*10:ph<.9?1:1-(ph-.9)*10;night+=(n-night)*Math.min(1,dt*2);const dusk=4*night*(1-night);
@@ -375,4 +378,6 @@ function workSite(g:Geo,sz:number){const h=sz*.42,r=sz/2-1.2;
  for(const x of[-r,0,r])for(const z of[-r,r])g.box(x,0,z,.3,h,.3,'#c78a2c').box(z,0,x,.3,h,.3,'#c78a2c');
  for(const y of[h*.5,h])for(const q of[-r,r])g.box(0,y,q,r*2,.2,.45,'#e0a94a').box(q,y,0,.45,.2,r*2,'#e0a94a');
  for(let i=0;i<4;i++)g.box(-r+2+i*1.1,.2,r-2,.9,.8+i%2*.5,1.4,'#b9674e');
- const cx=r-1.5,cz=-r+1.5,top=h+sz*.35;g.box(cx,0,cz,.7,top,.7,'#f2b632').box(cx-sz*.2,top,cz,sz*.55,.5,.5,'#f2b632').box(cx-sz*.4,top-3,cz,.1,3,.1,'#2b3236').box(cx-sz*.4,top-4,cz,1.6,1,1.6,'#8a5a3a')}
+ const cx=r-1.5,cz=-r+1.5,top=h+sz*.35;g.box(cx,0,cz,.7,top,.7,'#f2b632').box(cx-sz*.2,top,cz,sz*.55,.5,.5,'#f2b632')}
+/* the load on a site crane hangs free, so it is its own object */
+function craneLoad(o:Group3,sz:number){const h=sz*.42,r=sz/2-1.2,x=r-1.5-sz*.4,z=-r+1.5,y=h+sz*.35,g=new Geo,c=new Geo;g.box(0,-.5,0,1.7,.22,1.7,'#8a6a4a',{bot:1});for(let i=0;i<6;i++)g.box(-.45+(i%3)*.45,-.28+(i>2?.3:0),0,.4,.28,1.3,'#99604b');c.box(0,0,0,.07,1,.07,'#2b3236');const m=g.mesh(false,false),k=c.mesh(false,false);m.add(k);o.add(m);return{o:m,cable:k,x,y,z,L:sz*.3,sw:new Sway}}

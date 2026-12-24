@@ -20,8 +20,9 @@ function meshData(name:string){if(unpacked[name])return unpacked[name];const m=M
   for(let a=0;a<3;a++){o_.P.push(dv.getInt16(o+a*2,true)*m.s);o_.N.push((v[o+6+a]<<24>>24)/127);o_.C.push(LIN[v[o+9+a]])}o_.T.push(!!(id&8))}
  return unpacked[name]=out}
 
+const LEAFY=new Set(['oak','maple','pine','bush','palm','blossom']);
 class Geo{
- b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0; walls:number[][]=[]; pn:number[]=[]; solids:number[][]=[];
+ b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0; walls:number[][]=[]; pn:number[]=[]; vents:number[][]=[]; solids:number[][]=[];
  constructor(){this.b={solid:[[],[],[],[]],glass:[[],[],[],[]],light:[[],[],[],[]],metal:[[],[],[],[]]};this.m=new THREE.Matrix4;this.st=[]}
  /** run f with every solid face given one surface texture */
  tex(type:number,f:(g:Geo)=>void){const was=this.surf;this.surf=type;f(this);this.surf=was;return this}
@@ -34,7 +35,7 @@ class Geo{
   for(const mat in d){const{P,N,C,T}=d[mat],o=this.b[mat];for(let i=0;i<T.length;i++){const j=i*3,px=P[j],py=P[j+1],pz=P[j+2],nx=N[j],ny=N[j+1],nz=N[j+2],t=T[i]&&!!tint;
    o[0].push(e[0]*px+e[4]*py+e[8]*pz+e[12],e[1]*px+e[5]*py+e[9]*pz+e[13],e[2]*px+e[6]*py+e[10]*pz+e[14]);
    o[1].push((e[0]*nx+e[4]*ny+e[8]*nz)*k,(e[1]*nx+e[5]*ny+e[9]*nz)*k,(e[2]*nx+e[6]*ny+e[10]*nz)*k);
-   o[2].push(t?C[j]*tr:C[j],t?C[j+1]*tg:C[j+1],t?C[j+2]*tb:C[j+2]);o[3].push(0)}}},s);return this}
+   o[2].push(t?C[j]*tr:C[j],t?C[j+1]*tg:C[j+1],t?C[j+2]*tb:C[j+2]);o[3].push(LEAFY.has(name)?SF.leaf:0)}}},s);return this}
  at(x,y,z,ry,f,s=1){this.st.push(this.m.clone());this.m.multiply(_m.compose(new THREE.Vector3(x,y,z),_q.setFromEuler(_e.set(0,ry,0)),new THREE.Vector3(s,s,s)));f(this);this.m.copy(this.st.pop());return this}
  tri(a:P3,b:P3,c:P3,col:string,m:MatKey='solid'){const[P,N,C,S_]=this.b[m];_c.set(col);
   _v.set(a[0],a[1],a[2]).applyMatrix4(this.m);const ax=_v.x,ay=_v.y,az=_v.z;_v.set(b[0],b[1],b[2]).applyMatrix4(this.m);const bx=_v.x,by=_v.y,bz=_v.z;_v.set(c[0],c[1],c[2]).applyMatrix4(this.m);const cx=_v.x,cy=_v.y,cz=_v.z;
@@ -84,7 +85,9 @@ const P:Record<string,Function>={ // small props
  cont(g,x,y,z,c,ry=0,L=6){g.at(x,y,z,ry,g=>{const e=new THREE.Color(c).multiplyScalar(.6).getStyle();g.tex(SF.ribbed,g=>g.box(0,.1,0,2.26,2.2,L-.24,c));
   for(const q of[-1,1]){g.box(0,0,q*(L/2-.06),2.34,.14,.14,e).box(0,2.28,q*(L/2-.06),2.34,.14,.14,e);for(const s of[-1,1])g.box(s*1.1,0,q*(L/2-.06),.14,2.42,.14,e)}for(const s of[-.45,.45])g.box(s,.25,L/2-.08,.06,1.9,.05,'#dfe3e4')})},
  stack(g,x,z,nx,nz,h,seed,L=6){let q=seed;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){q=(q*7+3+i*5+j*11)%97;const n=Math.max(1,Math.min(h,1+q%h+(i+j)%2));for(let k=0;k<n;k++)P.cont(g,x+i*2.7,k*2.45,z+j*(L+.7),pick(CCOL,q+k*3),0,L)}},
- flag(g,x,z,h,c){g.cyl(x,0,z,.12,.08,h,'#dfe5e6',{n:5}).box(x+1.1,h-1.4,z,2.1,1.2,.08,c,{bot:1})},
+ flag(g,x,z,h,c){g.cyl(x,0,z,.12,.08,h,'#dfe5e6',{n:5});/* cloth in seven strips; the fraction in `surf` says how far each edge is from the pole */
+  const N=7,S_=g.b.solid[3];for(let i=0;i<N;i++){const a=i/N,b=(i+1)/N,X=(t:number)=>x+.08+t*2.1,y0=h-1.4,y1=h-.2,put=(q:number[])=>{const n=S_.length;q.forEach((t,j)=>S_[n-6+j]=SF.cloth+t*.45)};
+   g.quad([X(a),y0,z],[X(b),y0,z],[X(b),y1,z],[X(a),y1,z],c);put([a,b,b,a,b,a]);g.quad([X(b),y0,z],[X(a),y0,z],[X(a),y1,z],[X(b),y1,z],c);put([b,a,a,b,a,b])}},
  tank(g,x,y,z){g.cyl(x,y+.8,z,1,1,1.6,'#b9c4c6',{n:8}).cyl(x,y+2.4,z,1.1,0,.7,'#8b9a9e',{n:8}).box(x,y,z,1.3,.8,1.3,'#7d8b8f')},
  ac(g,x,y,z){g.box(x,y,z,1.4,.8,1.2,'#c9d2d3').cyl(x,y+.8,z,.42,.42,.07,'#3c474d',{n:10}).box(x,y+.25,z+.62,1.1,.3,.05,'#6b767c')},
  /* a flat roof at height y: parapet round the edge and the usual clutter */
@@ -124,7 +127,7 @@ function hull(g,L,W,c,h){const H=2.2+h*.5,w=W/2,q=w*.8,Z=L/2;for(const[y0,y1,a,b
 
 /* ---------- industry: raw producers, processors and the three big factories ---------- */
 const pile=(g,x,z,r,c)=>g.cyl(x,.1,z,r,0,r*.85,c,{n:9});
-const chimney=(g,x,z,h)=>{g.tex(SF.brick,g=>g.cyl(x,.1,z,.62,.44,h,'#8d5a45',{n:12})).cyl(x,h*.9,z,.52,.52,.22,'#9b9184',{n:12}).cyl(x,h+.1,z,.54,.54,.3,'#4a4d4e',{n:12}).box(x,0,z,1.6,.5,1.6,'#a7afae')};
+const chimney=(g,x,z,h)=>{g.tex(SF.brick,g=>g.cyl(x,.1,z,.62,.44,h,'#8d5a45',{n:12})).cyl(x,h*.9,z,.52,.52,.22,'#9b9184',{n:12}).cyl(x,h+.1,z,.54,.54,.3,'#4a4d4e',{n:12}).box(x,0,z,1.6,.5,1.6,'#a7afae');_v.set(x,h+.5,z).applyMatrix4(g.m);g.vents.push([_v.x,_v.y,_v.z])};
 /* a sawtooth roof: sheet metal slopes with glass facing the light */
 const saw=(g,x,y,z,w,d,n,c)=>{const s=w/n;for(let i=0;i<n;i++){const a=x-w/2+i*s;g.tex(SF.ribbed,g=>g.ext([[a,y],[a+s,y],[a+s,y+1.8]],z,d,c,{end:'#b8b4a8'}));
  g.pane([[a+s+.04,y+.35,z+d/2-.3],[a+s+.04,y+.35,z-d/2+.3],[a+s+.04,y+1.6,z-d/2+.3],[a+s+.04,y+1.6,z+d/2-.3]],0,.6,d-.6,1.85,1.1,2,'#5f7680',SF.grid)}};

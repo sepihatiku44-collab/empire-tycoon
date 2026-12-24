@@ -36,7 +36,7 @@ interface State {
   space: { built: number; sats: Record<SatKey, number>; m: { k: SatKey; ready: number; cost: number } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
-  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; shareCity?: boolean };
+  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; shareCity?: boolean };
 }
 
 type V3 = import('three').Vector3;
@@ -49,7 +49,7 @@ type Mesh3 = import('three').Mesh;
 type Box3D = import('three').Box3;
 type P3 = number[];
 
-interface PlotView { p: Plot; o: Group3 | null; top?: number; pop?: number; arrow?: Obj3D | null; box?: Box3D }
+interface PlotView { p: Plot; o: Group3 | null; top?: number; pop?: any; vents?: number[][]; load?: any; arrow?: Obj3D | null; box?: Box3D }
 interface Mover {
   o: Group3; sp: number; plan: (m: Mover) => number[]; at: number[]; path: number[][]; s: number; wait: number; x: number; z: number; ry: number;
   key?: string; u?: Unit; len?: number; stop?: number; v?: number; seg?: string; fresh?: number; leg?: number; box?: Group3; arrive?: (m: Mover) => void;
