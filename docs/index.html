@@ -175,7 +175,7 @@ const SHIPS = {
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
    P: port plot, O: oil and gas plot on the coast, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
 const LAYOUT = {
-    1: ['GO FF FF Ff As Bs CL CH FF', 'GO Ff FF Ff FF Ff Fk Ff FF', 'GO As Ah Bs BL CH CL Bs BL', 'GO As As Bs Bk Cs CL Cs Bp', 'GO Ah Di DY Bs Ep Cs Cs CL', 'GO Dk Di DY EP EP Ep Ep EP'],
+    1: ['GO FF FF Ff As Bs CL CL FF', 'GO Ff FF Ff FF Ff Fk Ff FF', 'GO As Ah Bs BL CH CL Bs BL', 'GO As As Bs Bk Cs CL Cs Bp', 'GO Ah Di DY Bs Ep Cs Cs CL', 'GO Dk Di DY EP EP Ep Ep EP'],
     2: ['AO Ai AY Ak Ai AY', 'AO Ai AY As Ah AL', 'AO AY Ai Ak Ai AY', 'AO Ap Ai AP AP Ai'],
     3: ['AL At AL As AL At', 'AL At As AL As At', 'AL AL As Ap AL As', 'AL As At AL As At', 'AL Ak Ai AP AY Ap'],
     4: ['AO As AY AL AL AY', 'AO As AL Ah As AY', 'AO AY Ai AL Ai AY', 'AO AP AP Ak AP AP'],
@@ -4451,5 +4451,53 @@ Object.assign(ACT, { donate: v => {
         hud();
         render();
     } });
+/* ---------- mini map on the Map screen: the whole city at a glance, tap to go there ---------- */
+const COLS = { Commercial: '#0b7d47', Office: '#2f86d6', Logistics: '#e08a1c', Industry: '#8a56c9', Special: '#16343c' };
+function miniKey() {
+    return `<h3 class="sec" style="margin-top:0">${MAPS[S.map].n}</h3><canvas id="mini" role="img" aria-label="Mini map. Tap to move there." style="width:100%;display:block;border-radius:14px;cursor:pointer;touch-action:pan-y"></canvas>
+ <p class="note" style="margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px">${[['#e4c796', 'For sale'], ['#0b7d47', 'Shops'], ['#2f86d6', 'Offices'], ['#8a56c9', 'Factories'], ['#e08a1c', 'Logistics'], ['#d1431b', 'Rivals'], ['#b9c4c2', 'Locked']].map(([c, n]) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px"></i>${n}</span>`).join('')}</p>`;
+}
+function drawMini(c) {
+    const edge = 14, w = 2 * (W.hw + edge), h = 2 * (W.hd + edge), px = Math.min(2, devicePixelRatio || 1), W0 = c.clientWidth;
+    if (!W0)
+        return;
+    const k = W0 / w, H0 = Math.round(h * k);
+    if (c.width !== Math.round(W0 * px)) {
+        c.width = Math.round(W0 * px);
+        c.height = Math.round(H0 * px);
+        c.style.height = H0 + 'px';
+    }
+    const x = c.getContext('2d');
+    x.setTransform(px * k, 0, 0, px * k, px * k * w / 2, px * k * h / 2);
+    x.fillStyle = '#4fa3c7';
+    x.fillRect(-w / 2, -h / 2, w, h);
+    x.fillStyle = '#7fb35a';
+    x.fillRect(-W.hw - 9, -W.hd - 9, 2 * W.hw + 18, 2 * W.hd + 18);
+    x.fillStyle = '#69757a';
+    x.fillRect(-W.hw - 3, -W.hd - 3, 2 * W.hw + 6, 2 * W.hd + 6);
+    LAYOUT[W.id].forEach((row, r) => row.split(' ').forEach((t, col) => { x.fillStyle = t[1] === 'p' ? '#8ccf7a' : t[1] === 'k' ? '#8b9498' : '#ece7da'; x.fillRect(col * 40 - W.hw + 3.5, r * 40 - W.hd + 3.5, 33, 33); }));
+    for (const p of PLOTS[W.id]) {
+        const s = p.size === 2 ? 29 : 13, b = S.b[p.id];
+        x.fillStyle = p.zone === 'H' ? '#ffd23d' : b ? COLS[KINDS[b.k].cat] || '#16343c' : S.rv[p.id] ? '#d1431b' : !plotOpen(p) ? '#b9c4c2' : '#e4c796';
+        x.fillRect(p.x - s / 2, p.z - s / 2, s, s);
+    }
+    /* where the camera is looking */
+    x.strokeStyle = '#fff';
+    x.lineWidth = 7;
+    x.beginPath();
+    x.arc(C.tx, C.tz, 13, 0, 7);
+    x.stroke();
+    x.strokeStyle = '#d1431b';
+    x.lineWidth = 3.5;
+    x.stroke();
+    c.onclick = e => { const r = c.getBoundingClientRect(), X = (e.clientX - r.left) / r.width * w - w / 2, Z = (e.clientY - r.top) / r.height * h - h / 2; sfx.tap(); close(); goTo(X, Z, 110); };
+}
+const mapWithMini = V.map;
+V.map = () => { const r = mapWithMini(); r.h = miniKey() + r.h; return r; };
+let miniWait = 0;
+HOOKS.push(dt => { if (!ui || ui.v !== 'map')
+    return; const c = $('mini'); if (!c)
+    return; miniWait -= dt; if (c.onclick && miniWait > 0)
+    return; miniWait = .5; drawMini(c); });
 </script>
 </body></html>

@@ -151,3 +151,19 @@ const menuPage=(V as any).menu;(V as any).menu=()=>{const r=menuPage();r.h=r.h.r
 Object.assign(ACT,{donate:v=>{const amount=+v;if(S.cash<amount){toast(`You need ${fmt(amount-S.cash)} more`,'bad');return sfx.no()}
  const before=beautyLevel();S.cash-=amount;S.donated=(S.donated||0)+amount;sfx.coin();save();
  if(beautyLevel()>before){sfx.big();beautify();toast(`The city added: ${BEAUTY[beautyLevel()-1][1].toLowerCase()}`,'good')}else toast('Thank you for giving','good');hud();render()}});
+
+/* ---------- mini map on the Map screen: the whole city at a glance, tap to go there ---------- */
+const COLS:Record<string,string>={Commercial:'#0b7d47',Office:'#2f86d6',Logistics:'#e08a1c',Industry:'#8a56c9',Special:'#16343c'};
+function miniKey(){return `<h3 class="sec" style="margin-top:0">${MAPS[S.map].n}</h3><canvas id="mini" role="img" aria-label="Mini map. Tap to move there." style="width:100%;display:block;border-radius:14px;cursor:pointer;touch-action:pan-y"></canvas>
+ <p class="note" style="margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px">${[['#e4c796','For sale'],['#0b7d47','Shops'],['#2f86d6','Offices'],['#8a56c9','Factories'],['#e08a1c','Logistics'],['#d1431b','Rivals'],['#b9c4c2','Locked']].map(([c,n])=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px"></i>${n}</span>`).join('')}</p>`}
+function drawMini(c:HTMLCanvasElement){const edge=14,w=2*(W.hw+edge),h=2*(W.hd+edge),px=Math.min(2,devicePixelRatio||1),W0=c.clientWidth;if(!W0)return;
+ const k=W0/w,H0=Math.round(h*k);if(c.width!==Math.round(W0*px)){c.width=Math.round(W0*px);c.height=Math.round(H0*px);c.style.height=H0+'px'}
+ const x=c.getContext('2d');x.setTransform(px*k,0,0,px*k,px*k*w/2,px*k*h/2);
+ x.fillStyle='#4fa3c7';x.fillRect(-w/2,-h/2,w,h);x.fillStyle='#7fb35a';x.fillRect(-W.hw-9,-W.hd-9,2*W.hw+18,2*W.hd+18);x.fillStyle='#69757a';x.fillRect(-W.hw-3,-W.hd-3,2*W.hw+6,2*W.hd+6);
+ LAYOUT[W.id].forEach((row,r)=>row.split(' ').forEach((t,col)=>{x.fillStyle=t[1]==='p'?'#8ccf7a':t[1]==='k'?'#8b9498':'#ece7da';x.fillRect(col*40-W.hw+3.5,r*40-W.hd+3.5,33,33)}));
+ for(const p of PLOTS[W.id]){const s=p.size===2?29:13,b=S.b[p.id];x.fillStyle=p.zone==='H'?'#ffd23d':b?COLS[KINDS[b.k].cat]||'#16343c':S.rv[p.id]?'#d1431b':!plotOpen(p)?'#b9c4c2':'#e4c796';x.fillRect(p.x-s/2,p.z-s/2,s,s)}
+ /* where the camera is looking */
+ x.strokeStyle='#fff';x.lineWidth=7;x.beginPath();x.arc(C.tx,C.tz,13,0,7);x.stroke();x.strokeStyle='#d1431b';x.lineWidth=3.5;x.stroke();
+ c.onclick=e=>{const r=c.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*w-w/2,Z=(e.clientY-r.top)/r.height*h-h/2;sfx.tap();close();goTo(X,Z,110)}}
+const mapWithMini=V.map;V.map=()=>{const r=mapWithMini();r.h=miniKey()+r.h;return r};
+let miniWait=0;HOOKS.push(dt=>{if(!ui||ui.v!=='map')return;const c=$('mini') as HTMLCanvasElement;if(!c)return;miniWait-=dt;if(c.onclick&&miniWait>0)return;miniWait=.5;drawMini(c)});

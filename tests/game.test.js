@@ -73,3 +73,7 @@ test('drone and oil terminal recipes run', () => {
   g.tick(10, () => {});
   assert.ok(S.stock.drone > 0 && S.stock.fuel > 0);
 });
+
+test('there is only one headquarters lot', () => {
+  assert.strictEqual(Object.values(game().PLOT).filter(p => p.zone === 'H').length, 1);
+});

@@ -64,7 +64,7 @@ const SHIPS:Record<string,Haul>={
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
    P: port plot, O: oil and gas plot on the coast, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
 const LAYOUT={
- 1:['GO FF FF Ff As Bs CL CH FF','GO Ff FF Ff FF Ff Fk Ff FF','GO As Ah Bs BL CH CL Bs BL','GO As As Bs Bk Cs CL Cs Bp','GO Ah Di DY Bs Ep Cs Cs CL','GO Dk Di DY EP EP Ep Ep EP'],
+ 1:['GO FF FF Ff As Bs CL CL FF','GO Ff FF Ff FF Ff Fk Ff FF','GO As Ah Bs BL CH CL Bs BL','GO As As Bs Bk Cs CL Cs Bp','GO Ah Di DY Bs Ep Cs Cs CL','GO Dk Di DY EP EP Ep Ep EP'],
  2:['AO Ai AY Ak Ai AY','AO Ai AY As Ah AL','AO AY Ai Ak Ai AY','AO Ap Ai AP AP Ai'],
  3:['AL At AL As AL At','AL At As AL As At','AL AL As Ap AL As','AL As At AL As At','AL Ak Ai AP AY Ap'],
  4:['AO As AY AL AL AY','AO As AL Ah As AY','AO AY Ai AL Ai AY','AO AP AP Ak AP AP'],
