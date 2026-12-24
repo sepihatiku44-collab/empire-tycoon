@@ -56,6 +56,12 @@ Untuk **Forgot password**, tetapkan di Supabase: Authentication → URL Configur
 `https://sepihatiku44-collab.github.io/empire-tycoon/`. Perkhidmatan email lalai Supabase hanya menghantar kepada
 alamat ahli organisasi; untuk pemain lain perlu SMTP sendiri.
 
+## Dron, minyak dan gas, yayasan
+
+**Drone company** (Factory Belt) dan **Car plant** boleh menjual ke semua bandar, termasuk yang belum dibuka.
+**Oil and gas terminal** dibina di Energy Coast, pantai barat. **City Foundation** (menu) menerima derma dan
+mencantikkan bandar dalam lima peringkat. Setiap map juga bertambah satu baris dan satu lajur pantai.
+
 ## Ujian
 
 ```sh

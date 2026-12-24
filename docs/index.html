@@ -94,7 +94,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 <div id="start"><div><h2>Empire Tycoon</h2><p>Global business</p></div>
 <form id="sf"><p id="sm">Loading the city…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Start company</button></form></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="crane" viewBox="0 0 24 24"><path d="M7 21V4M4 21h7M3 7h18M7 4l9 3M18 7v5M16 12h4v4h-4z"/></symbol><symbol id="shop" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 8-10 13z"/></symbol><symbol id="crane" viewBox="0 0 24 24"><path d="M7 21V4M4 21h7M3 7h18M7 4l9 3M18 7v5M16 12h4v4h-4z"/></symbol><symbol id="shop" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></symbol>
 <symbol id="truck" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="trade" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol><symbol id="gift" viewBox="0 0 24 24"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S16 7 12 7"/></symbol><symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
 <symbol id="hq" viewBox="0 0 24 24"><path d="M12 2c3 3 4 6 4 10v7H8v-7c0-4 1-7 4-10zM8 14l-4 4v3h4M16 14l4 4v3h-4M12 9v2"/></symbol><symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 6 4 6M17 5h4c0 4-2 6-4 6M12 14v4M8 21h8M9 21c0-2 1-3 3-3s3 1 3 3"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/></symbol><symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h13l-3 4 3 4H5"/></symbol><symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -132,6 +132,8 @@ const KINDS = {
     machf: { n: 'Machine factory', cat: 'Industry', zone: 'F', size: 2, price: 5e5, inc: 0, work: 150, out: 'mach', rate: .25, in: { steel: 2, plastic: 1 }, d: 'Builds industrial machines.' },
     elecf: { n: 'Electronics plant', cat: 'Industry', zone: 'F', size: 2, price: 7e5, inc: 0, work: 180, out: 'elec', rate: .25, in: { glass: 2, plastic: 1, steel: 1 }, d: 'Assembles screens and devices.' },
     carf: { n: 'Car plant', cat: 'Industry', zone: 'F', size: 2, price: 12e5, inc: 0, work: 260, out: 'car', rate: .25, in: { steel: 3, glass: 2, plastic: 1 }, d: 'A full assembly line.' },
+    dronef: { n: 'Drone company', cat: 'Industry', zone: 'F', size: 2, price: 6e5, inc: 0, work: 120, out: 'drone', rate: .3, in: { plastic: 2, steel: 1 }, d: 'Designs and builds drones. Sells to every state.' },
+    oilgas: { n: 'Oil and gas terminal', cat: 'Industry', zone: 'O', size: 2, price: 8e5, inc: 0, work: 160, out: 'fuel', rate: .8, in: { oil: 2 }, d: 'A seaside plant that refines crude into fuel and gas.' },
 };
 const INC = [1, 2, 3.5, 6, 10], UPC = [1.4, 3.2, 7, 16]; // income multiple per level, upgrade cost as a multiple of price
 const HQS = [
@@ -153,7 +155,7 @@ const MAPS = {
 };
 const DIST = {
     F: { n: 'Factory Belt', cost: 3e4, hq: 0 }, A: { n: 'Starter Town', cost: 0, hq: 0 }, B: { n: 'Commercial City', cost: 2e4, hq: 0 }, C: { n: 'Downtown', cost: 4e5, hq: 1 },
-    D: { n: 'Industrial Zone', cost: 6e4, hq: 1 }, E: { n: 'Port', cost: 3e5, hq: 2 }
+    D: { n: 'Industrial Zone', cost: 6e4, hq: 1 }, E: { n: 'Port', cost: 3e5, hq: 2 }, G: { n: 'Energy Coast', cost: 2.5e5, hq: 1 }
 };
 const CARGO = {
     food: { n: 'Food', v: 5e3, need: 0, c: '#6cc04a' }, cons: { n: 'Consumer goods', v: 1e4, need: 1, c: '#f2b632' },
@@ -171,25 +173,35 @@ const SHIPS = {
     mega: { n: 'Mega carrier', cost: 4e7, load: 700, t: 90 }
 };
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
-   P: port plot, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
+   P: port plot, O: oil and gas plot on the coast, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
 const LAYOUT = {
-    1: ['Ff FF Ff FF Ff Fk Ff FF', 'As Ah Bs BL CH CL Bs BL', 'As As Bs Bk Cs CL Cs Bp', 'Ah Di DY Bs Ep Cs Cs CL', 'Dk Di DY EP EP Ep Ep EP'],
-    2: ['Ai AY As Ah AL', 'AY Ai Ak Ai AY', 'Ap Ai AP AP Ai'],
-    3: ['At As AL As At', 'AL As Ap AL As', 'As At AL As At', 'Ak Ai AP AY Ap'],
-    4: ['As AL Ah As AY', 'AY Ai AL Ai AY', 'AP AP Ak AP AP'],
-    5: ['At AL As AL At', 'AL As Ap As AL', 'At AL As AL At', 'Ap AY AP Ai Ap'],
-    6: ['Tf TF Tf Th', 'Ts Tp Tf TF', 'Th TP TP Tk'],
-    7: ['Mf TF Mf Mk', 'Mf Mh Mf MF', 'Mi MP MP Mh'],
-    8: ['Of OF Of Ok', 'Of Os OF Of', 'Oi OP OP Oh']
+    1: ['GO FF FF Ff As Bs CL CH FF', 'GO Ff FF Ff FF Ff Fk Ff FF', 'GO As Ah Bs BL CH CL Bs BL', 'GO As As Bs Bk Cs CL Cs Bp', 'GO Ah Di DY Bs Ep Cs Cs CL', 'GO Dk Di DY EP EP Ep Ep EP'],
+    2: ['AO Ai AY Ak Ai AY', 'AO Ai AY As Ah AL', 'AO AY Ai Ak Ai AY', 'AO Ap Ai AP AP Ai'],
+    3: ['AL At AL As AL At', 'AL At As AL As At', 'AL AL As Ap AL As', 'AL As At AL As At', 'AL Ak Ai AP AY Ap'],
+    4: ['AO As AY AL AL AY', 'AO As AL Ah As AY', 'AO AY Ai AL Ai AY', 'AO AP AP Ak AP AP'],
+    5: ['AL At AL Ap AL At', 'AL At AL As AL At', 'AL AL As Ap As AL', 'AL At AL As AL At', 'AL Ap AY AP Ai Ap'],
+    6: ['Tf Tf TF Tf TF', 'Tf Tf TF Tf Th', 'Tf Ts Tp Tf TF', 'Tf Th TP TP Tk'],
+    7: ['Mf Mf MF Mf MF', 'Mf Mf TF Mf Mk', 'Mf Mf Mh Mf MF', 'Mf Mi MP MP Mh'],
+    8: ['OO Of OF Of OF', 'OO Of OF Of Ok', 'OO Of Os OF Of', 'OO Oi OP OP Oh']
 };
-/* blocks added after the first release. Old lots are numbered first, so saved buildings stay where they were. */
-const ADDED = { 1: { top: 1, cols: 6 } };
+/* how each map has grown. Every step added rows on top and columns on the left and right; lots are
+   numbered oldest step first, so buildings saved before a step keep their lot. Newest step comes first. */
+const GROWN = { 1: [{ top: 1, left: 1, right: 0 }, { top: 1, left: 0, right: 2 }] };
+for (const m of [2, 3, 4, 5, 6, 7, 8])
+    GROWN[m] = [{ top: 1, left: 1, right: 0 }];
 const PITCH = 40;
 function plotsOf(map) {
     const rows = LAYOUT[map].map(r => r.split(' ')), R = rows.length, C = rows[0].length, out = [];
     let n = {};
-    const a = ADDED[map], isNew = (r, c) => !!a && (r < a.top || c >= a.cols), blocks = rows.flatMap((row, r) => row.map((tok, c) => [tok, r, c]));
-    [...blocks.filter(b => !isNew(b[1], b[2])), ...blocks.filter(b => isNew(b[1], b[2]))].forEach(([tok, r, c]) => {
+    const age = (r, c) => { let top = 0, left = 0, right = C, gen = GROWN[map].length; for (const g of GROWN[map]) {
+        top += g.top;
+        left += g.left;
+        right -= g.right;
+        if (r < top || c < left || c >= right)
+            return gen;
+        gen--;
+    } return 0; }, blocks = rows.flatMap((row, r) => row.map((tok, c) => [tok, r, c]));
+    blocks.slice().sort((x, y) => age(x[1], x[2]) - age(y[1], y[2])).forEach(([tok, r, c]) => {
         const d = tok[0], k = tok[1], x = (c + .5 - C / 2) * PITCH, z = (r + .5 - R / 2) * PITCH;
         const add = (x, z, size, zone) => { n[d] = (n[d] || 0) + 1; out.push({ id: map + ':' + out.length, map, d, x, z, size, zone, r, c, no: n[d] }); };
         if (k === 's' || k === 'i')
@@ -203,6 +215,8 @@ function plotsOf(map) {
             add(x, z, 2, 'P');
         else if (k === 'H')
             add(x, z, 2, 'H');
+        else if (k === 'O')
+            add(x, z, 2, 'O');
         else if (k === 'f')
             for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
                 add(x + a * 8, z + b * 8, 1, 'F');
@@ -223,7 +237,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -597,18 +611,21 @@ const fmt = (n, dec) => {
         }
     return '$' + n.toFixed(0);
 };
+/* City Foundation: gifts add up, and each step makes every city prettier */
+const BEAUTY = [[5e4, 'Flower beds'], [5e5, 'Street trees'], [5e6, 'Fountains'], [5e7, 'Benches and banners'], [5e8, 'Golden monuments']];
+const beautyLevel = () => BEAUTY.filter(b => (S.donated || 0) >= b[0]).length;
 </script>
 <script>
 /* ---------- INDUSTRY AND TRADE: raw materials, factories, city markets and shipments ---------- */
 const GOODS = {
     grain: { n: 'Grain', p: 60, c: '#e3b93c' }, wood: { n: 'Timber', p: 70, c: '#9a6a3c' }, sand: { n: 'Sand', p: 50, c: '#d9c592' }, iron: { n: 'Iron ore', p: 90, c: '#8d6a62' }, oil: { n: 'Crude oil', p: 110, c: '#2f3b40' },
     food: { n: 'Packaged food', p: 320, c: '#6cc04a' }, furn: { n: 'Furniture', p: 400, c: '#c0703a' }, glass: { n: 'Glass', p: 280, c: '#7cc7e0' }, steel: { n: 'Steel', p: 450, c: '#8b979a' }, plastic: { n: 'Plastic', p: 520, c: '#d9447a' },
-    mach: { n: 'Machines', p: 5000, c: '#e2542c' }, elec: { n: 'Electronics', p: 6000, c: '#2f86d6' }, car: { n: 'Cars', p: 10000, c: '#8a56c9' }
+    mach: { n: 'Machines', p: 5000, c: '#e2542c' }, elec: { n: 'Electronics', p: 6000, c: '#2f86d6' }, car: { n: 'Cars', p: 10000, c: '#8a56c9', export: true }, drone: { n: 'Drones', p: 5000, c: '#1c6e8c', export: true }, fuel: { n: 'Fuel and gas', p: 1200, c: '#f2782a' }
 };
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS = {
-    1: { food: 1.2, furn: 1.1 }, 2: { iron: .8, steel: .75, furn: 1.35, food: 1.3 }, 3: { food: 1.4, furn: 1.45, elec: 1.35, car: 1.25 }, 4: { oil: 1.3, grain: 1.25, mach: 1.35, car: 1.35 },
-    5: { grain: .9, glass: 1.35, elec: 1.6, car: 1.55 }, 6: { wood: .65, grain: .7, glass: 1.25, steel: 1.35, mach: 1.3 }, 7: { iron: .65, sand: .7, wood: 1.35, food: 1.5, plastic: 1.25 }, 8: { oil: .65, plastic: .75, sand: .75, food: 1.5, glass: 1.45, steel: 1.3 }
+    1: { food: 1.2, furn: 1.1 }, 2: { drone: 1.1, fuel: 1.35, iron: .8, steel: .75, furn: 1.35, food: 1.3 }, 3: { drone: 1.35, food: 1.4, furn: 1.45, elec: 1.35, car: 1.25 }, 4: { drone: 1.2, fuel: 1.25, oil: 1.3, grain: 1.25, mach: 1.35, car: 1.35 },
+    5: { drone: 1.5, grain: .9, glass: 1.35, elec: 1.6, car: 1.55 }, 6: { drone: 1.15, wood: .65, grain: .7, glass: 1.25, steel: 1.35, mach: 1.3 }, 7: { drone: 1.1, fuel: 1.3, iron: .65, sand: .7, wood: 1.35, food: 1.5, plastic: 1.25 }, 8: { fuel: .8, oil: .65, plastic: .75, sand: .75, food: 1.5, glass: 1.45, steel: 1.3 }
 };
 const SHIP_SLOTS = 3;
 const bigM = () => Math.max(...S.maps.map(m => MAPS[m].m));
@@ -623,7 +640,7 @@ const shove = (m, g, q) => { const k = pressKey(m, g); S.press[k] = Math.max(-.5
 const tripTime = m => 20 + Math.abs(m - S.map) * 5;
 function sendGoods(m, g) {
     const q = Math.floor(Math.min(have(g), stockCap() / 2));
-    if (q < 1 || !S.maps.includes(m) || S.orders.length >= SHIP_SLOTS)
+    if (q < 1 || !(S.maps.includes(m) || GOODS[g].export) || S.orders.length >= SHIP_SLOTS)
         return 0;
     const press = (S.press[pressKey(m, g)] || 0) + q / (stockCap() * 8), pay = q * priceAt(m, g, Math.min(.5, press)) * .95;
     S.stock[g] = have(g) - q;
@@ -1534,7 +1551,42 @@ const plant = (col, roof, good) => (g, l) => { const h = 5 + l * .6; g.box(0, 0,
     else
         goodsStack(g, x - 1, z, 6, GOODS[good].c);
 } g.cyl(11, 0, 7, 2.4, 2.4, 4 + l * .4, '#dce4e2', { n: 14 }).cyl(11, 4 + l * .4, 7, 2.5, 0, 1.2, '#8b979a', { n: 14 }); };
+const drone = (g, x, y, z) => { g.box(x, y, z, .9, .35, .9, '#2f3b40').box(x, y + .12, z, 2.6, .1, .16, '#8b979a').box(x, y + .12, z, .16, .1, 2.6, '#8b979a'); for (const [a, b] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]])
+    g.cyl(x + a, y + .3, z + b, .55, .55, .05, '#cfd6d8', { n: 8 }); };
+const droneWorks = (g, l) => {
+    const h = 4 + l * .5;
+    g.box(0, 0, 0, 30, .1, 30, '#bdb9ab').box(-5, 0, -5, 17, h, 13, '#eef3f4').win(-5, .8, -5, 17, h - 1.2, 13, 7, 2, 5).box(-5, h, -5, 17.4, .4, 13.4, '#1c6e8c');
+    g.box(8, 0, -7, 8, h + 3 + l, 8, '#cfe3e8').win(8, .8, -7, 8, h + 1.6 + l, 8, 3, 3, 3).box(8, h + 3 + l, -7, 8.4, .4, 8.4, '#1c6e8c');
+    for (let i = 0; i < Math.min(6, 2 + l); i++) {
+        const x = -11 + (i % 3) * 5, z = 5 + Math.floor(i / 3) * 5;
+        g.cyl(x, .1, z, 1.9, 1.9, .06, '#f2b632', { n: 14 });
+        drone(g, x, .5, z);
+    }
+    drone(g, -5, h + 2.2, -5);
+    drone(g, 8, h + 6 + l, -7);
+    g.box(9, 0, 7, 6, 2.6, 7, '#2f6fc4').box(9, 0, 10.6, 3, 2, .2, '#46555c');
+};
+const oilTerminal = (g, l) => {
+    g.box(0, 0, 0, 30, .1, 30, '#a7afae');
+    for (const [x, z] of [[-9, -8], [-1, -8]])
+        g.cyl(x, .1, z, 3.6, 3.6, 4 + l * .4, '#e9e4d8', { n: 16 }).cyl(x, 4.1 + l * .4, z, 3.7, .4, 1, '#e2542c', { n: 16 });
+    for (let i = 0; i < Math.min(3, 1 + Math.floor(l / 2)); i++) {
+        const x = 6 + i * 3.2, h = 11 + l - i * 1.6;
+        g.cyl(x, .1, -7, 1.1, 1.1, h, '#cfd6d8', { n: 10 }).cyl(x, h * .45, -7, 1.3, 1.3, .3, '#46555c', { n: 10 }).cyl(x, h * .8, -7, 1.3, 1.3, .3, '#46555c', { n: 10 }).cyl(x, h + .1, -7, 1.1, .3, .8, '#8b979a', { n: 10 });
+    }
+    for (const [x, z] of [[-8, 4], [-1, 4]])
+        g.ball(x, 3.4, z, 3, '#f7f7f3', { n: 12 }).cyl(x, .1, z, 1.4, 1.4, 1.2, '#7d8b8f', { n: 8 });
+    for (const z of [-2, -.8])
+        g.box(1, 1.4, z, 24, .35, .35, '#f2b632');
+    for (const x of [-10, -4, 2, 8, 12])
+        g.box(x, 0, -1.4, .25, 1.4, 1.8, '#7d8b8f');
+    g.box(8, 0, 6, 7, 3, 5, '#1c6e8c').win(8, .6, 6, 7, 2, 5, 3, 1, 2).cyl(12, .1, 11, .35, .25, 12 + l, '#9aa5a6', { n: 8 }).cyl(12, 12.1 + l, 11, .5, 0, 1.6, '#ff8a2a', { n: 8, m: 'light' });
+    g.box(-6, .1, 11.5, 12, .5, 3, '#8a6a45');
+    for (const x of [-10, -6, -2])
+        g.cyl(x, .6, 11.5, .3, .3, 1, '#2f3b40', { n: 6 });
+};
 Object.assign(B, { foodp: works('#eee6d4', '#3fa765', 'food'), furnw: works('#d39a6a', '#8b5f3d', 'furn'), glassw: works('#cfe3e8', '#2aa6a0', 'glass', 1), mill: works('#9aa5a6', '#6d5140', 'steel', 1), refin: works('#e9e4d8', '#d9447a', 'plastic', 1),
+    dronef: droneWorks, oilgas: oilTerminal,
     machf: plant('#e8c9a0', '#e2542c', 'mach'), elecf: plant('#dbe6ea', '#2f86d6', 'elec'), carf: plant('#d8d4ea', '#8a56c9', 'car') });
 /* what surrounds a building on its lot: paving and a path for shops and offices, a fence for industry */
 function lotDetails(g, cat, size, seed) {
@@ -2027,7 +2079,7 @@ function loadMap(id) {
     g.box(fx, 0, hd + 17, 7, 3.4, 4, '#fff').gable(fx, 3.4, hd + 17, 8, 1.8, 5, '#1c6e8c', '#fff').win(fx, .6, hd + 17, 7, 2.4, 4, 3, 1, 1);
     // blocks
     rows.forEach((row, r) => row.forEach((tok, c) => {
-        const x = (c + .5) * 40 - hw, z = (r + .5) * 40 - hd, k = tok[1], ind = 'iYP'.includes(k);
+        const x = (c + .5) * 40 - hw, z = (r + .5) * 40 - hd, k = tok[1], ind = 'iYPO'.includes(k);
         g.box(x, -.1, z, 33, .3, 33, T.w).box(x, .2, z, 31.4, .05, 31.4, ind ? '#bdb9ab' : k === 't' || k === 'k' ? T.w : T.g);
         g.at(x, .25, z, 0, g => {
             if (k === 'h') {
@@ -2158,6 +2210,7 @@ function loadMap(id) {
     });
     pad = null;
     buildPad();
+    beautify();
     for (const p of PLOTS[id])
         w.plots[p.id] = { p, o: null };
     w.curtain = {};
@@ -2262,7 +2315,7 @@ function buildPlot(id, pop) {
         o.add(s);
     }
     else {
-        const g = new Geo, lk = !plotOpen(p), c = p.zone === 'C' ? '#d9b98a' : '#a9a89c';
+        const g = new Geo, lk = !plotOpen(p), c = p.zone === 'C' ? '#d9b98a' : p.zone === 'O' ? '#8fa3a8' : '#a9a89c';
         g.box(0, 0, 0, sz - .6, .1, sz - .6, '#f7f3e8').box(0, .02, 0, sz - 1.6, .12, sz - 1.6, c);
         if (!lk) {
             g.cyl(-1.2, 0, 0, .13, .13, 3, '#8a5a3a', { n: 5 }).cyl(1.2, 0, 0, .13, .13, 3, '#8a5a3a', { n: 5 });
@@ -2746,6 +2799,46 @@ function thumbs() {
     R.setPixelRatio(px);
     resize();
 }
+/* what the City Foundation has paid for, on the verge of every block */
+function beautify() {
+    if (W.deco)
+        free(W.deco);
+    W.deco = null;
+    const n = beautyLevel();
+    if (!n)
+        return;
+    const g = new Geo, rows = LAYOUT[W.id], flower = ['#e2542c', '#f2b632', '#d9447a', '#ffffff'];
+    rows.forEach((row, r) => row.split(' ').forEach((tok, c) => {
+        const x = (c + .5) * 40 - W.hw, z = (r + .5) * 40 - W.hd;
+        g.at(x, .25, z, 0, g => {
+            let i = r + c;
+            for (const [a, b] of [[-16, -16], [16, -16], [-16, 16], [16, 16]]) {
+                g.cyl(a, 0, b, .85, .85, .35, '#efe7d8', { n: 8 });
+                for (let k = 0; k < 5; k++)
+                    g.ball(a + Math.cos(k * 1.26) * .45, .55, b + Math.sin(k * 1.26) * .45, .24, flower[(i + k) % 4], { n: 5 });
+                i++;
+            }
+            if (n > 1)
+                for (const [a, b] of [[-16, 0], [16, 0], [0, -16], [0, 16]])
+                    P.tree(g, a, b, .75, (i++ & 1) ? '#e58fb0' : undefined);
+            if (n > 2) {
+                g.cyl(-13, 0, 16, 1.3, 1.3, .4, '#d9d3c6', { n: 12 }).cyl(-13, .4, 16, 1.05, 1.05, .08, '#8fd0e6', { n: 12 }).cyl(-13, .4, 16, .18, .1, 1.5, '#efe7d8', { n: 6 }).ball(-13, 2.1, 16, .35, '#cfeaf2', { n: 6 });
+            }
+            if (n > 3) {
+                for (const a of [-8, 8]) {
+                    g.box(a, 0, 16.1, 2, .45, .6, '#8a5a3a').box(a, .45, 16.35, 2, .5, .12, '#8a5a3a');
+                }
+                g.cyl(13, 0, 16, .12, .12, 4.4, '#7d8b8f', { n: 5 }).box(13.6, 2.6, 16, 1.1, 1.7, .08, flower[(r + c) % 3], { bot: 1 });
+            }
+            if (n > 4) {
+                g.cyl(-16.1, 0, 8, .7, .55, 1.3, '#efe7d8', { n: 8 }).cyl(-16.1, 1.3, 8, .3, .12, 2.6, '#f2c14e', { n: 8 }).ball(-16.1, 4.2, 8, .45, '#ffd76a', { n: 8 });
+            }
+        });
+    }));
+    W.deco = g.mesh(false, true);
+    W.g.add(W.deco);
+    R.shadowMap.needsUpdate = true;
+}
 </script>
 <script>
 /* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
@@ -3173,7 +3266,7 @@ const V = {
         const b = S.b[id], p = PLOT[id], K = KINDS[b.k], u = upCost(id);
         return { t: K.n, s: pName(p), h: `<img class="hero" alt="" src="${THUMB[b.k]}"><div class="pips" aria-label="Level ${b.l} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= b.l ? 'f' : ''}"></i>`).join('')}</div>
    <div class="st"><div>Level<b>${b.l} of 5</b></div><div>${isFactory(b.k) ? 'Makes' : 'Income'}${live('inc', id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work * (1 + (b.l - 1) * .7))}</b></div></div>
-   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>` : ''}`,
+   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>${GOODS[K.out].export ? exportList(K.out) : ''}` : ''}`,
             f: (b.l < 5 ? btn('up|' + id, 'Upgrade', u) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
     },
     man(id) {
@@ -3268,7 +3361,7 @@ const V = {
         return { t: 'Trade', s: `${S.orders.length} of ${SHIP_SLOTS} shipments on the way`, h };
     },
     map() { return { t: 'Map', s: 'Ferries and cargo ships link the islands', h: Object.keys(MAPS).map(id => { const m = +id, M = MAPS[m], o = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length; return `<div class="row" style="flex-wrap:wrap"><span class="n">${m}</span><span><b>${M.n}</b><br><small style="font-size:14px">${o ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned · prices and income ×${M.m}` : M.d}</small></span>${o ? (S.map === m ? '<span class="note" style="margin:0">You are here</span>' : btn('sail|' + m, 'Sail')) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}</button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost)}</div>`; }).join('') + (S.map === 1 ? `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>`; }).join('') : '') }; },
-    dist(d) { const D = DIST[d], w = hqWhy(D.hq); return { t: D.n, s: 'District not open yet', h: `<p>${{ B: 'Twelve standard lots and one large plot, with room for bigger shops.', C: 'Premium land with room for malls and corporate towers.', D: 'Garages, warehouses, a container yard and the train terminal go here.', E: 'The quay, the cranes and the cargo ships. Port facilities go here.', F: 'Plots for farms, timber camps, quarries and factories.' }[d]}</p><div class="st"><div>Plots inside<b>${PLOTS[1].filter(p => p.d === d && p.zone !== 'H').length}</b></div><div>Price<b class="num">${fmt(D.cost)}</b></div></div>`, f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : btn('undist|' + d, 'Open', D.cost)) + '<button class="b alt" data-a="close">Cancel</button>' }; },
+    dist(d) { const D = DIST[d], w = hqWhy(D.hq); return { t: D.n, s: 'District not open yet', h: `<p>${{ B: 'Twelve standard lots and one large plot, with room for bigger shops.', C: 'Premium land with room for malls and corporate towers.', D: 'Garages, warehouses, a container yard and the train terminal go here.', E: 'The quay, the cranes and the cargo ships. Port facilities go here.', F: 'Plots for farms, timber camps, quarries and factories.', G: 'Seaside plots for oil and gas terminals.' }[d]}</p><div class="st"><div>Plots inside<b>${PLOTS[1].filter(p => p.d === d && p.zone !== 'H').length}</b></div><div>Price<b class="num">${fmt(D.cost)}</b></div></div>`, f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : btn('undist|' + d, 'Open', D.cost)) + '<button class="b alt" data-a="close">Cancel</button>' }; },
     hq() {
         const n = HQS[S.hq + 1];
         return { t: HQS[S.hq].n, s: esc(S.name) + ' headquarters', h: `<img class="hero" alt="" src="${THUMB['hq' + S.hq]}"><div class="st"><div>Income bonus<b>+${Math.round(HQS[S.hq].b * 100)}%</b></div><div>Tycoon score${live('score')}</div></div><h3 class="sec">HQ ladder</h3>` + HQS.map((h, i) => `<div class="it ${i > S.hq ? 'no' : ''}"><img alt="" src="${THUMB['hq' + i]}"><div><h3>${h.n}</h3><p>${i <= S.hq ? (i === S.hq ? '<span class="g">Current</span>' : 'Built') : `<b class="num">${fmt(h.cost)}</b> · +${Math.round(h.b * 100)}% income`}</p><p>${h.un}</p></div></div>`).join(''),
@@ -3285,6 +3378,12 @@ const V = {
    ${confirmReset ? `<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn() ? ', including the cloud copy' : ''}.</p>` : ''}`, f: confirmReset ? `<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>` : `<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>` };
     },
 };
+/* finished products can be sold to any state straight from the factory, opened or not */
+function exportList(g) {
+    const q = Math.floor(Math.min(have(g), stockCap() / 2)), free = S.orders.length < SHIP_SLOTS;
+    return `<h3 class="sec">Sell to other states</h3><p class="note" style="margin:0 0 8px">${q ? `${num(q)} ${GOODS[g].n.toLowerCase()} ready to ship.` : `No ${GOODS[g].n.toLowerCase()} in storage yet.`} ${S.orders.length} of ${SHIP_SLOTS} shipments busy.</p>` +
+        Object.keys(MAPS).map(Number).filter(m => m !== S.map).map(m => `<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m, g))} each</small></span><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('');
+}
 const LEV = ['Easy', 'Standard', 'Tough'];
 function contracts() {
     if (!fleetRate())
@@ -3414,7 +3513,7 @@ function visit(id) { if (id === 'hq') {
     return;
 } const p = PLOT[id]; if (S.map !== p.map)
     sail(p.map); goTo(p.x, p.z, 85); open('bld', id); }
-function home() { const start = S.map === 1 && nBiz() < 4; goTo(start ? -W.hw + 42 : 0, start ? -W.hd + 82 : 0, innerWidth < innerHeight ? 170 : 135); if (S.map !== 1)
+function home() { const start = S.map === 1 && nBiz() < 4; goTo(start ? -W.hw + 82 : 0, start ? -W.hd + 122 : 0, innerWidth < innerHeight ? 170 : 135); if (S.map !== 1)
     C.td = innerWidth < innerHeight ? 230 : 180; }
 function sail(m) { S.map = m; select(null); highlight(null); loadMap(m); home(); C.d = C.td * 1.6; C.x = C.tx; C.z = C.tz + 60; toast('Welcome to ' + MAPS[m].n, 'good'); save(); }
 /* every button on the page goes through here */
@@ -4321,5 +4420,36 @@ V.menu = () => {
     return { t: 'Menu', s: esc(S.name), h: `<div class="menu">${row('rewards', 'gift', 'Rewards', giftReady() ? 'Your daily gift is ready' : 'Gifts, missions, awards and stats', giftReady())}${row('board', 'cup', 'Leaderboard', 'Rivals and real players')}${row('set', 'gear', 'Settings', 'Name, graphics, sound and account')}</div>` };
 };
 Object.assign(ACT, { go: v => { sfx.tap(); open(v); } });
+/* ---------- City Foundation ---------- */
+const GIFTS = [1e4, 1e5, 1e6, 1e7, 1e8];
+const menuPage = V.menu;
+V.menu = () => { const r = menuPage(); r.h = r.h.replace('<div class="menu">', `<div class="menu"><button data-a="go|ngo"><svg class="i"><use href="#heart"/></svg><span>City Foundation<small>Donate and watch the cities bloom</small></span></button>`); return r; };
+V.ngo = () => {
+    const n = beautyLevel(), next = BEAUTY[n];
+    return { t: 'City Foundation', s: `Level ${n} of ${BEAUTY.length}`, h: `<div class="st" style="margin-top:0"><div>You have given<b class="num">${fmt(S.donated || 0)}</b></div><div>${next ? 'Next step in' : 'Every step'}<b class="num">${next ? fmt(next[0] - (S.donated || 0)) : 'done'}</b></div></div>` +
+            BEAUTY.map(([at, name], i) => `<div class="row"><span class="n">${i < n ? '✓' : i + 1}</span><span>${name}</span><b class="num">${fmt(at)}</b></div>`).join('') +
+            `<h3 class="sec">Donate</h3><div class="chips">${GIFTS.map(v => `<button class="${S.cash < v ? 'lk' : ''}" data-a="donate|${v}">${fmt(v)}</button>`).join('')}</div><p class="note">Gifts beautify every city you visit. They do not earn anything back.</p>` };
+};
+Object.assign(ACT, { donate: v => {
+        const amount = +v;
+        if (S.cash < amount) {
+            toast(`You need ${fmt(amount - S.cash)} more`, 'bad');
+            return sfx.no();
+        }
+        const before = beautyLevel();
+        S.cash -= amount;
+        S.donated = (S.donated || 0) + amount;
+        sfx.coin();
+        save();
+        if (beautyLevel() > before) {
+            sfx.big();
+            beautify();
+            toast(`The city added: ${BEAUTY[beautyLevel() - 1][1].toLowerCase()}`, 'good');
+        }
+        else
+            toast('Thank you for giving', 'good');
+        hud();
+        render();
+    } });
 </script>
 </body></html>

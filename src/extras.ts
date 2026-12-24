@@ -140,3 +140,14 @@ for(const v of['biz','logi']){const page=V[v];V[v]=(a?:any)=>{const r=page(a);r.
 (V as any).menu=()=>{const row=(v,icon,name,hint,dot?)=>`<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span>${dot?'<i class="dot"></i>':''}</button>`;
  return{t:'Menu',s:esc(S.name),h:`<div class="menu">${row('rewards','gift','Rewards',giftReady()?'Your daily gift is ready':'Gifts, missions, awards and stats',giftReady())}${row('board','cup','Leaderboard','Rivals and real players')}${row('set','gear','Settings','Name, graphics, sound and account')}</div>`}};
 Object.assign(ACT,{go:v=>{sfx.tap();open(v)}});
+
+/* ---------- City Foundation ---------- */
+const GIFTS=[1e4,1e5,1e6,1e7,1e8];
+const menuPage=(V as any).menu;(V as any).menu=()=>{const r=menuPage();r.h=r.h.replace('<div class="menu">',`<div class="menu"><button data-a="go|ngo"><svg class="i"><use href="#heart"/></svg><span>City Foundation<small>Donate and watch the cities bloom</small></span></button>`);return r};
+(V as any).ngo=()=>{const n=beautyLevel(),next=BEAUTY[n];
+ return{t:'City Foundation',s:`Level ${n} of ${BEAUTY.length}`,h:`<div class="st" style="margin-top:0"><div>You have given<b class="num">${fmt(S.donated||0)}</b></div><div>${next?'Next step in':'Every step'}<b class="num">${next?fmt(next[0]-(S.donated||0)):'done'}</b></div></div>`+
+  BEAUTY.map(([at,name],i)=>`<div class="row"><span class="n">${i<n?'✓':i+1}</span><span>${name}</span><b class="num">${fmt(at)}</b></div>`).join('')+
+  `<h3 class="sec">Donate</h3><div class="chips">${GIFTS.map(v=>`<button class="${S.cash<v?'lk':''}" data-a="donate|${v}">${fmt(v)}</button>`).join('')}</div><p class="note">Gifts beautify every city you visit. They do not earn anything back.</p>`}};
+Object.assign(ACT,{donate:v=>{const amount=+v;if(S.cash<amount){toast(`You need ${fmt(amount-S.cash)} more`,'bad');return sfx.no()}
+ const before=beautyLevel();S.cash-=amount;S.donated=(S.donated||0)+amount;sfx.coin();save();
+ if(beautyLevel()>before){sfx.big();beautify();toast(`The city added: ${BEAUTY[beautyLevel()-1][1].toLowerCase()}`,'good')}else toast('Thank you for giving','good');hud();render()}});

@@ -25,6 +25,8 @@ const KINDS:Record<string,Kind>={
  machf:{n:'Machine factory',cat:'Industry',zone:'F',size:2,price:5e5,inc:0,work:150,out:'mach',rate:.25,in:{steel:2,plastic:1},d:'Builds industrial machines.'},
  elecf:{n:'Electronics plant',cat:'Industry',zone:'F',size:2,price:7e5,inc:0,work:180,out:'elec',rate:.25,in:{glass:2,plastic:1,steel:1},d:'Assembles screens and devices.'},
  carf:{n:'Car plant',cat:'Industry',zone:'F',size:2,price:12e5,inc:0,work:260,out:'car',rate:.25,in:{steel:3,glass:2,plastic:1},d:'A full assembly line.'},
+ dronef:{n:'Drone company',cat:'Industry',zone:'F',size:2,price:6e5,inc:0,work:120,out:'drone',rate:.3,in:{plastic:2,steel:1},d:'Designs and builds drones. Sells to every state.'},
+ oilgas:{n:'Oil and gas terminal',cat:'Industry',zone:'O',size:2,price:8e5,inc:0,work:160,out:'fuel',rate:.8,in:{oil:2},d:'A seaside plant that refines crude into fuel and gas.'},
 };
 const INC=[1,2,3.5,6,10], UPC=[1.4,3.2,7,16];   // income multiple per level, upgrade cost as a multiple of price
 const HQS=[
@@ -46,7 +48,7 @@ const MAPS={
 };
 const DIST={
  F:{n:'Factory Belt',cost:3e4,hq:0},A:{n:'Starter Town',cost:0,hq:0},B:{n:'Commercial City',cost:2e4,hq:0},C:{n:'Downtown',cost:4e5,hq:1},
- D:{n:'Industrial Zone',cost:6e4,hq:1},E:{n:'Port',cost:3e5,hq:2}};
+ D:{n:'Industrial Zone',cost:6e4,hq:1},E:{n:'Port',cost:3e5,hq:2},G:{n:'Energy Coast',cost:2.5e5,hq:1}};
 const CARGO={
  food:{n:'Food',v:5e3,need:0,c:'#6cc04a'},cons:{n:'Consumer goods',v:1e4,need:1,c:'#f2b632'},
  elec:{n:'Electronics',v:25e3,need:4,c:'#2f86d6'},mach:{n:'Machinery',v:4e4,need:9,c:'#e2542c'},
@@ -60,25 +62,27 @@ const SHIPS:Record<string,Haul>={
  feeder:{n:'Feeder ship',cost:25e4,load:10,t:60},freight:{n:'Ocean freighter',cost:4e6,load:90,t:75},
  mega:{n:'Mega carrier',cost:4e7,load:700,t:90}};
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
-   P: port plot, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
+   P: port plot, O: oil and gas plot on the coast, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
 const LAYOUT={
- 1:['Ff FF Ff FF Ff Fk Ff FF','As Ah Bs BL CH CL Bs BL','As As Bs Bk Cs CL Cs Bp','Ah Di DY Bs Ep Cs Cs CL','Dk Di DY EP EP Ep Ep EP'],
- 2:['Ai AY As Ah AL','AY Ai Ak Ai AY','Ap Ai AP AP Ai'],
- 3:['At As AL As At','AL As Ap AL As','As At AL As At','Ak Ai AP AY Ap'],
- 4:['As AL Ah As AY','AY Ai AL Ai AY','AP AP Ak AP AP'],
- 5:['At AL As AL At','AL As Ap As AL','At AL As AL At','Ap AY AP Ai Ap'],
- 6:['Tf TF Tf Th','Ts Tp Tf TF','Th TP TP Tk'],
- 7:['Mf TF Mf Mk','Mf Mh Mf MF','Mi MP MP Mh'],
- 8:['Of OF Of Ok','Of Os OF Of','Oi OP OP Oh']};
-/* blocks added after the first release. Old lots are numbered first, so saved buildings stay where they were. */
-const ADDED={1:{top:1,cols:6}};
+ 1:['GO FF FF Ff As Bs CL CH FF','GO Ff FF Ff FF Ff Fk Ff FF','GO As Ah Bs BL CH CL Bs BL','GO As As Bs Bk Cs CL Cs Bp','GO Ah Di DY Bs Ep Cs Cs CL','GO Dk Di DY EP EP Ep Ep EP'],
+ 2:['AO Ai AY Ak Ai AY','AO Ai AY As Ah AL','AO AY Ai Ak Ai AY','AO Ap Ai AP AP Ai'],
+ 3:['AL At AL As AL At','AL At As AL As At','AL AL As Ap AL As','AL As At AL As At','AL Ak Ai AP AY Ap'],
+ 4:['AO As AY AL AL AY','AO As AL Ah As AY','AO AY Ai AL Ai AY','AO AP AP Ak AP AP'],
+ 5:['AL At AL Ap AL At','AL At AL As AL At','AL AL As Ap As AL','AL At AL As AL At','AL Ap AY AP Ai Ap'],
+ 6:['Tf Tf TF Tf TF','Tf Tf TF Tf Th','Tf Ts Tp Tf TF','Tf Th TP TP Tk'],
+ 7:['Mf Mf MF Mf MF','Mf Mf TF Mf Mk','Mf Mf Mh Mf MF','Mf Mi MP MP Mh'],
+ 8:['OO Of OF Of OF','OO Of OF Of Ok','OO Of Os OF Of','OO Oi OP OP Oh']};
+/* how each map has grown. Every step added rows on top and columns on the left and right; lots are
+   numbered oldest step first, so buildings saved before a step keep their lot. Newest step comes first. */
+const GROWN:Record<number,{top:number;left:number;right:number}[]>={1:[{top:1,left:1,right:0},{top:1,left:0,right:2}]};
+for(const m of[2,3,4,5,6,7,8])GROWN[m]=[{top:1,left:1,right:0}];
 const PITCH=40;
 function plotsOf(map){const rows=LAYOUT[map].map(r=>r.split(' ')),R=rows.length,C=rows[0].length,out:Plot[]=[];let n:Record<string,number>={};
- const a=ADDED[map],isNew=(r,c)=>!!a&&(r<a.top||c>=a.cols),blocks=rows.flatMap((row,r)=>row.map((tok,c):[string,number,number]=>[tok,r,c]));
- [...blocks.filter(b=>!isNew(b[1],b[2])),...blocks.filter(b=>isNew(b[1],b[2]))].forEach(([tok,r,c])=>{const d=tok[0],k=tok[1],x=(c+.5-C/2)*PITCH,z=(r+.5-R/2)*PITCH;
+ const age=(r,c)=>{let top=0,left=0,right=C,gen=GROWN[map].length;for(const g of GROWN[map]){top+=g.top;left+=g.left;right-=g.right;if(r<top||c<left||c>=right)return gen;gen--}return 0},blocks=rows.flatMap((row,r)=>row.map((tok,c):[string,number,number]=>[tok,r,c]));
+ blocks.slice().sort((x,y)=>age(x[1],x[2])-age(y[1],y[2])).forEach(([tok,r,c])=>{const d=tok[0],k=tok[1],x=(c+.5-C/2)*PITCH,z=(r+.5-R/2)*PITCH;
   const add=(x:number,z:number,size:number,zone:Zone)=>{n[d]=(n[d]||0)+1;out.push({id:map+':'+out.length,map,d,x,z,size,zone,r,c,no:n[d]})};
   if(k==='s'||k==='i')for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(x+a*8,z+b*8,1,k==='s'?'C':'I');
-  else if(k==='L')add(x,z,2,'C');else if(k==='Y')add(x,z,2,'I');else if(k==='P')add(x,z,2,'P');else if(k==='H')add(x,z,2,'H');
+  else if(k==='L')add(x,z,2,'C');else if(k==='Y')add(x,z,2,'I');else if(k==='P')add(x,z,2,'P');else if(k==='H')add(x,z,2,'H');else if(k==='O')add(x,z,2,'O');
   else if(k==='f')for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(x+a*8,z+b*8,1,'F');else if(k==='F')add(x,z,2,'F')});
  return out}
 const PLOTS:Record<string,Plot[]>={};for(const m in MAPS)PLOTS[m]=plotsOf(+m);
@@ -90,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -242,3 +246,7 @@ function tick(dt,paid){S.t+=dt;stepIndustry(dt);const inc=bizIncome()*dt;S.cash+
 const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
  for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}
  return '$'+n.toFixed(0)};
+
+/* City Foundation: gifts add up, and each step makes every city prettier */
+const BEAUTY=[[5e4,'Flower beds'],[5e5,'Street trees'],[5e6,'Fountains'],[5e7,'Benches and banners'],[5e8,'Golden monuments']] as [number,string][];
+const beautyLevel=()=>BEAUTY.filter(b=>(S.donated||0)>=b[0]).length;

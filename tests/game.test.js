@@ -55,3 +55,21 @@ test('factories are run with the player\'s cash and stop without it', () => {
   assert.strictEqual(S.stock.grain, before);
   assert.strictEqual(S.cash, 0);
 });
+
+test('finished products reach states the player has not opened; raw goods do not', () => {
+  const g = game(), S = g.S;
+  S.stock.drone = 50; S.stock.grain = 50;
+  assert.ok(g.sendGoods(3, 'drone') > 0);
+  assert.strictEqual(g.sendGoods(3, 'grain'), 0);
+});
+
+test('drone and oil terminal recipes run', () => {
+  const g = game(), S = g.S;
+  S.cash = 1e9;
+  Object.assign(S.stock, { plastic: 100, steel: 100, oil: 100 });
+  const drone = Object.values(g.PLOT).find(p => p.zone === 'F' && p.size === 2), sea = Object.values(g.PLOT).find(p => p.zone === 'O');
+  S.b[drone.id] = { k: 'dronef', l: 1, v: 0 };
+  S.b[sea.id] = { k: 'oilgas', l: 1, v: 0 };
+  g.tick(10, () => {});
+  assert.ok(S.stock.drone > 0 && S.stock.fuel > 0);
+});

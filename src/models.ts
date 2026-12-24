@@ -194,7 +194,20 @@ Object.assign(B,{
 });
 const works=(col,roof,good,chim?:number)=>(g,l)=>{const h=3.4+l*.35;g.box(0,0,0,13.6,.1,13.6,'#bdb9ab').box(-1.4,0,-2,9.4,h,7.6,col).win(-1.4,.9,-2,9.4,h-1.2,7.6,5,1,3);saw(g,-1.4,h,-2,9.4,7.6,3,roof);g.box(-3,0,1.85,2.4,2.4,.15,'#46555c');for(let i=0;i<(chim?Math.min(3,1+Math.floor(l/2)):1);i++)chimney(g,5,-4.6+i*2.6,h+3.2+l*.3);goodsStack(g,-4.6,4.6,Math.min(9,2+l*1.5|0),GOODS[good].c);g.box(3.6,.1,4.4,1.6,1.4,3,'#2f86d6').box(3.6,1.5,3.6,1.5,.9,1.3,'#8fd0e6')};
 const plant=(col,roof,good)=>(g,l)=>{const h=5+l*.6;g.box(0,0,0,30,.1,30,'#bdb9ab').box(-3,0,-4,21,h,15,col).win(-3,1.2,-4,21,h-1.8,15,9,2,6);saw(g,-3,h,-4,21,15,5,roof);for(let i=0;i<Math.min(4,1+l);i++)chimney(g,11.5,-11+i*3.6,h+4+l*.5);for(let i=0;i<3;i++)g.box(-9+i*6,0,3.6,3.4,3,.2,'#46555c');for(let i=0;i<Math.min(8,2+l*1.5|0);i++){const x=-11.5+(i%4)*3.6,z=8+Math.floor(i/4)*4;if(good==='car')g.box(x,.45,z,2.6,.8,1.5,pick(CCOL,i)).box(x-.2,1.25,z,1.4,.65,1.4,'#8fd0e6').box(x-.8,.1,z,.55,.55,1.7,'#22282b').box(x+.8,.1,z,.55,.55,1.7,'#22282b');else goodsStack(g,x-1,z,6,GOODS[good].c)}g.cyl(11,0,7,2.4,2.4,4+l*.4,'#dce4e2',{n:14}).cyl(11,4+l*.4,7,2.5,0,1.2,'#8b979a',{n:14})};
+const drone=(g,x,y,z)=>{g.box(x,y,z,.9,.35,.9,'#2f3b40').box(x,y+.12,z,2.6,.1,.16,'#8b979a').box(x,y+.12,z,.16,.1,2.6,'#8b979a');for(const[a,b]of[[1.3,0],[-1.3,0],[0,1.3],[0,-1.3]])g.cyl(x+a,y+.3,z+b,.55,.55,.05,'#cfd6d8',{n:8})};
+const droneWorks=(g,l)=>{const h=4+l*.5;g.box(0,0,0,30,.1,30,'#bdb9ab').box(-5,0,-5,17,h,13,'#eef3f4').win(-5,.8,-5,17,h-1.2,13,7,2,5).box(-5,h,-5,17.4,.4,13.4,'#1c6e8c');
+ g.box(8,0,-7,8,h+3+l,8,'#cfe3e8').win(8,.8,-7,8,h+1.6+l,8,3,3,3).box(8,h+3+l,-7,8.4,.4,8.4,'#1c6e8c');
+ for(let i=0;i<Math.min(6,2+l);i++){const x=-11+(i%3)*5,z=5+Math.floor(i/3)*5;g.cyl(x,.1,z,1.9,1.9,.06,'#f2b632',{n:14});drone(g,x,.5,z)}
+ drone(g,-5,h+2.2,-5);drone(g,8,h+6+l,-7);g.box(9,0,7,6,2.6,7,'#2f6fc4').box(9,0,10.6,3,2,.2,'#46555c')};
+const oilTerminal=(g,l)=>{g.box(0,0,0,30,.1,30,'#a7afae');
+ for(const[x,z]of[[-9,-8],[-1,-8]])g.cyl(x,.1,z,3.6,3.6,4+l*.4,'#e9e4d8',{n:16}).cyl(x,4.1+l*.4,z,3.7,.4,1,'#e2542c',{n:16});
+ for(let i=0;i<Math.min(3,1+Math.floor(l/2));i++){const x=6+i*3.2,h=11+l-i*1.6;g.cyl(x,.1,-7,1.1,1.1,h,'#cfd6d8',{n:10}).cyl(x,h*.45,-7,1.3,1.3,.3,'#46555c',{n:10}).cyl(x,h*.8,-7,1.3,1.3,.3,'#46555c',{n:10}).cyl(x,h+.1,-7,1.1,.3,.8,'#8b979a',{n:10})}
+ for(const[x,z]of[[-8,4],[-1,4]])g.ball(x,3.4,z,3,'#f7f7f3',{n:12}).cyl(x,.1,z,1.4,1.4,1.2,'#7d8b8f',{n:8});
+ for(const z of[-2,-.8])g.box(1,1.4,z,24,.35,.35,'#f2b632');for(const x of[-10,-4,2,8,12])g.box(x,0,-1.4,.25,1.4,1.8,'#7d8b8f');
+ g.box(8,0,6,7,3,5,'#1c6e8c').win(8,.6,6,7,2,5,3,1,2).cyl(12,.1,11,.35,.25,12+l,'#9aa5a6',{n:8}).cyl(12,12.1+l,11,.5,0,1.6,'#ff8a2a',{n:8,m:'light'});
+ g.box(-6,.1,11.5,12,.5,3,'#8a6a45');for(const x of[-10,-6,-2])g.cyl(x,.6,11.5,.3,.3,1,'#2f3b40',{n:6})};
 Object.assign(B,{foodp:works('#eee6d4','#3fa765','food'),furnw:works('#d39a6a','#8b5f3d','furn'),glassw:works('#cfe3e8','#2aa6a0','glass',1),mill:works('#9aa5a6','#6d5140','steel',1),refin:works('#e9e4d8','#d9447a','plastic',1),
+ dronef:droneWorks,oilgas:oilTerminal,
  machf:plant('#e8c9a0','#e2542c','mach'),elecf:plant('#dbe6ea','#2f86d6','elec'),carf:plant('#d8d4ea','#8a56c9','car')});
 
 /* what surrounds a building on its lot: paving and a path for shops and offices, a fence for industry */

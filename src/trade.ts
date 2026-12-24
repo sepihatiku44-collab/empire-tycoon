@@ -1,12 +1,12 @@
 /* ---------- INDUSTRY AND TRADE: raw materials, factories, city markets and shipments ---------- */
-const GOODS:Record<string,{n:string;p:number;c:string}>={
+const GOODS:Record<string,{n:string;p:number;c:string;export?:boolean}>={
  grain:{n:'Grain',p:60,c:'#e3b93c'},wood:{n:'Timber',p:70,c:'#9a6a3c'},sand:{n:'Sand',p:50,c:'#d9c592'},iron:{n:'Iron ore',p:90,c:'#8d6a62'},oil:{n:'Crude oil',p:110,c:'#2f3b40'},
  food:{n:'Packaged food',p:320,c:'#6cc04a'},furn:{n:'Furniture',p:400,c:'#c0703a'},glass:{n:'Glass',p:280,c:'#7cc7e0'},steel:{n:'Steel',p:450,c:'#8b979a'},plastic:{n:'Plastic',p:520,c:'#d9447a'},
- mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9'}};
+ mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9',export:true},drone:{n:'Drones',p:5000,c:'#1c6e8c',export:true},fuel:{n:'Fuel and gas',p:1200,c:'#f2782a'}};
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS:Record<number,Record<string,number>>={
- 1:{food:1.2,furn:1.1},2:{iron:.8,steel:.75,furn:1.35,food:1.3},3:{food:1.4,furn:1.45,elec:1.35,car:1.25},4:{oil:1.3,grain:1.25,mach:1.35,car:1.35},
- 5:{grain:.9,glass:1.35,elec:1.6,car:1.55},6:{wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3}};
+ 1:{food:1.2,furn:1.1},2:{drone:1.1,fuel:1.35,iron:.8,steel:.75,furn:1.35,food:1.3},3:{drone:1.35,food:1.4,furn:1.45,elec:1.35,car:1.25},4:{drone:1.2,fuel:1.25,oil:1.3,grain:1.25,mach:1.35,car:1.35},
+ 5:{drone:1.5,grain:.9,glass:1.35,elec:1.6,car:1.55},6:{drone:1.15,wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{drone:1.1,fuel:1.3,iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{fuel:.8,oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3}};
 const SHIP_SLOTS=3;
 const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
@@ -18,7 +18,7 @@ const sellAt=(m,g)=>priceAt(m,g)*.95, buyAt=(m,g)=>priceAt(m,g)*1.1;
 /* a big deal moves the price against you; the market recovers over a couple of minutes */
 const shove=(m,g,q)=>{const k=pressKey(m,g);S.press[k]=Math.max(-.5,Math.min(.5,(S.press[k]||0)+q/(stockCap()*4)))};
 const tripTime=m=>20+Math.abs(m-S.map)*5;
-function sendGoods(m,g){const q=Math.floor(Math.min(have(g),stockCap()/2));if(q<1||!S.maps.includes(m)||S.orders.length>=SHIP_SLOTS)return 0;
+function sendGoods(m,g){const q=Math.floor(Math.min(have(g),stockCap()/2));if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=SHIP_SLOTS)return 0;
  const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
  S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m)});return q}
 const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));

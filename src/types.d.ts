@@ -1,6 +1,6 @@
 /* Shape of the game data. Shared by every script file. */
 type Cat = 'Commercial' | 'Office' | 'Logistics' | 'Industry';
-type Zone = 'C' | 'I' | 'P' | 'H' | 'F';
+type Zone = 'C' | 'I' | 'P' | 'H' | 'F' | 'O';
 type Mode = 'truck' | 'train' | 'ship';
 type SatKey = 'com' | 'nav' | 'biz';
 type MatKey = 'solid' | 'glass' | 'light' | 'metal';
@@ -17,6 +17,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  donated: number;
   v: number; t: number; cash: number; name: string; started: boolean; hq: number; map: number; maps: number[]; dist: string[];
   b: Record<string, Biz>;
   veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
@@ -49,6 +50,7 @@ interface Mover {
 }
 type Anim = ((t: number) => void) & { keep?: number };
 interface World {
+  deco?: any;
   id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;
   plots: Record<string, PlotView>; unit: Mover[]; cars: any[]; anim: Anim[];
   quay?: { x0: number; x1: number; z: number; cx: number }; spurX?: number; ferry?: { x: number; z: number };
