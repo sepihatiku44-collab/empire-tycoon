@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -141,12 +141,39 @@ const own=(k:string)=>Object.values(S.b).filter(b=>b.k===k&&!b.fresh), lv=k=>own
 const isLogi=k=>KINDS[k].cat==='Logistics';
 const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
-const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1);
+const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1)*(calOn('contractor')?.8:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>taxMul()*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
+const globalMul=()=>taxMul()*(S.cal.boost===CAL.day(Date.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK=1200, FLEET_PACE=1/20;
 const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)**.45)*(mul(k,map))*INC[l-1]:0;
+/* The event calendar: one daily event in turn over 10 days, one weekly event in turn over 5 weeks, by the local date. */
+const CAL_DAILY:Record<string,{n:string;d:string;act?:string}>={
+ rush:{n:'Rush hour',d:'Start it once: shops earn double for 10 minutes.',act:'Start rush hour'},
+ cargo:{n:'Express cargo',d:'Make 30 deliveries with your vehicles today.',act:'Collect prize'},
+ vip:{n:'VIP order',d:'A buyer pays 3 times the usual price for one good.',act:'Sell'},
+ contractor:{n:'Contractor sale',d:'Every upgrade costs 20% less today.'},
+ market:{n:'Trading day',d:'Share prices swing much harder today.'},
+ oil:{n:'Oil boom',d:'Crude oil and fuel trade at 1.5 times the price.'},
+ inspect:{n:'Factory inspection',d:'Have every factory running at once.',act:'Collect prize'},
+ freead:{n:'Free advert',d:'One advert campaign at no cost.',act:'Run advert'},
+ fast:{n:'Fast builders',d:'Start it once: new work takes half the time for 1 hour.',act:'Start'},
+ donate:{n:'Charity day',d:'Give to the City Foundation today for +10% income.',act:'Claim bonus'}};
+const CAL_WEEKLY:Record<string,{n:string;d:string;act?:string}>={
+ cars:{n:'Car carnival',d:'Sell 20 cars this week. You need a car factory.',act:'Collect prize'},
+ export:{n:'Export week',d:'Earn the target from goods you sell.',act:'Collect prize'},
+ builder:{n:'City developer',d:'Finish 10 buildings or upgrades this week.',act:'Collect prize'},
+ resort:{n:'Resort festival',d:'Resorts earn double all week.'},
+ shortage:{n:'Supply crunch',d:'All goods trade 25% higher, and buying costs more still.'}};
+const CAL={off:false,day:(now:number)=>Math.floor((now-new Date(now).getTimezoneOffset()*6e4)/864e5),week:(now:number)=>Math.floor((CAL.day(now)+3)/7),
+ daily:(d:number)=>Object.keys(CAL_DAILY)[d%10],weekly:(w:number)=>Object.keys(CAL_WEEKLY)[w%5]};
+const calOn=(k:string)=>{if(CAL.off)return false;const now=Date.now();return CAL.daily(CAL.day(now))===k||CAL.weekly(CAL.week(now))===k};
+/* a new day or week starts counting afresh */
+function calRoll(now:number){const d=CAL.day(now),w=CAL.week(now),c=S.cal;
+ if(c.d!==d)S.cal={...S.cal,d,done:0,until:0,base:{trips:S.stats.trips||0,don:S.donated||0}};
+ if(S.cal.w!==w)S.cal={...S.cal,w,wdone:0,wbase:{cars:S.stats.cars||0,exp:S.stats.exp||0,built:S.stats.built||0,goal:Math.round(Math.max(5e4,bizIncome()*7200))}}}
+const calBoost=(k:string)=>calOn(k)&&S.cal.until>Date.now();
+
 /* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
 const BUILDERS=2;
 const buildTime=(cost:number)=>Math.round(Math.max(20,Math.min(28800,30*(cost/5000)**.62)));
@@ -158,10 +185,10 @@ const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.ma
 const GEM_SECONDS=300, BUILDER_GEMS=600;
 const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done?Math.max(1,Math.ceil((b.done-Date.now())/1000/GEM_SECONDS)):0};
 const finishNow=(id:string)=>{if(S.b[id]&&S.b[id].done)S.b[id].done=Date.now()};
-const startWork=(b:Biz,cost:number)=>{b.done=Date.now()+buildTime(cost)*1000};
+const startWork=(b:Biz,cost:number)=>{b.done=Date.now()+buildTime(cost)*(calBoost('fast')?500:1000)};
 /* finished work takes effect; returns the lots that just completed */
-function finishBuilds(){const out=jobs().filter(i=>S.b[i].done<=Date.now());for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.done}return out}
-const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
+function finishBuilds(){const out=jobs().filter(i=>S.b[i].done<=Date.now());for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.done}S.stats.built=(S.stats.built||0)+out.length;return out}
+const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*(KINDS[b.k].cat==='Commercial'&&calBoost('rush')?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);
 const cargoOpen=c=>lv('ware')>=CARGO[c].need;
@@ -258,8 +285,8 @@ const builtNews:string[]=[];
 function syncUnits(){const want:[Mode,string,number,Haul][]=[];for(const k in VEH)if(VEH[k].load)for(let i=0;i<S.veh[k];i++)want.push(['truck',k,i,VEH[k]]);
  for(let i=0;i<S.trains;i++)want.push(['train','train',i,TRAIN]);for(const k in SHIPS)for(let i=0;i<S.ships[k];i++)want.push(['ship',k,i,SHIPS[k]]);
  const old=new Map(units.map(u=>[u.key,u]));units=want.map(([mode,k,i,def])=>{const key=mode+k+i;return old.get(key)||{key,mode,k,i,def,t:def.t*((i*.37)%1)*.8}})}
-function tick(dt,paid){S.t+=dt;for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
- for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
+function tick(dt,paid){S.t+=dt;calRoll(Date.now());for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
+ for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.stats.trips=(S.stats.trips||0)+1;S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
 const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
  for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}
  return '$'+n.toFixed(0)};
@@ -312,7 +339,7 @@ const priceNow=(k:string)=>{const h=S.mkt&&S.mkt[k];return h?h[h.length-1]:STOCK
 const sharesHeld=(k:string)=>S.port&&S.port[k]?S.port[k].q:0;
 const shareValue=()=>Object.keys(STOCKS).reduce((a,k)=>a+sharesHeld(k)*priceNow(k),0);
 /* each price wanders, and is pulled gently back towards its usual level */
-function stepMarket(){const m={...S.mkt};for(const k in STOCKS){const b=STOCKS[k].base,p=priceNow(k),next=Math.max(b*.5,Math.min(b*1.8,p*(1+(Math.random()-.5)*.09)+(b-p)*.04));m[k]=[...(m[k]||[b]),Math.round(next*100)/100].slice(-30)}S.mkt=m}
+function stepMarket(){const m={...S.mkt};for(const k in STOCKS){const b=STOCKS[k].base,p=priceNow(k),next=Math.max(b*.5,Math.min(b*1.8,p*(1+(Math.random()-.5)*(calOn('market')?.22:.09))+(b-p)*.04));m[k]=[...(m[k]||[b]),Math.round(next*100)/100].slice(-30)}S.mkt=m}
 function buyShares(k:string,n:number){const q=Math.min(n,SHARE_CAP-sharesHeld(k),Math.floor(S.cash/(priceNow(k)*(1+FEE))));if(q<1)return 0;const c=q*priceNow(k)*(1+FEE),o=S.port&&S.port[k]||{q:0,cost:0};S.cash-=c;S.port={...S.port,[k]:{q:o.q+q,cost:o.cost+c}};return q}
 function sellShares(k:string,n:number){const q=Math.min(n,sharesHeld(k));if(q<1)return 0;const o=S.port[k],got=q*priceNow(k)*(1-FEE);S.cash+=got;S.port={...S.port,[k]:{q:o.q-q,cost:o.cost*(o.q-q)/o.q}};return q}
 
@@ -323,7 +350,7 @@ const RESORTS:Record<string,{n:string;d:string;cost:number}>={
  villas:{n:'Beach Villas',d:'Thatched villas around a pool.',cost:2e6},coral:{n:'Coral Resort',d:'A long hotel with a lagoon.',cost:12e6},
  skyline:{n:'Sunset Hotel',d:'A tall hotel over the sea.',cost:6e7},paradise:{n:'Paradise Island',d:'The grandest stay on the coast.',cost:3e8}};
 const resortLv=(k:string)=>(S.resort&&S.resort[k])||0, resortCost=(k:string)=>RESORTS[k].cost*(resortLv(k)+1);
-const resortPays=(k:string,l=resortLv(k))=>RESORTS[k].cost*l/14400*(1+.15*beautyLevel());
+const resortPays=(k:string,l=resortLv(k))=>RESORTS[k].cost*l/14400*(calOn('resort')?2:1)*(1+.15*beautyLevel());
 const resortIncome=()=>Object.keys(RESORTS).reduce((a,k)=>a+resortPays(k),0);
 
 const FRAN_BASE:Record<number,number>={2:5e6,3:2e7,4:8e7,5:3e8};

@@ -17,6 +17,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  cal: { d: number; done: number; until: number; boost: number; base: { trips: number; don: number }; w: number; wdone: number; wbase: { cars: number; exp: number; built: number; goal: number } };
   tax: { next: number; due: number; issued: number; good: number; paid: number; gave: number; srv?: number };
   rd: Record<string, number>; mkt: Record<string, number[]>; mktT: number; divT: number; port: Record<string, { q: number; cost: number }>; ad: { end: number; cool: number } | null; resort: Record<string, number>; fran: Record<string, number>; lux: Record<string, number>; hqs: { color?: string; logo?: string; flags?: number; lights?: number; garden?: number; statue?: number }; show: { k: string; end: number } | null; tender: { n: string; cap: number; till: number; end?: number; back?: number } | null; nextTender: number; trophy: string[]; rdSpent: number; mega: Record<string, number>;
   donated: number;
@@ -25,7 +26,7 @@ interface State {
   veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
   stock: Record<string, number>; press: Record<string, number>; autoSell: Record<string, boolean>; autoBuy: Record<string, boolean>;
   orders: { g: string; m: number; q: number; pay: number; left: number; total?: number }[];
-  stats: { up: number; sold: number }; daily: { day: string; streak: number }; dm: { day: string; list: { id: string; target: number; from: number }[]; prize: number; done: string[] } | null; week: { k: string; earned: number; sold: number; up: number; target: number; prize: number; done: string[] } | null; ach: string[]; hist: number[][]; tutDone: boolean;
+  stats: { up: number; sold: number; trips: number; cars: number; exp: number; built: number }; daily: { day: string; streak: number }; dm: { day: string; list: { id: string; target: number; from: number }[]; prize: number; done: string[] } | null; week: { k: string; earned: number; sold: number; up: number; target: number; prize: number; done: string[] } | null; ach: string[]; hist: number[][]; tutDone: boolean;
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };
