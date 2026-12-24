@@ -111,7 +111,7 @@ function coinBurst(at: XYZ | null, n = 6) {
 
 /* ---------- dust and smoke: soft puffs that rise, spread and drift with the wind ---------- */
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; r: number; grow: number; a: number; c: number[]; lift: number }
-const PUFFS = 420, puffCap = () => launchT >= 0 ? (HI() ? 420 : 190) : HI() ? 260 : 130; let puffs: Puff[] = [], puffMesh: any = null;
+const PUFFS = 420, puffCap = () => (autoQ() ? [1, .7, .4, .25][QL] : 1) * (launchT >= 0 ? (HI() ? 420 : 190) : HI() ? 260 : 130); let puffs: Puff[] = [], puffMesh: any = null;
 function puffPoints() {
   if (puffMesh) return;
   const g = new THREE.BufferGeometry;

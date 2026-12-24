@@ -212,5 +212,5 @@ HOOKS.push(dt => {
   globeSwitch();
   const land = exploreStep(); if (land) { sfx.big(); toast(`Discovered: ${MAPS[land].n}! Open Map`, 'good'); save(); if (ui && ui.v === 'map') redraw() }
   seaWait += dt; if (seaWait > .5) { seaWait = 0; raidNews(stepSea()); if (GL.on && ui && ui.v === 'map') { if (S.orders.length && !held) redraw() } }
-  const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall || !!(S.space.drop && S.space.drop.to.id); if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on && S.sea.raid) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
+  const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall || !!(S.space.drop && S.space.drop.to.id); if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { if (!stewOn()) sfx.no(); if (!GL.on && S.sea.raid && !minded('raid')) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
 });

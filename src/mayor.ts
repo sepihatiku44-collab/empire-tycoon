@@ -25,12 +25,17 @@ async function taxSync() {
     const { data, error } = await CLOUD.db().rpc('tax_sync', { worth: Math.round(netWorth()), donated: Math.round(S.donated || 0), local_due: Math.round(S.tax.due), local_next: Math.round(S.tax.next), local_paid: Math.round(S.tax.paid) });
     if (error) throw error;
     taxFrom(data); builtNote(before);
-    if (S.tax.due > had) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(S.tax.due)}. See ☰ → Mayor`) }
+    if (S.tax.due > had && !minded('tax')) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(S.tax.due)}. See ☰ → Mayor`) }
     save(); if (ui && ui.v === 'tax') redraw();
   } catch (e) { /* no connection: it asks again in a minute */ }
   taxBusy = false;
 }
 const paidNote = (before: number) => { sfx.coin(); if (!builtNote(before)) toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good'); save(); hud(); if (ui) render() };
+/* the steward's way of paying: no noise. True once the bill is gone */
+async function payQuiet() {
+  if (CLOUD.signedIn()) { const sum = Math.floor(Math.min(S.cash, Math.ceil(S.tax.due))); if (taxBusy || sum < 1) return false; taxBusy = true; S.cash -= sum; let ok = false; try { const { data, error } = await CLOUD.db().rpc('tax_pay', { amount: sum }); if (error) throw error; const had = civicLevel(); taxFrom(data); builtNote(had); ok = true } catch (e) { S.cash += sum } taxBusy = false; hud(); return ok }
+  if (CLOUD.db() || S.tax.srv) return false; return !!payTax(CLOCK.now());
+}
 async function payOnline(before: number) {
   const sum = Math.floor(Math.min(S.cash, Math.ceil(S.tax.due)));
   if (taxBusy || sum < 1) return;
@@ -63,7 +68,7 @@ HOOKS.push(dt => {
   /* while signed in only the server sends bills */
   const bill = CLOUD.db() || !CLOCK.ready ? 0 : taxStep(now), late = taxLate(now);
   if (bill) S.tax.srv = 0;
-  if (bill) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`); save() }
+  if (bill && minded('tax')) save(); else if (bill) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`); save() }
   else if (late && !wasLate) toast('Your tax is overdue: income is 25% lower', 'bad');
   wasLate = late; if (bill && ui && ui.v === 'tax') redraw();
 });

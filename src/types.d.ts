@@ -21,6 +21,7 @@ interface Standing { n: string; w: number; me?: number }
 /** Where a satellite comes down: a point on the globe, the nearest open island, and the building it hits, if any */
 interface Spot { m: number; u: number[]; id: string }
 interface State {
+  stew: { until: number; renew: number; on: Record<string, number>; log: { d: string; c: number }[]; spent: number };
   dock: number; tower: { lv: number; end: number }; mars: { st: number; end: number; got: Record<string, number> };
   exp: { known: number[]; trip: { m: number; from: number; at: number; end: number } | null };
   dis: { next: number; now: any; ins: number; lost: any[]; count: number; last: any };
@@ -44,7 +45,7 @@ interface State {
   space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; re?: number; big: Record<string, number>; fuel: Record<string, number[]>; fall: { k: string; i: number; left: number; to?: Spot } | null; drop: { k: string; left: number; to: Spot } | null; junk: { k: string; u: number[]; m: number; val: number; left: number; trip?: number }[]; rock: { k: string; i: number; left: number; total: number } | null; next: number; m: { k: SatKey; ready: number; cost: number; land?: boolean[] } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
-  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; shareCity?: boolean };
+  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; autoq?: boolean; shareCity?: boolean };
 }
 
 type V3 = import('three').Vector3;

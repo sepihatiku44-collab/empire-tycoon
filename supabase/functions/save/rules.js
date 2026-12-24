@@ -163,7 +163,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0, drop: null, junk: [] }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, stew: { until: 0, renew: 0, on: { tax: 1, fuel: 1, rock: 1, safe: 1, ins: 1, fix: 1, raid: 1, mine: 1, junk: 1 }, log: [], spent: 0 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0, drop: null, junk: [] }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -1607,6 +1607,63 @@ function stepSats(dt, luck = Math.random) {
     }
     return null;
 }
+/* ---------- the steward: paid by the day, does the chosen jobs, one at a time, never for more than a tenth of the cash ---------- */
+const stewOn = () => CLOCK.ready && S.stew.until > CLOCK.now();
+const stewWage = () => { const v = Math.max(2e4, netWorth() * 4e-4), p = 10 ** (Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
+function hireStew() { if (!CLOCK.ready || !pay(stewWage()))
+    return false; S.stew.until = Math.max(CLOCK.now(), S.stew.until) + 864e5; return true; }
+function stewNote(d, c) { S.stew.log.unshift({ d, c }); S.stew.log.length = Math.min(8, S.stew.log.length); S.stew.spent += c; }
+let fixAt = -1e9;
+function stewStep() {
+    if (!stewOn())
+        return null;
+    const j = S.stew.on, ok = (c) => c <= S.cash * .1, had = S.cash, done = (d, id) => { stewNote(d, Math.max(0, had - S.cash)); return { d, id }; }, n = S.dis.now, f = S.space.fall, r = S.sea.raid;
+    if (j.safe && n) {
+        if (n.fire) {
+            if (ok(douseCost()) && douse())
+                return done('Put out a fire', n.fire);
+        }
+        else if (!n.prep && n.k !== 'fire' && ok(prepCost()) && prepare())
+            return done('Secured buildings before a disaster');
+    }
+    if (j.raid && r && ok(r.ransom) && endRaid('pay'))
+        return done('Paid a ransom to pirates');
+    if (j.rock && S.space.rock && ok(dodgeCost()) && dodge())
+        return done('Moved a satellite away from a meteor');
+    if (j.fuel && f && ok(refuelCost(f.k, f.i)) && refuel(f.k, f.i))
+        return done('Saved a falling satellite');
+    if (j.rock && aimed() && ok(divertCost()) && divert())
+        return done('Pushed wreckage out to sea');
+    if (j.fuel)
+        for (const k in SATS)
+            for (let i = 0; i < birdCount(k); i++)
+                if (fuelLeft(k, i) < .25 && ok(refuelCost(k, i)) && refuel(k, i))
+                    return done('Refuelled a satellite');
+    if (j.ins && standing().length && !insured() && ok(insureCost()) && insure())
+        return done('Renewed the insurance');
+    if (j.fix && (S.t - fixAt > 60 || S.t < fixAt)) {
+        fixAt = S.t;
+        const c = repairTotal();
+        if (c && ok(c) && standing().some(i => (S.b[i].wear || 0) >= 5)) {
+            const k = repairAll();
+            if (k)
+                return done(`Repaired ${k} building${k > 1 ? 's' : ''}`);
+        }
+    }
+    if (j.mine && idleMines().length && ok(surveyAllCost())) {
+        const k = surveyAll();
+        if (k)
+            return done(`Sent ${k} survey crew${k > 1 ? 's' : ''}`);
+    }
+    if (j.junk && shipCount()) {
+        const i = S.space.junk.findIndex(q => q.trip === undefined);
+        if (i >= 0 && salvage(i))
+            return done('Sent a ship for wreckage');
+    }
+    return null;
+}
+/* is somebody already dealing with it? Then there is no need to shout */
+const minded = (k) => stewOn() && !!S.stew.on[k];
 const GUARD = (() => {
     const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
     const pos = (v) => typeof v === 'number' && v >= 0;

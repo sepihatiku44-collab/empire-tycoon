@@ -63,8 +63,7 @@ HOOKS.push(dt => {
   disWait += dt; if (disWait < .25) return; disWait = 0;
   for (const id of digStep()) { const b = S.b[id]; sfx.up(); toast(`${GRADES[b.dep.g][2]} deposit of ${GOODS[KINDS[b.k].out].n.toLowerCase()} found`, 'good'); if (ui && ui.v === 'bld') redraw() }
   if (launchT < 0) { const r = disStep(), n = S.dis.now;
-    if (r === 'warn') { sfx.no(); toast(`${DISASTERS[n.k].n} warning: ${MAPS[n.map].n}`, 'bad'); save(); if (ui && ui.v === 'dis') redraw() }
-    else if (r && r.start) { sfx.no(); toast(`Fire at ${KINDS[S.b[r.start].k].n.toLowerCase()}! Send the fire brigade`, 'bad'); if (n.map === W.id && !ui) goTo(PLOT[r.start].x, PLOT[r.start].z, Math.min(C.td, 110)); if (ui && ui.v === 'dis') redraw() }
+    if (r === 'warn') { if (!minded('safe')) sfx.no(); if (!minded('safe')) toast(`${DISASTERS[n.k].n} warning: ${MAPS[n.map].n}`, 'bad'); save(); if (ui && ui.v === 'dis') redraw() }
+    else if (r && r.start) { if (!minded('safe')) sfx.no(); if (!minded('safe')) toast(`Fire at ${KINDS[S.b[r.start].k].n.toLowerCase()}! Send the fire brigade`, 'bad'); if (n.map === W.id && !ui) goTo(PLOT[r.start].x, PLOT[r.start].z, Math.min(C.td, 110)); if (ui && ui.v === 'dis') redraw() }
     else if (r) strike(r) }
-  const n = S.dis.now; $('disc').hidden = !n; if (n) { put('disn', (n.fire ? 'Fire! Tap to put it out' : DISASTERS[n.k].n + ' warning')); put('dist', clock(n.at - S.t)) }
 });

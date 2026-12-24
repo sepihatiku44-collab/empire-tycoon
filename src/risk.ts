@@ -154,3 +154,25 @@ function stepSats(dt:number,luck=Math.random):SkyNews|null{
  else if(!s.next)s.next=S.t+1500+luck()*1500;
  else if(S.t>=s.next){s.next=S.t+2400+luck()*1800;const l=Object.keys(SATS).flatMap(k=>Array.from({length:birdCount(k)},(_,i)=>[k,i] as [string,number])),[k,i]=l[Math.floor(luck()*l.length)%l.length],total=ROCK_TIME+10*(s.sats.met||0);s.rock={k,i,left:total,total};return{t:'rock',k,i}}
  return null}
+
+/* ---------- the steward: paid by the day, does the chosen jobs, one at a time, never for more than a tenth of the cash ---------- */
+const stewOn=()=>CLOCK.ready&&S.stew.until>CLOCK.now();
+const stewWage=()=>{const v=Math.max(2e4,netWorth()*4e-4),p=10**(Math.floor(Math.log10(v))-1);return Math.round(v/p)*p};
+function hireStew(){if(!CLOCK.ready||!pay(stewWage()))return false;S.stew.until=Math.max(CLOCK.now(),S.stew.until)+864e5;return true}
+function stewNote(d:string,c:number){S.stew.log.unshift({d,c});S.stew.log.length=Math.min(8,S.stew.log.length);S.stew.spent+=c}
+let fixAt=-1e9;
+function stewStep():{d:string;id?:string}|null{
+ if(!stewOn())return null;const j=S.stew.on,ok=(c:number)=>c<=S.cash*.1,had=S.cash,done=(d:string,id?:string)=>{stewNote(d,Math.max(0,had-S.cash));return{d,id}},n=S.dis.now,f=S.space.fall,r=S.sea.raid;
+ if(j.safe&&n){if(n.fire){if(ok(douseCost())&&douse())return done('Put out a fire',n.fire)}else if(!n.prep&&n.k!=='fire'&&ok(prepCost())&&prepare())return done('Secured buildings before a disaster')}
+ if(j.raid&&r&&ok(r.ransom)&&endRaid('pay'))return done('Paid a ransom to pirates');
+ if(j.rock&&S.space.rock&&ok(dodgeCost())&&dodge())return done('Moved a satellite away from a meteor');
+ if(j.fuel&&f&&ok(refuelCost(f.k,f.i))&&refuel(f.k,f.i))return done('Saved a falling satellite');
+ if(j.rock&&aimed()&&ok(divertCost())&&divert())return done('Pushed wreckage out to sea');
+ if(j.fuel)for(const k in SATS)for(let i=0;i<birdCount(k);i++)if(fuelLeft(k,i)<.25&&ok(refuelCost(k,i))&&refuel(k,i))return done('Refuelled a satellite');
+ if(j.ins&&standing().length&&!insured()&&ok(insureCost())&&insure())return done('Renewed the insurance');
+ if(j.fix&&(S.t-fixAt>60||S.t<fixAt)){fixAt=S.t;const c=repairTotal();if(c&&ok(c)&&standing().some(i=>(S.b[i].wear||0)>=5)){const k=repairAll();if(k)return done(`Repaired ${k} building${k>1?'s':''}`)}}
+ if(j.mine&&idleMines().length&&ok(surveyAllCost())){const k=surveyAll();if(k)return done(`Sent ${k} survey crew${k>1?'s':''}`)}
+ if(j.junk&&shipCount()){const i=S.space.junk.findIndex(q=>q.trip===undefined);if(i>=0&&salvage(i))return done('Sent a ship for wreckage')}
+ return null}
+/* is somebody already dealing with it? Then there is no need to shout */
+const minded=(k:string)=>stewOn()&&!!S.stew.on[k];

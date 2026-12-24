@@ -186,11 +186,11 @@ HOOKS.push(dt => {
   if (scorch) { scorch.t -= dt; const p = PLOT[scorch.id], e: any = W.plots[scorch.id]; if (scorch.t < 0 || !e || !S.b[scorch.id]) scorch = null; else if (physOn() && Math.random() < dt * 14) puff(p.x + (Math.random() - .5) * 6, e.top * .8 + 1, p.z + (Math.random() - .5) * 6, { vy: 4, lift: 3, r: 1.4, grow: 2, life: 3, a: .5, c: SOOT }) }
   skyWait += dt; if (skyWait < .2) return; const watched = S.space.fall || S.space.rock, w0 = watched && BIRDS.find(q => q.id === watched.k + watched.i); if (w0) lastBird = w0.p.clone(); const e = stepSats(skyWait); skyWait = 0; if (!e) return;
   const n = SATS[e.k].n, name = n.toLowerCase(), city = S.space.drop && S.space.drop.to.id ? ` It is heading for ${MAPS[S.space.drop.to.m].n}!` : '';
-  if (e.t === 'rock') { sfx.no(); toast(`Meteor heading for a ${name}! Open Map`, 'bad') }
-  if (e.t === 'fall') { sfx.no(); toast(`${n} is out of fuel and falling! Open Map`, 'bad') }
+  if (e.t === 'rock' && !minded('rock')) { sfx.no(); toast(`Meteor heading for a ${name}! Open Map`, 'bad') }
+  if (e.t === 'fall' && !minded('fuel')) { sfx.no(); toast(`${n} is out of fuel and falling! Open Map`, 'bad') }
   if (e.t === 'miss') { sfx.coin(); toast('The meteor missed', 'good') }
   if (e.t === 'burn' || e.t === 'hit') { sfx.no(); toast(e.t === 'hit' ? `Hit! The ${name} is coming down.${city}` : `${n} burns up in the atmosphere.${city}`, 'bad'); hud(); if (GL.on) seeSpot(S.space.drop.to.u) }
-  if (e.t === 'sea') { toast('Wreckage is afloat. Send a ship to bring it in: open Map') }
+  if (e.t === 'sea' && !minded('junk')) { toast('Wreckage is afloat. Send a ship to bring it in: open Map') }
   if (e.t === 'salvage') { sfx.big(); toast(`Wreckage brought in: +${fmt(e.val)}`, 'good'); hud() }
   if (e.t === 'city') { const p = PLOT[e.id], here = p.map === W.id && !GL.on; sfx.no(); toast(`Wreckage hit your ${KINDS[S.b[e.id].k].n.toLowerCase()} on ${MAPS[p.map].n}. ${e.saved ? 'Insurance repaired most of it' : 'Tap it to repair'}`, 'bad'); hud();
     if (here) { thud(.5); bump(.5); const q: any = W.plots[e.id]; dustRing(p.x, p.z, p.size === 2 ? 15 : 7, 9); if (physOn()) for (let i = 0; i < 40; i++) puff(p.x + (Math.random() - .5) * 8, q.top * .8 + Math.random() * 3, p.z + (Math.random() - .5) * 8, { vx: (Math.random() - .5) * 14, vz: (Math.random() - .5) * 14, vy: 5 + Math.random() * 9, r: 1.8, grow: 2, life: 1.4, a: .9, c: i % 3 ? FLAME : SOOT }); scorch = { id: e.id, t: 14 }; if (!ui && !placing) goTo(p.x, p.z, Math.min(C.td, 120)) } }

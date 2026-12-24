@@ -42,7 +42,7 @@ function initWorld(canvas){
  }`}));water.position.y=-1.5;scene.add(water);
  {const p=[];for(let i=0;i<520;i++){const x=(Math.random()-.5)*240,y=Math.random()*90,z=(Math.random()-.5)*240;for(const o of[0,90])p.push(x,y+o,z,x+.5,y+o+3.2,z)}const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));rain=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#dcebf2',transparent:true,opacity:0,fog:false,depthWrite:false}));rain.frustumCulled=false;rain.visible=false;scene.add(rain)}
  applyQuality()}
-function applyQuality(){const hi=HI();U.rooms.value=S.set.saver?0:1;textureDetail(hi);R.setPixelRatio(Math.min(devicePixelRatio||1,S.set.saver?1:hi?2:1.5));const n=hi?4096:2048,sh=sun.shadow;if(sh.mapSize.x!==n){sh.mapSize.set(n,n);if(sh.map){sh.map.dispose();sh.map=null}}R.shadowMap.needsUpdate=true;resize()}
+function applyQuality(){const hi=HI();U.rooms.value=S.set.saver||autoQ()&&QL>1?0:1;textureDetail(hi);R.setPixelRatio(Math.min(devicePixelRatio||1,S.set.saver?1:hi?2:1.5,autoQ()?QCAP[QL]:9));const n=autoQ()&&QL>1?1024:hi?4096:2048,sh=sun.shadow;if(sh.mapSize.x!==n){sh.mapSize.set(n,n);if(sh.map){sh.map.dispose();sh.map=null}}R.shadowMap.needsUpdate=true;resize()}
 function resize(){const w=innerWidth,h=innerHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
 /* text signs */

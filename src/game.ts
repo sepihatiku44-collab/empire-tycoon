@@ -200,7 +200,7 @@ const ACT={
  city:m=>{sfx.tap();ui.a=m;render()},qty:v=>{sfx.tap();tradeQty=+v;render()},sellg:(m,g,f)=>{const q=sendGoods(+m,g,+f||1);if(q){sfx.coin();toast(`${num(q)} ${GOODS[g].n.toLowerCase()} sent to ${MAPS[m].n}`,'good');save()}else{toast(S.orders.length>=shipSlots()?'All shipments are busy':'Nothing to sell yet','bad');sfx.no()}render()},
  buyg:(m,g,f)=>{const q=buyGoods(+m,g,+f||1);if(q){sfx.tap();toast(`Bought ${num(q)} ${GOODS[g].n.toLowerCase()}`,'good');save()}else{toast(have(g)>=stockCap()?'Storage is full':'Not enough cash','bad');sfx.no()}render()},
  asell:g=>{sfx.tap();S.autoSell[g]=!S.autoSell[g];save();render()},abuy:g=>{sfx.tap();S.autoBuy[g]=!S.autoBuy[g];save();render()},
- set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi'||k==='saver')applyQuality();save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
+ set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi'||k==='saver'||k==='autoq'){applyQuality();resize()}save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
  csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),
  reset:()=>{CLOUD.wipe();const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a]');if(!b||(!ui&&b.closest('#panel')))return;/* a sheet that is sliding away takes no more taps */const[f,...a]=b.dataset.a.split('|');ACT[f](...a)});
@@ -247,18 +247,18 @@ function econ(){const cargoWas=JSON.stringify(S.cargo);const had=S.offers.map(o=
  const e=stepEvents();if(e){if(e==='end'){if(ui&&ui.v==='ev')close()}else{EVENTS[e].good?sfx.up():sfx.no();toast(EVENTS[e].n+'. '+EVENTS[e].d,EVENTS[e].good?'good':'bad')}if(ui&&['biz','bld'].includes(ui.v))redraw()}
  if(S.t-autoT>2.5||S.t<autoT){autoT=S.t;const id=A.auto();if(id){if(PLOT[id].map===S.map){rebuilt([id]);const p=PLOT[id];pop(new THREE.Vector3(p.x,8,p.z),'Level '+S.b[id].l)}if(ui&&(ui.v==='biz'||ui.a===id))redraw()}}}
 
-let last=0,acc=0,acc1=0,accS=0,accP=0,slow=0,nFrames=0;
+let last=0,acc=0,acc1=0,accS=0,accP=0;
 function frame(now){requestAnimationFrame(frame);
  if(S.set.saver&&now-last<1000/30-4)return;
  step(Math.min(3600*24,(now-last)/1e3));last=now}
 function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt));if(real>5){if(launchT>=0)endLaunch();const keep=report,v=awayPay(real);if(real>=60&&v>0){save();open('away')}else report=keep}else{tick(real,(u,v)=>{const at=payAt(u);pop(at,'+'+fmt(v));coinBurst(at)});for(const o of stepOrders(real)){sfx.coin();toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`,'good');save()}}}
- stepLaunch(dt);stepKeys(dt);if(!playing)C.tyaw+=dt*.04;stepCam(dt);stepJolt(dt);animate(dt);stepPops(dt);if(inOrbit())orbitStep(dt);else if(GL.on){globeStep(dt);if(GL.on)globeRender();else R.render(scene,cam)}else R.render(scene,cam);
+ watchSpeed(real);stepLaunch(dt);stepKeys(dt);if(!playing)C.tyaw+=dt*.04;stepCam(dt);stepJolt(dt);animate(dt);stepPops(dt);if(inOrbit())orbitStep(dt);else if(GL.on){globeStep(dt);if(GL.on)globeRender();else R.render(scene,cam)}else R.render(scene,cam);
  if(!playing)return;acc+=real;acc1+=real;accS+=real;accP+=real;
  if(acc>.2){acc=0;hud();goals();econ();chips();if(ui)refreshLive()}
  if(accP>1.1){accP=0;const l=Object.keys(S.b).filter(i=>PLOT[i].map===S.map);const earn=l.filter(i=>!isFactory(S.b[i].k)&&incOf(i)>0);if(earn.length){const id=earn[Math.random()*earn.length|0],e=W.plots[id];pop(new THREE.Vector3(e.p.x,e.top+1,e.p.z),'+'+fmt(incOf(id)))}}
  if(acc1>1){acc1=0;if(ui&&ui.v==='trade')redraw();arrows();if(ui&&ui.v==='board')redraw()}
  if(accS>10){accS=0;save()}
- if(real<1&&!S.set.saver){slow+=real;if(++nFrames===120){if(slow/120>.036){if(R.getPixelRatio()>1){R.setPixelRatio(Math.max(1,R.getPixelRatio()-.35));resize()}}nFrames=0;slow=0}}}
+ }
 addEventListener('resize',()=>{resize();frameInset()});
 const leave=()=>{if(playing){save();CLOUD.push(true)}};addEventListener('pagehide',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 
