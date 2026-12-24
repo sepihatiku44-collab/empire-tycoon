@@ -4,7 +4,34 @@ const earning=()=>bizIncome()+logiIncome();
 /* daily gift: grows for seven days in a row */
 const giftReady=()=>S.daily.day!==dayKey();
 const nextStreak=()=>S.daily.day===dayKey(new Date(Date.now()-864e5))?S.daily.streak+1:1;
-const giftFor=n=>{const d=Math.min(n,7);return Math.round(Math.max(2000*d,earning()*60*d))};
+/* seven gifts in turn: cash grows with the day and your income, some days bring something else */
+const GIFT_DAYS:{icon:string;label:string;cash:number;extra?:'ad'|'van'|'shares'}[]=[
+ {icon:'💵',label:'Cash',cash:1},{icon:'💵',label:'Cash',cash:2},{icon:'📣',label:'3× advert',cash:0,extra:'ad'},{icon:'💰',label:'Big cash',cash:5},
+ {icon:'📈',label:'50 shares',cash:0,extra:'shares'},{icon:'🚐',label:'Free van',cash:0,extra:'van'},{icon:'🎁',label:'Chest',cash:15,extra:'ad'}];
+const cycleDay=(n:number)=>(n-1)%7+1;
+const plainIncome=()=>earning()/(adOn()?3:1);
+const cashFor=(units:number)=>Math.round(Math.max(2000*units,plainIncome()*60*units));
+/* a gift you cannot use (no free garage space, shares already full) turns into cash */
+const giftIs=(n:number)=>{const g=GIFT_DAYS[cycleDay(n)-1];if(g.extra==='van'&&vehCount()>=slots.veh())return{...g,icon:'💵',label:'Cash',cash:6,extra:undefined};if(g.extra==='shares'&&sharesHeld('titan')+50>SHARE_CAP)return{...g,icon:'💵',label:'Cash',cash:5,extra:undefined};return g};
+function freeAdvert(){S.ad={end:Math.max(S.t,S.ad?S.ad.end:0)+120,cool:S.ad?S.ad.cool:0}}
+const prize=(v:number,why:string)=>{S.cash+=v;sfx.up();toast(`${why}: +${fmt(v)}`,'good')};
+const giftText=(n:number)=>{const g=giftIs(n);return[g.cash?fmt(cashFor(g.cash)):'',g.extra==='ad'?'3× income for 2 minutes':g.extra==='van'?'a delivery van':g.extra==='shares'?'50 Titan shares':''].filter(Boolean).join(' + ')};
+/* three missions a day. Which ones depends on what you are able to do */
+const DAILY:Record<string,{text:(n:number)=>string;value:()=>number;target:()=>number;can:()=>boolean}>={
+ earn:{text:n=>`Earn ${fmt(n)}`,value:()=>S.earned,target:()=>nice(Math.max(1e4,plainIncome()*600)),can:()=>true},
+ up:{text:n=>`Upgrade buildings ${n} times`,value:()=>S.stats.up,target:()=>5,can:()=>Object.values(S.b).reduce((a,b)=>a+5-b.l,0)>=5},
+ sold:{text:n=>`Sell ${n} goods by shipment`,value:()=>S.stats.sold,target:()=>100,can:()=>Object.values(S.b).some(b=>isFactory(b.k))},
+ won:{text:()=>'Finish a contract',value:()=>S.won,target:()=>1,can:()=>fleetRate()>0},
+ time:{text:n=>`Play for ${n/60} minutes`,value:()=>S.t,target:()=>600,can:()=>true}};
+function today(){if(!S.dm||S.dm.day!==dayKey()){const pool=['up','sold','won'].filter(k=>DAILY[k].can()),start=new Date().getDate()%Math.max(1,pool.length),ids=['earn',...pool.slice(start),...pool.slice(0,start),'time'].slice(0,3);
+  S.dm={day:dayKey(),list:ids.map(id=>({id,target:DAILY[id].target(),from:DAILY[id].value()})),prize:Math.round(Math.max(1e4,plainIncome()*300)),done:[]}}return S.dm}
+const progress=(m:{id:string;target:number;from:number})=>Math.max(0,Math.min(m.target,DAILY[m.id].value()-m.from));
+const claimable=()=>{const d=today();return d.list.some(m=>!d.done.includes(m.id)&&progress(m)>=m.target)||(!d.done.includes('all')&&d.list.every(m=>d.done.includes(m.id)))};
+function dailyPage(bar:(v:number,m:number)=>string){const ready=giftReady(),n=ready?nextStreak():S.daily.streak,day=cycleDay(Math.max(1,n)),d=today();
+ const cells=GIFT_DAYS.map((_,i)=>{const at=i+1,got=at<day||(at===day&&!ready),g=giftIs(n-day+at);return`<div class="day ${at===day&&ready?'now':''} ${got?'got':''} ${at===7?'chest':''}"><small>Day ${at}</small><span aria-hidden="true">${got?'✓':g.icon}</span><small>${g.cash&&at!==7?fmt(cashFor(g.cash)):g.label}</small></div>`}).join('');
+ const rows=d.list.map(m=>{const v=progress(m),done=d.done.includes(m.id);return`<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id==='earn'?`${fmt(v)} of ${fmt(m.target)}`:m.id==='time'?`${Math.floor(v/60)} of ${m.target/60} minutes`:`${Math.floor(v)} of ${m.target}`}</p>${bar(v,m.target)}<div class="act">${done?'<span class="note">Collected ✓</span>':v>=m.target?`<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>`:`<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`}).join('');
+ const count=d.list.filter(m=>d.done.includes(m.id)).length;
+ return{s:`Day ${n} of your streak`,h:`<div class="cal">${cells}</div><div class="box good"><h3>${ready?'Today’s gift':'Gift collected'}</h3><p>${ready?giftText(n):`Come back tomorrow for: ${giftText(n+1)}`}</p>${ready?'<div class="act"><button class="b" data-a="gift">Collect gift</button></div>':''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all')?'good':''}"><h3>All three bonus</h3><p>${fmt(d.prize*2)} + 3× income for 2 minutes</p><div class="act">${d.done.includes('all')?'<span class="note">Collected ✓</span>':count===3?'<button class="b" data-a="dclaim|all">Collect bonus</button>':`<span class="note">${count} of 3 done</span>`}</div></div>`}}
 /* weekly missions reset on Monday; targets are fixed when the week starts */
 const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d)};
 function week(){if(!S.week||S.week.k!==weekKey()){const i=earning();S.week={k:weekKey(),earned:S.earned,sold:S.stats.sold,up:S.stats.up,target:Math.round(Math.max(5e4,i*3600)),prize:Math.round(Math.max(2e4,i*600)),done:[]}}return S.week}
@@ -22,11 +49,11 @@ function chart(title,i){const h=S.hist,max=Math.max(1,...h.map(p=>p[i]));
  const pts=h.map((p,n)=>`${(n/(h.length-1)*300).toFixed(1)},${(96-p[i]/max*90).toFixed(1)}`).join(' ');
  return`<h3 class="sec">${title}</h3><p class="note" style="margin:0">Now ${fmt(h[h.length-1][i])} · highest ${fmt(max)}</p><svg viewBox="0 0 300 100" role="img" aria-label="${title} over time" style="width:100%;height:auto;background:var(--tint);border-radius:12px"><polyline points="${pts}" fill="none" stroke="#0b7d47" stroke-width="2.5" stroke-linejoin="round"/></svg>`}
 
-Object.assign(V,{rewards(){const tab=ui.k||(ui.k='Daily'),tabs=`<div class="tabs">${['Daily','Missions','Awards','Stats'].map(x=>`<button data-a="pick|${x}" aria-pressed="${x===tab}">${x}</button>`).join('')}</div>`;
+Object.assign(V,{rewards(){const tab=ui.k||(ui.k='Daily'),tabs=`<div class="tabs">${['Daily','Weekly','Awards','Stats'].map(x=>`<button data-a="pick|${x}" aria-pressed="${x===tab}">${x}</button>`).join('')}</div>`;
  const bar=(v,m)=>`<i class="bar" style="display:block"><i style="width:${Math.min(100,v/m*100)}%"></i></i>`;
  let h=tabs,s='';
- if(tab==='Daily'){const n=giftReady()?nextStreak():S.daily.streak;s=`Day ${n} of your streak`;h+=`<div class="box good"><h3>Daily gift</h3><p>Come back each day. The gift grows for seven days.</p><div class="act">${giftReady()?`<button class="b" data-a="gift">Collect ${fmt(giftFor(n))}</button>`:'<button class="b off" data-a="say|Come back tomorrow">Collected today</button>'}</div></div>`}
- if(tab==='Missions'){const w=week();s='New missions every Monday';h+=missions().map(([id,name,v,m])=>`<div class="box"><h3>${name}</h3><p>${id==='earn'?fmt(Math.min(v,m)):Math.floor(Math.min(v,m))} of ${id==='earn'?fmt(m):m}</p>${bar(v,m)}<div class="act">${w.done.includes(id)?'<span class="note">Collected</span>':v>=m?`<button class="b" data-a="mission|${id}">Collect ${fmt(w.prize)}</button>`:`<span class="note">Prize ${fmt(w.prize)}</span>`}</div></div>`).join('')}
+ if(tab==='Daily'){const d=dailyPage(bar);s=d.s;h+=d.h}
+ if(tab==='Weekly'){const w=week();s='New missions every Monday';h+=missions().map(([id,name,v,m])=>`<div class="box"><h3>${name}</h3><p>${id==='earn'?fmt(Math.min(v,m)):Math.floor(Math.min(v,m))} of ${id==='earn'?fmt(m):m}</p>${bar(v,m)}<div class="act">${w.done.includes(id)?'<span class="note">Collected</span>':v>=m?`<button class="b" data-a="mission|${id}">Collect ${fmt(w.prize)}</button>`:`<span class="note">Prize ${fmt(w.prize)}</span>`}</div></div>`).join('')}
  if(tab==='Awards'){s=`${S.ach.length} of ${AWARDS.length} earned`;h+=AWARDS.map(([id,n,_,v])=>`<div class="row"><span class="n">${S.ach.includes(id)?'★':'☆'}</span><span>${n}</span><b class="num">${fmt(v)}</b></div>`).join('')}
  if(tab==='Stats'){s='While you play';h+=`<div class="st"><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div><div>Goods shipped<b class="num">${num(S.stats.sold)}</b></div><div>Upgrades<b class="num">${S.stats.up}</b></div><div>Buildings<b class="num">${Object.keys(S.b).length}</b></div></div>`+chart('Income per second',0)+chart('Net worth',1)}
  return{t:'Rewards',s,h}}});
@@ -54,7 +81,10 @@ function showTut(){const on=playing&&!S.tutDone&&!ui&&!placing&&launchT<0;tut.hi
 
 const up=A.up;A.up=id=>{const ok=up(id);if(ok)S.stats.up++;return ok};
 Object.assign(ACT,{
- gift:()=>{if(!giftReady())return;const n=nextStreak(),v=giftFor(n);S.daily={day:dayKey(),streak:n};give(v,'Daily gift');save();render()},
+ gift:()=>{if(!giftReady())return;const n=nextStreak(),g=giftIs(n),text=giftText(n),v=g.cash?cashFor(g.cash):0;S.daily={day:dayKey(),streak:n};
+  if(g.extra==='ad')freeAdvert();if(g.extra==='van'){S.veh.van++;buildUnits()}if(g.extra==='shares'){const o=S.port.titan||{q:0,cost:0};S.port={...S.port,titan:{q:o.q+50,cost:o.cost}}}
+  S.cash+=v;/* gifts do not count towards the earning missions */sfx.big();toast(`Daily gift: ${text}`,'good');save();hud();render()},
+ dclaim:id=>{const d=today();if(d.done.includes(id))return;if(id==='all'){if(!d.list.every(m=>d.done.includes(m.id)))return;d.done.push(id);freeAdvert();prize(d.prize*2,'All missions done')}else{const m=d.list.find(m=>m.id===id);if(!m||progress(m)<m.target)return;d.done.push(id);prize(d.prize,'Mission done')}save();hud();render()},
  mission:id=>{const w=week(),m=missions().find(m=>m[0]===id);if(!m||w.done.includes(id)||m[2]<m[3])return;w.done.push(id);give(w.prize,'Mission done');save();render()},
  jump:k=>{sfx.tap();jump(k)},
  tutnext:()=>{sfx.tap();tutStep++;showTut()},tutskip:()=>{sfx.tap();S.tutDone=true;save();showTut();goalUI()},
@@ -67,7 +97,10 @@ HOOKS.push(dt=>{
  if(tick30>=30){tick30=0;S.hist.push([Math.round(earning()),Math.round(netWorth())]);if(S.hist.length>60)S.hist.shift();if(ui&&ui.v==='rewards'&&ui.k==='Stats')redraw()}
  if(tick1<1)return;tick1=0;week();
  for(const[id,n,test,v]of AWARDS)if(!S.ach.includes(id)&&test()){S.ach.push(id);give(v,'Award, '+n.toLowerCase());save();break}
- $('giftdot').hidden=!giftReady()});
+ $('giftdot').hidden=!(giftReady()||claimable());
+ /* once a day the gift comes to you, after the welcome-back summary has been closed */
+ if(giftReady()&&S.tutDone&&!ui&&!placing&&launchT<0&&popped!==dayKey()){popped=dayKey();open('rewards',undefined,'Daily')}});
+let popped='';
 
 /* ---------- music and ambient sound, all made on the spot ---------- */
 let amb:{wave:GainNode;music:GainNode}=null,beat=0,nextNote=0,wasIn=0;
@@ -138,7 +171,7 @@ if('serviceWorker' in navigator&&(location.hostname.endsWith('.github.io')||loca
 const bizSwitch=(on:string)=>`<div class="tabs">${[['go|biz','Buildings',on==='biz'],['lg|Fleet','Fleet',on==='Fleet'],['lg|Contracts','Contracts',on==='Contracts']].map(([a,l,p])=>`<button data-a="${a}" aria-pressed="${p}">${l}${l==='Contracts'&&newOffers()?'<i class="newdot" aria-label="new offers"></i>':''}</button>`).join('')}</div>`;
 for(const v of['biz','logi']){const page=V[v];V[v]=(a?:any)=>{const r=page(a);r.h=bizSwitch(v==='logi'?ui.k:v)+r.h;return r}}
 (V as any).menu=()=>{const row=(v,icon,name,hint,dot?)=>`<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span>${dot?'<i class="dot"></i>':''}</button>`;
- return{t:'Menu',s:esc(S.name),h:`<div class="menu">${row('rewards','gift','Rewards',giftReady()?'Your daily gift is ready':'Gifts, missions, awards and stats',giftReady())}${row('board','cup','Leaderboard','Rivals and real players')}${row('set','gear','Settings','Name, graphics, sound and account')}</div>`}};
+ return{t:'Menu',s:esc(S.name),h:`<div class="menu">${row('rewards','gift','Rewards',giftReady()?'Your daily gift is ready':claimable()?'A mission prize is waiting':'Gifts, missions, awards and stats',giftReady()||claimable())}${row('board','cup','Leaderboard','Rivals and real players')}${row('set','gear','Settings','Name, graphics, sound and account')}</div>`}};
 Object.assign(ACT,{go:v=>{sfx.tap();open(v)}});
 
 /* ---------- City Foundation ---------- */

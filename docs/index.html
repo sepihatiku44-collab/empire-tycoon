@@ -69,7 +69,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 .b{background:var(--go);color:#fff;padding:8px 16px;line-height:1.2}.b:hover{filter:brightness(1.1)}.b.off{background:#dbe5e2;color:#4c646a}.b.alt{background:var(--tint);color:var(--ink)}.b.red{background:var(--red);color:#fff}.b small{display:block;font-size:13px;font-weight:400}
 .tabs{display:flex;gap:4px;background:var(--tint);border-radius:14px;padding:4px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}.tabs button{flex:1 0 auto;background:none;font-size:14px;padding:0 4px}.tabs button[aria-pressed=true]{background:var(--pine);color:#fff}
 .it{display:grid;grid-template-columns:88px 1fr;gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;border-radius:14px;padding:8px;border:2px solid transparent;font-weight:400;border-bottom:2px solid var(--tint)}.it.on{border-color:var(--go);background:#eefaf2}button.it:hover{background:var(--tint)}
-.mode{background:var(--tint);border-radius:14px;padding:6px 10px;margin-bottom:10px;display:grid;gap:8px}.mode .modehead{display:flex;align-items:center;gap:10px;background:none;text-align:left;width:100%;min-height:52px;padding:0}.modehead span{flex:1}.modehead b{font-size:17px}.modehead small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.modehead i{font-style:normal;font-size:11px;color:var(--soft)}.cargoline{display:flex;align-items:center;gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}.cargoline>span{flex:1}.cargoline .b{min-height:36px;height:36px;font-size:13px}.mode .chips button{background:#fff}.mode .chips button[aria-pressed=true]{background:var(--pine)}.veh{display:grid;grid-template-columns:56px 1fr 122px;gap:8px;align-items:center;background:#fff;border-radius:12px;padding:8px}.veh img{width:56px;height:44px;border-radius:8px;object-fit:cover}.veh h4{font-size:14px;line-height:1.2}.veh p{font-size:12px;color:var(--soft);line-height:1.35}.veh p b{color:var(--go)}.vbuy{display:grid;gap:4px;text-align:center}.vbuy .b{font-size:13px;min-height:38px;height:auto;padding:4px 6px;line-height:1.2}.newdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:2px}
+.cal{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.day{background:var(--tint);border-radius:12px;padding:6px 2px;text-align:center;border:2px solid transparent;display:grid;gap:2px}.day small{font-size:11px;color:var(--soft);line-height:1.2}.day span{font-size:22px;line-height:1.2}.day.now{border-color:var(--go);background:#e0f5e8}.day.got{opacity:.6}.day.chest{grid-column:span 2;background:#fff2c4}.day.chest.now{background:#ffe58a}.mode{background:var(--tint);border-radius:14px;padding:6px 10px;margin-bottom:10px;display:grid;gap:8px}.mode .modehead{display:flex;align-items:center;gap:10px;background:none;text-align:left;width:100%;min-height:52px;padding:0}.modehead span{flex:1}.modehead b{font-size:17px}.modehead small{display:block;font-weight:400;font-size:13px;color:var(--soft)}.modehead i{font-style:normal;font-size:11px;color:var(--soft)}.cargoline{display:flex;align-items:center;gap:8px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}.cargoline>span{flex:1}.cargoline .b{min-height:36px;height:36px;font-size:13px}.mode .chips button{background:#fff}.mode .chips button[aria-pressed=true]{background:var(--pine)}.veh{display:grid;grid-template-columns:56px 1fr 122px;gap:8px;align-items:center;background:#fff;border-radius:12px;padding:8px}.veh img{width:56px;height:44px;border-radius:8px;object-fit:cover}.veh h4{font-size:14px;line-height:1.2}.veh p{font-size:12px;color:var(--soft);line-height:1.35}.veh p b{color:var(--go)}.vbuy{display:grid;gap:4px;text-align:center}.vbuy .b{font-size:13px;min-height:38px;height:auto;padding:4px 6px;line-height:1.2}.newdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:2px}
 .it img{width:88px;height:66px;border-radius:10px;object-fit:cover;display:block}.it.no img{filter:grayscale(1);opacity:.6}.it h3{font-size:16px;font-weight:600;line-height:1.2}.it p{font-size:14px;color:var(--soft);line-height:1.35}.it p b{color:var(--ink)}.it p .g{color:var(--go);font-weight:600}.it .act{grid-column:1/-1;display:flex;gap:8px;padding-top:4px}.it .act button{flex:1}
 .st{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:14px;overflow:hidden;margin:12px 0}.st div{background:var(--tint);padding:9px 12px;font-size:14px;color:var(--soft)}.st b{display:block;font-size:19px;color:var(--ink);line-height:1.2}
 .hero{width:100%;aspect-ratio:16/8;object-fit:cover;border-radius:14px;display:block}
@@ -245,7 +245,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -4528,7 +4528,45 @@ const earning = () => bizIncome() + logiIncome();
 /* daily gift: grows for seven days in a row */
 const giftReady = () => S.daily.day !== dayKey();
 const nextStreak = () => S.daily.day === dayKey(new Date(Date.now() - 864e5)) ? S.daily.streak + 1 : 1;
-const giftFor = n => { const d = Math.min(n, 7); return Math.round(Math.max(2000 * d, earning() * 60 * d)); };
+/* seven gifts in turn: cash grows with the day and your income, some days bring something else */
+const GIFT_DAYS = [
+    { icon: '💵', label: 'Cash', cash: 1 }, { icon: '💵', label: 'Cash', cash: 2 }, { icon: '📣', label: '3× advert', cash: 0, extra: 'ad' }, { icon: '💰', label: 'Big cash', cash: 5 },
+    { icon: '📈', label: '50 shares', cash: 0, extra: 'shares' }, { icon: '🚐', label: 'Free van', cash: 0, extra: 'van' }, { icon: '🎁', label: 'Chest', cash: 15, extra: 'ad' }
+];
+const cycleDay = (n) => (n - 1) % 7 + 1;
+const plainIncome = () => earning() / (adOn() ? 3 : 1);
+const cashFor = (units) => Math.round(Math.max(2000 * units, plainIncome() * 60 * units));
+/* a gift you cannot use (no free garage space, shares already full) turns into cash */
+const giftIs = (n) => { const g = GIFT_DAYS[cycleDay(n) - 1]; if (g.extra === 'van' && vehCount() >= slots.veh())
+    return { ...g, icon: '💵', label: 'Cash', cash: 6, extra: undefined }; if (g.extra === 'shares' && sharesHeld('titan') + 50 > SHARE_CAP)
+    return { ...g, icon: '💵', label: 'Cash', cash: 5, extra: undefined }; return g; };
+function freeAdvert() { S.ad = { end: Math.max(S.t, S.ad ? S.ad.end : 0) + 120, cool: S.ad ? S.ad.cool : 0 }; }
+const prize = (v, why) => { S.cash += v; sfx.up(); toast(`${why}: +${fmt(v)}`, 'good'); };
+const giftText = (n) => { const g = giftIs(n); return [g.cash ? fmt(cashFor(g.cash)) : '', g.extra === 'ad' ? '3× income for 2 minutes' : g.extra === 'van' ? 'a delivery van' : g.extra === 'shares' ? '50 Titan shares' : ''].filter(Boolean).join(' + '); };
+/* three missions a day. Which ones depends on what you are able to do */
+const DAILY = {
+    earn: { text: n => `Earn ${fmt(n)}`, value: () => S.earned, target: () => nice(Math.max(1e4, plainIncome() * 600)), can: () => true },
+    up: { text: n => `Upgrade buildings ${n} times`, value: () => S.stats.up, target: () => 5, can: () => Object.values(S.b).reduce((a, b) => a + 5 - b.l, 0) >= 5 },
+    sold: { text: n => `Sell ${n} goods by shipment`, value: () => S.stats.sold, target: () => 100, can: () => Object.values(S.b).some(b => isFactory(b.k)) },
+    won: { text: () => 'Finish a contract', value: () => S.won, target: () => 1, can: () => fleetRate() > 0 },
+    time: { text: n => `Play for ${n / 60} minutes`, value: () => S.t, target: () => 600, can: () => true }
+};
+function today() {
+    if (!S.dm || S.dm.day !== dayKey()) {
+        const pool = ['up', 'sold', 'won'].filter(k => DAILY[k].can()), start = new Date().getDate() % Math.max(1, pool.length), ids = ['earn', ...pool.slice(start), ...pool.slice(0, start), 'time'].slice(0, 3);
+        S.dm = { day: dayKey(), list: ids.map(id => ({ id, target: DAILY[id].target(), from: DAILY[id].value() })), prize: Math.round(Math.max(1e4, plainIncome() * 300)), done: [] };
+    }
+    return S.dm;
+}
+const progress = (m) => Math.max(0, Math.min(m.target, DAILY[m.id].value() - m.from));
+const claimable = () => { const d = today(); return d.list.some(m => !d.done.includes(m.id) && progress(m) >= m.target) || (!d.done.includes('all') && d.list.every(m => d.done.includes(m.id))); };
+function dailyPage(bar) {
+    const ready = giftReady(), n = ready ? nextStreak() : S.daily.streak, day = cycleDay(Math.max(1, n)), d = today();
+    const cells = GIFT_DAYS.map((_, i) => { const at = i + 1, got = at < day || (at === day && !ready), g = giftIs(n - day + at); return `<div class="day ${at === day && ready ? 'now' : ''} ${got ? 'got' : ''} ${at === 7 ? 'chest' : ''}"><small>Day ${at}</small><span aria-hidden="true">${got ? '✓' : g.icon}</span><small>${g.cash && at !== 7 ? fmt(cashFor(g.cash)) : g.label}</small></div>`; }).join('');
+    const rows = d.list.map(m => { const v = progress(m), done = d.done.includes(m.id); return `<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id === 'earn' ? `${fmt(v)} of ${fmt(m.target)}` : m.id === 'time' ? `${Math.floor(v / 60)} of ${m.target / 60} minutes` : `${Math.floor(v)} of ${m.target}`}</p>${bar(v, m.target)}<div class="act">${done ? '<span class="note">Collected ✓</span>' : v >= m.target ? `<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>` : `<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`; }).join('');
+    const count = d.list.filter(m => d.done.includes(m.id)).length;
+    return { s: `Day ${n} of your streak`, h: `<div class="cal">${cells}</div><div class="box good"><h3>${ready ? 'Today’s gift' : 'Gift collected'}</h3><p>${ready ? giftText(n) : `Come back tomorrow for: ${giftText(n + 1)}`}</p>${ready ? '<div class="act"><button class="b" data-a="gift">Collect gift</button></div>' : ''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all') ? 'good' : ''}"><h3>All three bonus</h3><p>${fmt(d.prize * 2)} + 3× income for 2 minutes</p><div class="act">${d.done.includes('all') ? '<span class="note">Collected ✓</span>' : count === 3 ? '<button class="b" data-a="dclaim|all">Collect bonus</button>' : `<span class="note">${count} of 3 done</span>`}</div></div>` };
+}
 /* weekly missions reset on Monday; targets are fixed when the week starts */
 const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); };
 function week() { if (!S.week || S.week.k !== weekKey()) {
@@ -4552,15 +4590,15 @@ function chart(title, i) {
     return `<h3 class="sec">${title}</h3><p class="note" style="margin:0">Now ${fmt(h[h.length - 1][i])} · highest ${fmt(max)}</p><svg viewBox="0 0 300 100" role="img" aria-label="${title} over time" style="width:100%;height:auto;background:var(--tint);border-radius:12px"><polyline points="${pts}" fill="none" stroke="#0b7d47" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 }
 Object.assign(V, { rewards() {
-        const tab = ui.k || (ui.k = 'Daily'), tabs = `<div class="tabs">${['Daily', 'Missions', 'Awards', 'Stats'].map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
+        const tab = ui.k || (ui.k = 'Daily'), tabs = `<div class="tabs">${['Daily', 'Weekly', 'Awards', 'Stats'].map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
         const bar = (v, m) => `<i class="bar" style="display:block"><i style="width:${Math.min(100, v / m * 100)}%"></i></i>`;
         let h = tabs, s = '';
         if (tab === 'Daily') {
-            const n = giftReady() ? nextStreak() : S.daily.streak;
-            s = `Day ${n} of your streak`;
-            h += `<div class="box good"><h3>Daily gift</h3><p>Come back each day. The gift grows for seven days.</p><div class="act">${giftReady() ? `<button class="b" data-a="gift">Collect ${fmt(giftFor(n))}</button>` : '<button class="b off" data-a="say|Come back tomorrow">Collected today</button>'}</div></div>`;
+            const d = dailyPage(bar);
+            s = d.s;
+            h += d.h;
         }
-        if (tab === 'Missions') {
+        if (tab === 'Weekly') {
             const w = week();
             s = 'New missions every Monday';
             h += missions().map(([id, name, v, m]) => `<div class="box"><h3>${name}</h3><p>${id === 'earn' ? fmt(Math.min(v, m)) : Math.floor(Math.min(v, m))} of ${id === 'earn' ? fmt(m) : m}</p>${bar(v, m)}<div class="act">${w.done.includes(id) ? '<span class="note">Collected</span>' : v >= m ? `<button class="b" data-a="mission|${id}">Collect ${fmt(w.prize)}</button>` : `<span class="note">Prize ${fmt(w.prize)}</span>`}</div></div>`).join('');
@@ -4634,8 +4672,43 @@ const up = A.up;
 A.up = id => { const ok = up(id); if (ok)
     S.stats.up++; return ok; };
 Object.assign(ACT, {
-    gift: () => { if (!giftReady())
-        return; const n = nextStreak(), v = giftFor(n); S.daily = { day: dayKey(), streak: n }; give(v, 'Daily gift'); save(); render(); },
+    gift: () => {
+        if (!giftReady())
+            return;
+        const n = nextStreak(), g = giftIs(n), text = giftText(n), v = g.cash ? cashFor(g.cash) : 0;
+        S.daily = { day: dayKey(), streak: n };
+        if (g.extra === 'ad')
+            freeAdvert();
+        if (g.extra === 'van') {
+            S.veh.van++;
+            buildUnits();
+        }
+        if (g.extra === 'shares') {
+            const o = S.port.titan || { q: 0, cost: 0 };
+            S.port = { ...S.port, titan: { q: o.q + 50, cost: o.cost } };
+        }
+        S.cash += v; /* gifts do not count towards the earning missions */
+        sfx.big();
+        toast(`Daily gift: ${text}`, 'good');
+        save();
+        hud();
+        render();
+    },
+    dclaim: id => { const d = today(); if (d.done.includes(id))
+        return; if (id === 'all') {
+        if (!d.list.every(m => d.done.includes(m.id)))
+            return;
+        d.done.push(id);
+        freeAdvert();
+        prize(d.prize * 2, 'All missions done');
+    }
+    else {
+        const m = d.list.find(m => m.id === id);
+        if (!m || progress(m) < m.target)
+            return;
+        d.done.push(id);
+        prize(d.prize, 'Mission done');
+    } save(); hud(); render(); },
     mission: id => { const w = week(), m = missions().find(m => m[0] === id); if (!m || w.done.includes(id) || m[2] < m[3])
         return; w.done.push(id); give(w.prize, 'Mission done'); save(); render(); },
     jump: k => { sfx.tap(); jump(k); },
@@ -4671,8 +4744,14 @@ HOOKS.push(dt => {
             save();
             break;
         }
-    $('giftdot').hidden = !giftReady();
+    $('giftdot').hidden = !(giftReady() || claimable());
+    /* once a day the gift comes to you, after the welcome-back summary has been closed */
+    if (giftReady() && S.tutDone && !ui && !placing && launchT < 0 && popped !== dayKey()) {
+        popped = dayKey();
+        open('rewards', undefined, 'Daily');
+    }
 });
+let popped = '';
 /* ---------- music and ambient sound, all made on the spot ---------- */
 let amb = null, beat = 0, nextNote = 0, wasIn = 0;
 function startAudio() {
@@ -4868,7 +4947,7 @@ for (const v of ['biz', 'logi']) {
 }
 V.menu = () => {
     const row = (v, icon, name, hint, dot) => `<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span>${dot ? '<i class="dot"></i>' : ''}</button>`;
-    return { t: 'Menu', s: esc(S.name), h: `<div class="menu">${row('rewards', 'gift', 'Rewards', giftReady() ? 'Your daily gift is ready' : 'Gifts, missions, awards and stats', giftReady())}${row('board', 'cup', 'Leaderboard', 'Rivals and real players')}${row('set', 'gear', 'Settings', 'Name, graphics, sound and account')}</div>` };
+    return { t: 'Menu', s: esc(S.name), h: `<div class="menu">${row('rewards', 'gift', 'Rewards', giftReady() ? 'Your daily gift is ready' : claimable() ? 'A mission prize is waiting' : 'Gifts, missions, awards and stats', giftReady() || claimable())}${row('board', 'cup', 'Leaderboard', 'Rivals and real players')}${row('set', 'gear', 'Settings', 'Name, graphics, sound and account')}</div>` };
 };
 Object.assign(ACT, { go: v => { sfx.tap(); open(v); } });
 /* ---------- City Foundation ---------- */
