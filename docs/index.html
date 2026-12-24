@@ -1350,7 +1350,8 @@ const MAT = {
     light: patch(flat({ emissive: '#ffffff', emissiveIntensity: 0 }), 'light', '#include <color_fragment>', { emissive: 'vColor.rgb' }),
 };
 /* how strongly each material reflects the sky by day */
-const ENV_LEVEL = { metal: 0.6, glass: 1.05 };
+MAT.skin = std({ roughness: 0.34, metalness: 0.08 });
+const ENV_LEVEL = { metal: 0.6, glass: 1.05, skin: 0.75 };
 function envLevels(day) { U.day.value = day; for (const k in ENV_LEVEL)
     MAT[k].envMapIntensity = ENV_LEVEL[k] * day; }
 /** A procedural sky, pre-filtered so that glass and paint have something to reflect. */
@@ -1883,6 +1884,108 @@ function contactShade(o, g) { for (const [x, z, w, d] of g.walls) {
     s.position.set(x, .07, z);
     o.add(s);
 } }
+</script>
+<script>
+class Soft {
+    p = [];
+    n = [];
+    c = [];
+    /** A skin stretched over closed rings of points. Normals follow the curve; the way out is found by itself. */
+    loft(rings, paint) {
+        const R = rings.length, K = rings[0].length, N = [], mid = rings.map(r => [0, 1, 2].map(a => r.reduce((s, q) => s + q[a], 0) / K));
+        let out = 0;
+        for (let i = 0; i < R; i++) {
+            N.push([]);
+            for (let j = 0; j < K; j++) {
+                let u = [0, 0, 0], a = i; // a ring that has shrunk to a point borrows the direction of its neighbour
+                for (const k of [i, i + 1, i - 1])
+                    if (rings[k]) {
+                        const r = rings[k];
+                        u = [0, 1, 2].map(x => r[(j + 1) % K][x] - r[(j + K - 1) % K][x]);
+                        a = k;
+                        if (Math.hypot(u[0], u[1], u[2]) > 1e-5)
+                            break;
+                    }
+                const lo = rings[Math.max(0, i - 1)][j], hi = rings[Math.min(R - 1, i + 1)][j], v = [0, 1, 2].map(x => hi[x] - lo[x]);
+                const m = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(m[0], m[1], m[2]) || 1;
+                const w = m.map(x => x / l), q = rings[a][j], o = mid[a];
+                out += w[0] * (q[0] - o[0]) + w[1] * (q[1] - o[1]) + w[2] * (q[2] - o[2]);
+                N[i].push(w);
+            }
+        }
+        const s = out < 0 ? -1 : 1;
+        const put = (i, j) => { const q = rings[i][j % K], w = N[i][j % K]; this.p.push(q[0], q[1], q[2]); this.n.push(w[0] * s, w[1] * s, w[2] * s); this.c.push(_c.r, _c.g, _c.b); };
+        for (let i = 0; i < R - 1; i++)
+            for (let j = 0; j < K; j++) {
+                const q = rings[i][j], q2 = rings[i + 1][(j + 1) % K];
+                _c.set(typeof paint === 'string' ? paint : paint(i, j, [(q[0] + q2[0]) / 2, (q[1] + q2[1]) / 2, (q[2] + q2[2]) / 2]));
+                const f = s > 0 ? [[i, j], [i + 1, j + 1], [i, j + 1], [i, j], [i + 1, j], [i + 1, j + 1]] : [[i, j], [i, j + 1], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i + 1, j]];
+                for (const [a, b] of f)
+                    put(a, b);
+            }
+        return this;
+    }
+    /** A turned shape: pairs of radius and height round a vertical axis, or along z. */
+    lathe(x, y, z, prof, paint, n = 32, along = 'y') {
+        return this.loft(prof.map(([r, h]) => Array.from({ length: n }, (_, j) => { const a = j / n * 6.28319, c = Math.cos(a) * r, s = Math.sin(a) * r; return along === 'y' ? [x + c, y + h, z + s] : [x + c, y + s, z + h]; })), paint);
+    }
+    /** A flat lid, facing dir along the axis. */
+    disc(x, y, z, r, col, dir = 1, along = 'y', n = 24) {
+        _c.set(col);
+        for (let j = 0; j < n; j++) {
+            const a = j / n * 6.28319, b = (j + 1) / n * 6.28319, at = (t) => along === 'y' ? [x + Math.cos(t) * r, y, z + Math.sin(t) * r] : [x + Math.cos(t) * r, y + Math.sin(t) * r, z];
+            const t = [[x, y, z], at(a), at(b)];
+            if ((along === 'y') === (dir > 0))
+                t.reverse();
+            for (const q of t) {
+                this.p.push(q[0], q[1], q[2]);
+                this.n.push(0, along === 'y' ? dir : 0, along === 'z' ? dir : 0);
+                this.c.push(_c.r, _c.g, _c.b);
+            }
+        }
+        return this;
+    }
+    /** A wing: airfoil sections from root to tip, each [x, y, z of the leading edge, chord, thickness]. `up` stands it on end as a fin. */
+    wing(sections, paint, up = false) {
+        const foil = [[1, 0], [.8, .04], [.55, .075], [.3, .085], [.12, .062], [.03, .03], [0, 0], [.03, -.022], [.12, -.04], [.3, -.05], [.55, -.045], [.8, -.022]];
+        const rings = sections.map(([x, y, z, ch, th]) => foil.map(([a, b]) => up ? [x + b * ch * th, y, z - a * ch] : [x, y + b * ch * th, z - a * ch]));
+        const end = sections[sections.length - 1];
+        rings.push(foil.map(([a]) => [end[0], end[1], end[2] - a * end[3]]));
+        return this.loft(rings, paint);
+    }
+    mesh(mat = MAT.skin, cast = false) {
+        const g = new THREE.BufferGeometry;
+        g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+        g.setAttribute('surf', new THREE.Float32BufferAttribute(new Float32Array(this.p.length / 3), 1));
+        const m = new THREE.Mesh(g, mat);
+        m.castShadow = cast;
+        m.receiveShadow = false;
+        return m;
+    }
+}
+/** A steel member between two points. */
+function strut(g, a, b, w, col) {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), u = Math.abs(d.y) > .9 * d.length() ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), s = new THREE.Vector3().crossVectors(d, u).setLength(w / 2), t = new THREE.Vector3().crossVectors(s, d).setLength(w / 2);
+    const k = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => [s.x * p + t.x * q, s.y * p + t.y * q, s.z * p + t.z * q]), at = (e, i) => [e[0] + k[i][0], e[1] + k[i][1], e[2] + k[i][2]];
+    for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        g.quad(at(a, i), at(b, i), at(b, j), at(a, j), col);
+    }
+}
+/** A lattice tower: four legs, a ring and crossed braces at every bay, narrowing from w to top. */
+function lattice(g, x, y, z, h, w, top, bay, col, leg = .3, brace = .13) {
+    const n = Math.round(h / bay), at = (i, c) => { const k = (w + (top - w) * i / n) / 2, [a, b] = [[1, 1], [-1, 1], [-1, -1], [1, -1]][c % 4]; return [x + a * k, y + h * i / n, z + b * k]; };
+    for (let c = 0; c < 4; c++) {
+        strut(g, at(0, c), at(n, c), leg, col);
+        for (let i = 0; i < n; i++) {
+            strut(g, at(i + 1, c), at(i + 1, c + 1), brace, col);
+            strut(g, at(i, c), at(i + 1, c + 1), brace, col);
+            strut(g, at(i, c + 1), at(i + 1, c), brace, col);
+        }
+    }
+}
 </script>
 <script>
 /* ---------- BUILDINGS: shops, offices, sheds and headquarters, built from real wall parts ----------
@@ -2570,6 +2673,101 @@ function makeCar(col) {
         o.add(f);
     return { o, spin: (t) => fans.forEach((f, i) => (f.rotation.y = (i % 2 ? -t : t) * 26)) };
 }
+/* a business jet: lofted fuselage, swept wings with winglets, two engines at the tail and a T-tail. It faces +z. */
+function makeJet(col) {
+    const s = new Soft, white = '#eef0ef', belly = '#c3c8ca', trim = new THREE.Color(col).multiplyScalar(.8).getStyle();
+    // fuselage stations: z, centre height, half width, half height
+    const st = [[8.3, -.32, .02, .02], [8.15, -.3, .2, .17], [7.8, -.24, .4, .35], [7.2, -.12, .62, .58], [6.5, .02, .82, .8], [5.7, .12, .96, .97], [4.8, .16, 1.03, 1.05], [3, .16, 1.05, 1.07], [0, .16, 1.05, 1.07], [-2.4, .17, 1.04, 1.06], [-4.2, .26, .92, .95], [-5.8, .42, .7, .74], [-7.2, .62, .42, .46], [-8.3, .78, .17, .2], [-8.6, .82, .03, .03]];
+    const curve = new THREE.CatmullRomCurve3(st.map(q => new THREE.Vector3(q[0], q[1], q[2]))), high = new THREE.CatmullRomCurve3(st.map(q => new THREE.Vector3(q[0], q[3], 0))), M = 64, K = 36;
+    const rings = [];
+    for (let i = 0; i <= M; i++) {
+        const a = curve.getPoint(i / M), b = high.getPoint(i / M).y;
+        rings.push(Array.from({ length: K }, (_, j) => { const t = (j + .5) / K * 6.28319; return [Math.cos(t) * a.z, a.y + Math.sin(t) * b, a.x]; }));
+    }
+    s.loft(rings, (i, j, p) => {
+        const t = Math.atan2(p[1] - .16, Math.abs(p[0]));
+        if (p[2] > 5.75 && p[2] < 6.9 && t > .2 && p[1] > .3 + (6.9 - p[2]) * .1 && Math.abs(p[0]) > .05)
+            return '#141c22'; // flight deck glass
+        if (p[2] < 5.4 && t > -.38 - (5.4 - p[2]) * .012 && t < -.2 - (5.4 - p[2]) * .012)
+            return trim;
+        return t < -.55 ? belly : white;
+    });
+    for (const q of [-1, 1]) {
+        // cabin windows, laid on the curve of the hull
+        for (let i = 0; i < 7; i++) {
+            const z = 4.1 - i * 1.12, f = .3, cx = Math.cos(f) * 1.062, cy = .16 + Math.sin(f) * 1.082, N = [Math.cos(f) * q, Math.sin(f), 0], U_ = [-Math.sin(f) * q, Math.cos(f), 0];
+            _c.set('#1a242b');
+            for (let k = 0; k < 14; k++) {
+                const e = (a) => [cx * q + U_[0] * Math.sin(a) * .235, cy + U_[1] * Math.sin(a) * .235, z + Math.cos(a) * .16], a = k / 14 * 6.283, b = (k + 1) / 14 * 6.283, tr = [[cx * q, cy, z], e(a), e(b)];
+                if (q < 0)
+                    tr.reverse();
+                for (const v of tr) {
+                    s.p.push(...v);
+                    s.n.push(...N);
+                    s.c.push(_c.r, _c.g, _c.b);
+                }
+            }
+        }
+        // wing, winglet, tailplane; the tips carry the company colour
+        s.wing([[q * .6, -.62, 2.3, 4.3, 1.25], [q * 2.4, -.5, .9, 2.9, 1.15], [q * 5, -.25, -.75, 1.95, 1.05], [q * 7.5, 0, -2.3, 1.25, .95]], (i, j, p) => Math.abs(p[0]) > 7.2 ? trim : j < 2 || j > 10 ? '#aab0b3' : white);
+        s.wing([[q * 7.5, 0, -2.3, 1.25, .8], [q * 7.68, .25, -2.55, 1.1, .8], [q * 7.95, 1.25, -3.25, .55, .7]], trim, true);
+        s.wing([[0, 3.32, -6.9, 1.75, .9], [q * 1.5, 3.36, -7.5, 1.35, .85], [q * 3, 3.4, -8.1, .85, .8]], white);
+        // engine: cowling, dark intake with its spinner, hot exhaust, and the pylon that holds it
+        const ex = q * 1.72, ey = .72;
+        s.lathe(ex, ey, -4.6, [[.44, -1.75], [.56, -1.2], [.67, -.4], [.7, .5], [.66, 1.05], [.6, 1.24]], (i) => i === 4 ? '#9aa1a4' : i === 0 ? '#5c6265' : white, 28, 'z');
+        s.lathe(ex, ey, -4.6, [[.6, 1.24], [.54, 1.1], [.52, .7]].reverse(), '#2a2f32', 28, 'z');
+        s.disc(ex, ey, -3.95, .53, '#15191b', 1, 'z');
+        s.lathe(ex, ey, -4.6, [[.17, .66], [.12, .85], [0, .98]], '#c3c8ca', 14, 'z');
+        s.disc(ex, ey, -6.33, .43, '#2b2220', -1, 'z');
+        s.wing([[q * .7, .62, -3.7, 2.1, .7], [q * 1.2, .72, -3.75, 1.9, .7]], white);
+    }
+    s.wing([[0, .9, -4.6, 3.4, .95], [0, 1.6, -5.35, 2.75, .9], [0, 3.3, -6.7, 1.95, .85]], (i, j, p) => p[1] > 1.55 ? trim : white, true);
+    const o = new THREE.Group, body = s.mesh(MAT.skin);
+    body.material.side = THREE.DoubleSide;
+    o.add(body);
+    const lamp = (c, x, y, z) => { const g = new Geo; g.box(x, y, z, .16, .14, .2, c, { m: 'light', bot: 1 }); const m = g.mesh(false, false); o.add(m); return m; };
+    lamp('#ff3b30', 7.55, .05, -2.5);
+    lamp('#36e07a', -7.55, .05, -2.5);
+    const strobes = [lamp('#ffffff', 7.6, .16, -3.1), lamp('#ffffff', -7.6, .16, -3.1), lamp('#ff3b30', 0, 1.28, .4)];
+    return { o, strobes };
+}
+/* the circuit: two long straights joined by wide half turns, flown at one steady speed.
+   Heading follows the track exactly; bank comes from the turn (tan = v² / rg) and eases in over a couple of seconds. */
+const JET_V = 31;
+function jetFly(j, t) {
+    const r = W.hd + 92, a = W.hw * .75, turn = Math.PI * r, L = 4 * a + 2 * turn, s0 = ((t * JET_V) % L + L) % L;
+    const yawAt = (s) => { s = ((s % L) + L) % L; return s < 2 * a ? 0 : s < 2 * a + turn ? (s - 2 * a) / r : s < 4 * a + turn ? Math.PI : Math.PI + (s - 4 * a - turn) / r; };
+    const y0 = yawAt(s0), c = Math.cos(y0), d = Math.sin(y0);
+    let x, z;
+    if (s0 < 2 * a) {
+        x = -a + s0;
+        z = -r;
+    }
+    else if (s0 < 2 * a + turn) {
+        x = a + d * r;
+        z = -c * r;
+    }
+    else if (s0 < 4 * a + turn) {
+        x = a - (s0 - 2 * a - turn);
+        z = r;
+    }
+    else {
+        x = -a + d * r;
+        z = -c * r;
+    }
+    let bend = 0;
+    for (const from of [2 * a, 4 * a + turn, -turn])
+        bend += Math.max(0, Math.min(s0 + 42, from + turn) - Math.max(s0 - 42, from)) / 84;
+    bend = bend * bend * (3 - 2 * bend);
+    const climbs = Math.sin(t * .11) * 3, rise = Math.cos(t * .11) * .33;
+    j.o.position.set(x, 74 + climbs + Math.sin(t * .7) * .25, z);
+    j.o.rotation.order = 'YXZ';
+    // the track runs along +x at y0 = 0, and the model faces +z
+    j.o.rotation.set(-Math.atan2(rise, JET_V) - .025 * bend, Math.PI / 2 - y0, Math.atan(JET_V * JET_V / (r * 7.5)) * bend + Math.sin(t * .9) * .008);
+    const f = t % 1.3;
+    j.strobes[0].visible = j.strobes[1].visible = f < .07 || (f > .16 && f < .22);
+    j.strobes[2].visible = t % 1.1 < .12;
+}
 </script>
 <script>
 /* ---------- PHYSICS: gravity, collisions, springs, pendulums, buoyancy and wind ----------
@@ -2786,7 +2984,7 @@ function coinBurst(at, n = 6) {
         addBody(at.x, at.y, at.z, .5, .08, .5, { x: Math.cos(a) * s, y: 6 + Math.random() * 3, z: Math.sin(a) * s }, { coin: true, life: 3.4 });
     }
 }
-const PUFFS = 260;
+const PUFFS = 420, puffCap = () => launchT >= 0 ? (HI() ? 420 : 190) : HI() ? 260 : 130;
 let puffs = [], puffMesh = null;
 function puffPoints() {
     if (puffMesh)
@@ -2811,7 +3009,7 @@ function puffPoints() {
     scene.add(puffMesh);
 }
 const DUST = [.62, .56, .47], SMOKE = [.6, .6, .6];
-function puff(x, y, z, o = {}) { if (puffs.length < PUFFS)
+function puff(x, y, z, o = {}) { if (puffs.length < puffCap())
     puffs.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 2, r: 1, grow: 1.5, a: .5, c: DUST, lift: 0, ...o }); }
 function dustRing(x, z, half, force, n = 22) {
     for (let i = 0; i < n; i++) {
@@ -2975,11 +3173,19 @@ function stepFalling(dt) {
 /* a jolt through the ground: the camera rides it out on a damped spring */
 const JOLT = { y: 0, v: 0 };
 function bump(k) { JOLT.v -= Math.min(.5, k) * 14; }
-function stepJolt(dt) { for (let i = 0; i < 4; i++) {
-    JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4;
-    JOLT.y += JOLT.v * dt / 4;
-} if (Math.abs(JOLT.y) > .002)
-    cam.position.y += JOLT.y; }
+function stepJolt(dt) {
+    for (let i = 0; i < 4; i++) {
+        JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4;
+        JOLT.y += JOLT.v * dt / 4;
+    }
+    if (Math.abs(JOLT.y) > .002)
+        cam.position.y += JOLT.y;
+    if (shake > .002 && !calm) {
+        const t = elapsed;
+        cam.position.x += Math.sin(t * 71) * Math.sin(t * 23) * shake;
+        cam.position.y += Math.sin(t * 83 + 1) * Math.sin(t * 31) * shake;
+    }
+}
 const thud = (vol, len = .28) => { beep(58, len, vol, 'sine'); beep(41, len * 1.3, vol * .8, 'triangle'); };
 /* ---------- loads on cables ---------- */
 /** A pendulum in two directions. The pivot moves; the load lags behind it, overshoots and swings. */
@@ -3075,7 +3281,7 @@ function stepPhysics(dt, t) {
     }
     if (physOn())
         stepSmoke(dt);
-    else if (bodies.length || puffs.length || falling.length) {
+    else if (launchT < 0 && (bodies.length || puffs.length || falling.length)) {
         bodies = [];
         puffs = [];
         falling.forEach(f => free(f.o));
@@ -3084,6 +3290,378 @@ function stepPhysics(dt, t) {
     stepFalling(dt);
     stepBodies(dt, t);
     stepPuffs(dt);
+}
+</script>
+<script>
+/* ---------- ASTRA: the launch complex, its rocket, and the physics of the flight ---------- */
+/* the launch island lies north of the Global Business District */
+let pad = null, launchT = -1;
+const PADZ = -190, PADX = 10, DECK = 4.5;
+/** The rocket in parts: core, two boosters that come away, and the plumes. The base of the engines is at y = 0. */
+function makeRocket(col) {
+    const o = new THREE.Group, white = '#eceeec', dark = '#25292c', grey = '#9ea5a7', core = new Soft;
+    const nozzle = (s, x, z, r, h) => { s.lathe(x, 0, z, [[r, 0], [r * .92, h * .25], [r * .7, h * .6], [r * .42, h * .9], [r * .38, h * 1.1]], '#6b6460', 20); s.lathe(x, 0, z, [[r * .38, h], [r * .8, h * .3], [r * .95, .02]], '#1a1715', 20); };
+    for (const [x, z] of [[0, 0], [.95, .95], [-.95, .95], [.95, -.95], [-.95, -.95]])
+        nozzle(core, x, z, .52, 1.5);
+    // tank walls: weld lines every few metres, a band of frost where the cold tank is
+    const seam = (_, __, p) => { const y = p[1]; return y < 2.6 ? dark : y > 20.4 && y < 22 ? dark : Math.abs(y % 3.1 - 1.5) < .06 ? '#c9cecd' : y > 9 && y < 18 ? '#e6ecef' : white; };
+    const wall = [[1.9, 1.3]];
+    for (let y = 1.5; y <= 27.3; y += .15)
+        wall.push([2, y]);
+    core.lathe(0, 0, 0, wall, seam, 44);
+    core.disc(0, 1.3, 0, 1.9, '#33302d', -1);
+    // payload fairing, wider than the stage, closing in a rounded nose
+    const fair = [[2, 27.3], [2.42, 28.2]];
+    for (let i = 0; i <= 6; i++)
+        fair.push([2.42, 28.4 + i * .6]);
+    for (let i = 1; i <= 16; i++) {
+        const t = i / 16;
+        fair.push([2.42 * Math.sqrt(1 - t * t * .97) * (1 - t * .16), 32 + t * 5.6]);
+    }
+    fair.push([0, 37.75]);
+    core.lathe(0, 0, 0, fair, (i, j, p) => p[1] < 28.2 ? grey : p[1] > 29.4 && p[1] < 30.2 ? col : j % 22 === 0 && p[1] < 34 ? '#c5cac9' : white, 44);
+    o.add(core.mesh());
+    // cable duct, grid fins and the name down the side
+    const g = new Geo;
+    for (const a of [.6, 3.74])
+        g.at(0, 0, 0, a, q => q.box(2.06, 2.6, 0, .2, 24.4, .34, '#d3d7d6'));
+    for (let i = 0; i < 4; i++)
+        g.at(0, 0, 0, i * 1.5708 + .785, q => { q.box(2.75, 21, 0, 1.3, .12, 1.3, '#3b4144', { bot: 1 }); for (const k of [-.4, 0, .4])
+            q.box(2.75, 21.1, k, 1.2, .1, .05, '#7b8386').box(2.75 + k, 21.1, 0, .05, .1, 1.2, '#7b8386'); });
+    o.add(g.mesh(false, false));
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 160;
+    const x = c.getContext('2d');
+    x.fillStyle = '#2a3236';
+    x.font = '800 150px Lexend,system-ui,sans-serif';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.letterSpacing = '26px';
+    x.fillText('ASTRA', 524, 88);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.center.set(.5, .5);
+    t.rotation = Math.PI / 2;
+    const name = new THREE.Mesh(new THREE.CylinderGeometry(2.015, 2.015, 10.5, 14, 1, true, -.4, .8), new THREE.MeshLambertMaterial({ map: t, transparent: true }));
+    name.position.y = 13.6;
+    name.rotation.y = .75;
+    o.add(name);
+    // boosters
+    const boosters = [-1, 1].map(s => {
+        const b = new THREE.Group, q = new Soft, prof = [[1.02, 1.1]];
+        for (let y = 1.3; y <= 17; y += .35)
+            prof.push([1.12, y]);
+        for (let i = 1; i <= 10; i++) {
+            const k = i / 10;
+            prof.push([1.12 * Math.sqrt(1 - k * k), 17 + k * 2.9]);
+        }
+        nozzle(q, 0, 0, .82, 1.5);
+        q.lathe(0, 0, 0, prof, (_, __, p) => p[1] < 1.9 || Math.abs(p[1] - 6.4) < .3 || Math.abs(p[1] - 11.8) < .3 ? dark : p[1] > 15.2 && p[1] < 16 ? col : p[1] > 17.2 ? '#d5d9d8' : white, 30);
+        q.disc(0, 1.1, 0, 1.02, '#33302d', -1);
+        b.add(q.mesh());
+        const f = new Geo;
+        for (const y of [3, 15.4])
+            f.box(0, y, -s * 1.35, .5, .35, .9, '#59636a', { bot: 1 });
+        b.add(f.mesh(false, false));
+        b.position.z = s * 3.42;
+        b.userData.s = s;
+        o.add(b);
+        return b;
+    });
+    const plume = (x, z, r, len, into, hot) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.9, len, 22, 14, true), plumeMat(hot)); m.position.set(x, -len / 2 + .1, z); m.visible = false; m.renderOrder = 1; into.add(m); return m; };
+    const plumes = [plume(0, 0, 1.4, 16, o, 0), ...boosters.map(b => plume(0, 0, .8, 21, b, 1))];
+    return { o, boosters, plumes };
+}
+const plumeMats = [];
+function plumeMat(hot) {
+    return plumeMats[hot] || (plumeMats[hot] = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uTime: U.time, uNoise: U.noise, hot: { value: hot }, power: { value: 1 } },
+        vertexShader: 'varying vec2 vUv2;varying vec3 vN,vV;uniform float uTime,power;void main(){vUv2=uv;vec3 p=position;float k=1.-uv.y;p.xz*=1.+k*(.25*sin(uTime*47.+k*9.)*.3+.12*sin(uTime*31.));p.y*=1.;vec4 m=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*normal);vV=normalize(-m.xyz);gl_Position=projectionMatrix*m;}',
+        fragmentShader: `uniform sampler2D uNoise;uniform float uTime,hot,power;varying vec2 vUv2;varying vec3 vN,vV;
+     void main(){float k=1.-vUv2.y;float rim=pow(abs(dot(normalize(vN),normalize(vV))),2.4);float n=texture2D(uNoise,vec2(vUv2.x*2.,k*1.3-uTime*2.6)).g;
+      float diamonds=hot>.5?1.:.8+.45*pow(.5+.5*cos(k*34.),4.)*(1.-k);
+      vec3 c=mix(vec3(1.,.97,.86),mix(vec3(1.,.55,.18),vec3(1.,.72,.34),hot),smoothstep(.02,.3,k));c=mix(c,vec3(.85,.2,.04),smoothstep(.4,.95,k+(1.-rim)*.35));
+      float a=rim*pow(1.-k,1.25)*(.35+n*1.1)*diamonds*power*.95;a=min(a*1.5,1.);gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+      gl_FragColor=vec4(gl_FragColor.rgb*a,a*.8);
+     }` }));
+}
+/** A lettered panel lit like the wall behind it. */
+function lettering(text, w, h, col) {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = Math.round(1024 * h / w);
+    const x = c.getContext('2d');
+    x.fillStyle = col;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = `800 ${c.height * .86}px Lexend,system-ui,sans-serif`;
+    x.letterSpacing = c.height * .12 + 'px';
+    x.fillText(text, 512 + c.height * .06, c.height * .54, 1000);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, transparent: true }));
+}
+const HQ_TINT = () => HQ_COLORS[S.hqs.color] || HQ_COLORS.coral;
+function buildPad() {
+    if (pad) {
+        free(pad.o);
+        pad = null;
+    }
+    if (W.id !== 5)
+        return;
+    const o = new THREE.Group;
+    o.position.set(0, 0, PADZ);
+    W.g.add(o);
+    const n = S.space.built, g = new Geo, T = THEME[5], steel = '#8c9497', rust = '#a5563c', conc = '#b7bdbb', road = '#565c60';
+    // the island, its causeway and roads
+    g.cyl(0, -4, 0, 49, 45, 3.7, T.s, { n: 40 }).cyl(0, -.5, 0, 44, 43, .65, T.g, { n: 40 });
+    const L = -W.hd - 21 - PADZ;
+    g.box(0, -.6, (40 + L) / 2, 7, .92, L - 34, road);
+    for (const q of [-3.4, 3.4])
+        g.box(q, .3, (40 + L) / 2, .25, .5, L - 34, conc);
+    for (let z = 44; z < L; z += 9)
+        g.box(0, -4, z, 3, 3.4, 1.6, '#a7afae');
+    g.box(0, .15, 32, 7, .06, 18, road).box(-9, .14, 17.5, 25, .06, 4.4, road).box(-18.6, .14, 9, 4.4, .06, 21, road);
+    // the pad: two concrete banks with the flame trench between them
+    g.tex(SF.concrete, () => {
+        g.ext([[-5.5, .1], [7.4, .1], [7.4, 2.7], [-1, 2.7]], 0, 25, conc).ext([[12.6, .1], [26, .1], [21.5, 2.7], [12.6, 2.7]], 0, 25, conc);
+        g.box(PADX, .12, 0, 5.4, .05, 34, '#77736c').ext([[7.4, .15], [12.6, .15], [10, 2.1]], 0, 5, '#6a5f55');
+        for (const s of [-1, 1])
+            g.box(PADX, .13, s * 19, 9, .05, 9, '#86827a');
+    });
+    for (const s of [-1, 1])
+        for (const x of [7.3, 12.7])
+            g.box(x, 2.7, s * 9, .1, .7, 7, '#c79a2e');
+    // launch table: four beams round the opening, clamps and hoses
+    for (const s of [-1, 1])
+        g.box(PADX + s * 4.6, 2.7, 0, 2.6, 1.6, 12.4, steel).box(PADX, 2.7, s * 5.2, 6.8, 1.6, 2, steel);
+    for (const s of [-1, 1])
+        for (let i = 0; i < 6; i++)
+            g.box(PADX + s * 5.93, 2.9, -5 + i * 2, .06, 1.1, .1, '#5f686b');
+    // crawlerway: two gravel tracks from the assembly building to the pad
+    for (const q of [-2.6, 2.6])
+        g.tex(SF.asphalt, () => g.box(-10.5, .12, q, 11, .08, 3.2, '#a99f8d'));
+    g.box(-10.5, .12, 0, 11, .05, 1.8, T.g);
+    const lot = (x, z, w, d) => { for (const q of [-1, 1])
+        g.box(x + q * w / 2, .15, z, .3, .12, d, '#d8d8d2').box(x, .15, z + q * d / 2, w, .12, .3, '#d8d8d2'); };
+    if (n > 0) { // vehicle assembly building: 27 tall, with a door the full height of a rocket
+        const x = -25.5, w = 17, d = 18, h = 41;
+        g.tex(SF.clad, () => g.box(x, .15, 0, w, h, d, '#cdd0cd'));
+        g.box(x, .15, 0, w + .3, 2.2, d + .3, '#8d9190').box(x, h + .1, 0, w + .5, .5, d + .5, '#8d9190');
+        for (const s of [-1, 1]) {
+            for (let i = 0; i <= 5; i++)
+                g.box(x - w / 2 + i * w / 5, .15, s * (d / 2 + .1), .4, h, .3, '#b4b8b6');
+            for (const y of [13.5, 27])
+                g.box(x, y, s * (d / 2 + .08), w, .35, .2, '#a5aaa8');
+        }
+        const door = x + w / 2;
+        g.box(door + .1, .15, 0, .3, 37.5, 10.6, '#5b6468');
+        for (let i = 0; i < 15; i++)
+            g.box(door + .28, .4 + i * 2.46, 0, .12, 2.3, 9.6, i % 2 ? '#3d464a' : '#444d51');
+        for (const q of [-5.6, 5.6])
+            g.box(door + .35, .15, q, .7, 38, .5, '#8d9497');
+        P.roof(g, x, h + .6, 0, w + .2, d + .2, 7, '#aeb2b0');
+        plantRoom(g, x, h + .6, 0, w, d, 3);
+        g.cyl(x + 5, h + .6, 5, .12, .05, 7, '#c3c7c5', { n: 6 }).box(x + 5, h + 7.6, 5, .25, .25, .25, '#ff5a4a', { m: 'light' });
+        block(g, [x - .5, .15, -14.2, 15, 10.4], 2, 3, '#c4c7c3', SF.clad, (f, s) => ({ bay: 2, sill: .9, head: .7, pier: .8 }));
+        P.roof(g, x - .5, 6.2, -14.2, 15, 10.4, 5, '#aeb2b0');
+        const t = lettering('ASTRA', 13, 3.4, '#2b3b45');
+        t.position.set(x, 33.5, d / 2 + .3);
+        o.add(t);
+        const band = new Geo;
+        band.box(x, 30.4, d / 2 + .1, w - .6, .7, .12, HQ_TINT());
+        o.add(band.mesh(false, false));
+        for (let i = 0; i < 5; i++)
+            if (i !== 2)
+                g.add('sedan', -21.4 + i * 2.2, .15, 12.6, 0, .62, pick(CCOL, i + 3));
+        g.add('boxtruck', -12, .15, 17.4, 1.57, .8);
+    }
+    else
+        lot(-25.5, 0, 17, 18);
+    if (n > 1) { // umbilical tower, its arms, lightning masts, water tower and fuel tanks
+        const x = 3.1, w = 3.6, top = 44;
+        lattice(g, x, 2.7, 0, top, w, w, 4, steel, .34, .14);
+        g.box(x, 2.7, 0, 1.5, top, 1.5, '#6f787b');
+        for (let i = 1; i <= 11; i++) {
+            const y = 2.6 + i * 4;
+            g.box(x, y, 0, w + 1.1, .12, w + 1.1, '#9ba2a4', { bot: 1 });
+            for (const s of [-1, 1])
+                g.box(x + s * (w / 2 + .5), y + .8, 0, .05, .06, w + 1.1, '#c79a2e').box(x, y + .8, s * (w / 2 + .5), w + 1.1, .06, .05, '#c79a2e');
+            if (i % 2)
+                g.box(x + .9, y - .25, w / 2 + .2, .3, .14, .2, '#fff0cf', { m: 'light', bot: 1 });
+        }
+        for (const [y, l] of [[12, 3.4], [22, 3.4], [31, 3.3], [37.4, 2.9]]) {
+            for (const q of [-.55, .55]) {
+                strut(g, [x + w / 2, y, q], [x + w / 2 + l, y, q], .16, steel);
+                strut(g, [x + w / 2, y + 1.3, q], [x + w / 2 + l, y + .7, q], .13, steel);
+            }
+            for (let i = 0; i < 4; i++)
+                strut(g, [x + w / 2 + l * i / 4, y, -.55], [x + w / 2 + l * (i + 1) / 4, y, .55], .1, steel);
+            g.box(x + w / 2 + l - .2, y - .2, 0, .5, 1.3, 1.5, '#e3e5e2', { bot: 1 });
+            strut(g, [x + w / 2, y + .4, .8], [x + w / 2 + l, y + .1, .7], .22, '#d8d3c8');
+        }
+        strut(g, [x - 5, top + 5.2, 0], [x + 7, top + 5.2, 0], .4, rust);
+        strut(g, [x, top + 7.4, 0], [x + 7, top + 5.2, 0], .1, steel);
+        strut(g, [x, top + 7.4, 0], [x - 5, top + 5.2, 0], .1, steel);
+        g.box(x, top + 2.7, 0, .8, 4.8, .8, rust).box(x - 4.4, top + 4.6, 0, 1.6, 1, 1.2, '#6f787b').cyl(x, top + 7.4, 0, .1, .04, 6, '#dfe3e2', { n: 6 }).box(x, top + 13.4, 0, .3, .3, .3, '#ff5a4a', { m: 'light' });
+        const masts = [[PADX + 17, -15], [PADX + 17, 15], [-7.5, -17.5]];
+        for (const [a, b] of masts) {
+            lattice(g, a, .15, b, 44, 2.2, .7, 4, steel, .2, .09);
+            g.cyl(a, 44, b, .1, .05, 6, '#e8e8e4', { n: 6 });
+        }
+        for (let m = 0; m < 3; m++) {
+            const [a, b] = masts[m], [c, d] = masts[(m + 1) % 3];
+            let p = [a, 49, b];
+            for (let i = 1; i <= 10; i++) {
+                const k = i / 10, q = [a + (c - a) * k, 49 - 4.5 * 4 * k * (1 - k), b + (d - b) * k];
+                strut(g, p, q, .07, '#4a5356');
+                p = q;
+            }
+        }
+        lattice(g, 28, .15, -20, 17, 4.6, 3, 4.2, '#c9cdcb', .3, .12);
+        g.cyl(28, .15, -20, .45, .45, 17, '#c9cdcb', { n: 10 });
+        const tank = new Soft;
+        const ball = (x, y, z, r, c) => { const p = []; for (let i = 0; i <= 18; i++) {
+            const a = -1.5708 + i / 18 * 3.14159;
+            p.push([Math.cos(a) * r, Math.sin(a) * r]);
+        } tank.lathe(x, y, z, p, (_, __, q) => Math.abs(q[1] - y) < .28 ? '#b9bfbd' : c, 30); };
+        ball(28, 20.4, -20, 3.9, '#e3e6e3');
+        ball(29, 4.6, 24.5, 3.2, '#eceeec');
+        ball(20.5, 4.1, 30, 2.7, '#eceeec');
+        o.add(tank.mesh(MAT.skin, true));
+        for (const [a, b, r] of [[29, 24.5, 3.2], [20.5, 30, 2.7]]) {
+            for (let i = 0; i < 8; i++) {
+                const t = i / 8 * 6.283;
+                strut(g, [a + Math.cos(t) * r * .96, .15, b + Math.sin(t) * r * .96], [a + Math.cos(t) * r * .97, r + 1.4, b + Math.sin(t) * r * .97], .2, steel);
+            }
+            g.tex(SF.concrete, () => g.cyl(a, .12, b, r + 1.6, r + 1.6, .15, '#a7afae', { n: 24 }));
+        }
+        for (const q of [0, .5]) {
+            strut(g, [26, 1 + q, 22], [16.5, 1 + q, 13.5], .22, '#dfe2df');
+            strut(g, [16.5, 1 + q, 13.5], [16, 3.1 + q, 6], .22, '#dfe2df');
+        }
+        for (const [a, b] of [[-3, 15], [24, -3], [24, 9]]) {
+            g.cyl(a, .15, b, .16, .1, 9, '#7f8789', { n: 8 }).box(a, 9.1, b, 1.7, .9, .3, '#4d565a');
+            g.box(a - .4, 9.3, b + (b > 0 ? -.2 : .2), .6, .5, .06, '#fff6dc', { m: 'light' }).box(a + .4, 9.3, b + (b > 0 ? -.2 : .2), .6, .5, .06, '#fff6dc', { m: 'light' });
+        }
+    }
+    else
+        lot(3.1, 0, 5, 5);
+    if (n > 2) { // mission control: a low glazed building with dishes on the roof
+        g.tex(SF.paving, () => g.box(-10, .14, 28.5, 22, .06, 14, '#bdb8ab'));
+        block(g, [-10, .2, 29, 18, 9], 1, 3, '#8f8a7e', SF.clad, (_, s) => ({ bay: 2.1, sill: .3, head: .6, pier: .5, door: s ? -1 : 4, frame: '#1d2224' }));
+        g.box(-10, 3.2, 29, 19, .3, 10, '#d2cfc5', { bot: 1 });
+        curtain(g, -10, 3.5, 29, 16, 8, 2.8, '#4f6872', { ch: 2.8, cw: 1.3, fins: 1 });
+        g.box(-10, 6.3, 29, 17.4, .4, 9.4, '#d2cfc5', { bot: 1 });
+        P.roof(g, -10, 6.7, 29, 17, 9, 4, '#d2cfc5');
+        const dish = new Soft;
+        for (const [x, z, r, y] of [[-15, 28, 2.1, 8.6], [-4.6, 30.6, 1.3, 7.9]]) {
+            g.cyl(x, 6.7, z, .4, .28, y - 6.7, '#c9cdcb', { n: 10 });
+            const p = [];
+            for (let i = 0; i <= 7; i++)
+                p.push([r * i / 7, r * .42 * (i / 7) ** 2]);
+            const tilt = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(.7, 0, -.4)), put = (q) => { _v.set(q[0], q[1], q[2]).applyMatrix4(tilt); return [x + _v.x, y + _v.y, z + _v.z]; };
+            const ring = (off) => p.map(([a, b]) => Array.from({ length: 24 }, (_, j) => put([Math.cos(j / 24 * 6.283) * a, b + off, Math.sin(j / 24 * 6.283) * a])));
+            dish.loft(ring(0), '#e6e8e5');
+            dish.loft(ring(.05).reverse(), '#d5d9d6');
+            for (const t of [0, 2.1, 4.2])
+                strut(g, put([Math.cos(t) * r * .9, r * .36, Math.sin(t) * r * .9]), put([0, r * .95, 0]), .07, '#8c9497');
+        }
+        o.add(dish.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), true));
+        for (let i = 0; i < 5; i++)
+            if (i !== 1)
+                g.add('sedan', -16 + i * 2.4, .2, 21.6, 0, .62, pick(CCOL, i));
+        P.planter(g, -13.5, 24, 3);
+        P.planter(g, -6.5, 24, 3);
+        P.flag(g, .4, 24.4, 6, HQ_TINT());
+    }
+    else
+        lot(-10, 29, 18, 9);
+    for (let i = 0; i < 26; i++) {
+        const a = i / 26 * 6.283, r = 38.5 + (i * 7 % 5) * .7;
+        if (Math.abs(Math.sin(a) - 1) < .14 || (Math.cos(a) > .3 && Math.abs(Math.sin(a)) < .85))
+            continue;
+        i % 3 ? P.tree(g, Math.cos(a) * r, Math.sin(a) * r, .75 + i % 4 * .12) : P.bush(g, Math.cos(a) * r, Math.sin(a) * r, 1);
+    }
+    o.add(g.mesh(true, true));
+    if (!n) {
+        const s = sprite('astra', ['ASTRA'], '#23345c', '#fff', 6);
+        s.position.set(-22, 6, 2);
+        o.add(s);
+    }
+    const r = makeRocket(HQ_TINT());
+    r.o.position.set(PADX, DECK, 0);
+    o.add(r.o);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#ffb45e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.visible = false;
+    glow.scale.setScalar(30);
+    o.add(glow);
+    pad = { o, rk: r.o, r, glow, last: elapsed, owed: 0, vent: 0 };
+    R.shadowMap.needsUpdate = true;
+}
+let _glow = null;
+function glowTex() { if (_glow)
+    return _glow; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,230,190,.5)'); g.addColorStop(1, 'rgba(255,190,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return _glow = new THREE.CanvasTexture(c); }
+/* thrust barely beats the weight at first; as fuel burns off, the climb quickens */
+const climb = (t) => t <= 0 ? 0 : .9 * t * t + .16 * t * t * t;
+const rocketY = () => climb(launchT - 10), rocketX = () => { const t = Math.max(0, launchT - 12); return .16 * t * t * t; };
+let shake = 0;
+function animPad(t) {
+    if (!pad)
+        return;
+    const dt = Math.min(.1, Math.max(0, t - pad.last)), T = launchT, y = rocketY(), k = pad.r;
+    pad.last = t;
+    pad.rk.visible = S.space.built > 1 && (!!S.space.m || T >= 0);
+    if (!pad.rk.visible) {
+        shake = 0;
+        return;
+    }
+    const lit = T >= 8.6, power = lit ? Math.min(1, (T - 8.6) / .9) * (.94 + .06 * Math.sin(t * 53)) : 0, tail = y + DECK;
+    shake = lit ? power * .32 * Math.exp(-Math.max(0, y - 20) / 60) : 0;
+    pad.rk.position.set(PADX + rocketX() + (T > 8.6 && T < 10.4 ? Math.sin(t * 61) * .035 : 0), tail, 0);
+    pad.rk.rotation.z = -Math.min(.42, Math.max(0, T - 12) ** 2 * .0085);
+    k.plumes.forEach((p, i) => { p.visible = lit && (i === 0 || T < 16); p.scale.set(1, power * (.92 + .08 * Math.sin(t * 41 + i)), 1); p.position.y = -p.geometry.parameters.height / 2 * p.scale.y + .1; });
+    for (const m of plumeMats)
+        if (m)
+            m.uniforms.power.value = power;
+    // spent boosters: springs push them off, then they fall behind and tumble
+    k.boosters.forEach((b) => { const s = b.userData.s, d = Math.max(0, T - 16.2); b.position.set(-d * d * .5, -d * d * 3.4, s * (3.42 + d * 2.4 + d * d * .6)); b.rotation.set(s * d * d * .16, 0, d * .12); });
+    pad.glow.visible = lit;
+    if (lit) {
+        pad.glow.position.set(PADX + rocketX(), Math.max(3, tail - 4), 0);
+        pad.glow.scale.setScalar(17 + 26 * night + 2 * Math.sin(t * 37));
+        pad.glow.material.opacity = power * (.32 + .5 * night);
+    }
+    if (lit !== pad.quiet) {
+        pad.quiet = lit;
+        for (const c of W.g.children)
+            if (c.isSprite)
+                c.visible = !lit;
+    } // no signs in the way of the view
+    if (!T || T < 0) { // cold tanks vent wisps of vapour while it waits
+        pad.vent -= dt;
+        if (pad.vent <= 0) {
+            pad.vent = .22;
+            const a = Math.random() < .5;
+            puff(PADX + 2.3, PADZ * 0 + DECK + (a ? 19.6 : 8.6), PADZ + (a ? .6 : -.5), { vx: 2.2, vy: -.5, r: .5, grow: 1.5, life: 1.7, a: .36, c: [.9, .92, .94] });
+        }
+        return;
+    }
+    if (!lit)
+        return;
+    // the deluge turns to steam and leaves by both ends of the trench, then the smoke trail follows it up
+    const near = Math.exp(-y / 26);
+    pad.owed += dt * (HI() ? 62 : 30);
+    while (pad.owed > 1) {
+        pad.owed--;
+        const s = Math.random() < .5 ? -1 : 1, q = Math.random();
+        if (q < near)
+            puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9, vz: s * (16 + Math.random() * 16), vy: 1.5 + Math.random() * 4, lift: 3.5, r: 3 + Math.random() * 2.5, grow: 4.6, life: 4.4 + Math.random() * 2.6, a: .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
+        else
+            puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ + (Math.random() - .5) * 7, { vx: (Math.random() - .5) * 3, vy: -7, vz: (Math.random() - .5) * 3, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] });
+    }
 }
 </script>
 <script>
@@ -3324,105 +3902,6 @@ function blob(w, l) {
     return m;
 }
 const SIZE = { van: [2, 4.7], box: [2.35, 6.6], semi: [2.45, 10], cont: [2.45, 10] };
-/* ASTRA launch island, north of the Global Business District */
-let pad = null, launchT = -1;
-const PADZ = -190;
-function buildPad() {
-    if (pad) {
-        free(pad.o);
-        pad = null;
-    }
-    if (W.id !== 5)
-        return;
-    const o = new THREE.Group;
-    o.position.set(0, 0, PADZ);
-    W.g.add(o);
-    const n = S.space.built, g = new Geo;
-    g.cyl(0, -4, 0, 48, 44, 3.6, '#f3e8d0', { n: 28 }).cyl(0, -.4, 0, 43, 42, .6, '#86d3b0', { n: 28 });
-    const L = -W.hd - 21 - PADZ;
-    g.box(0, -.6, (40 + L) / 2, 7, .9, L - 40 + 6, '#59656b');
-    for (let z = 44; z < L; z += 9)
-        g.box(0, -4, z, 3, 3.4, 1.6, '#a7afae');
-    g.cyl(10, .2, 0, 13, 12.6, 1, '#8b979a', { n: 24 }).cyl(10, 1.2, 0, 6, 6, .12, '#f2b632', { n: 24 }).cyl(10, 1.3, 0, 5.4, 5.4, .1, '#46555c', { n: 24 });
-    g.box(-6, .2, 2, 20, .12, 5, '#46555c');
-    const lot = (x, z, w, d) => { for (const q of [-1, 1])
-        g.box(x + q * w / 2, .2, z, .5, .3, d, '#fff').box(x, .2, z + q * d / 2, w, .3, .5, '#fff'); };
-    if (n > 0)
-        g.box(-22, .2, 2, 17, 9, 15, '#e9eef0').arch(-22, 9.2, 2, 17.4, 5, 15.4, '#3d7ea6', { n: 10, end: '#c9d6d8' }).box(-13.4, .2, 2, .3, 8, 9, '#46555c').win(-22, 5, 2, 17, 3, 15, 5, 1, 4);
-    else
-        lot(-22, 2, 17, 15);
-    if (n > 1) {
-        for (const x of [-1.4, 1.4])
-            for (const z of [-1.4, 1.4])
-                g.box(1 + x, 1.2, z, .4, 42, .4, '#d1462b');
-        for (let i = 0; i < 11; i++)
-            g.box(1, 1.2 + i * 4, 0, 3.2, .3, 3.2, '#d1462b');
-        for (const h of [20, 34])
-            g.box(3.6, h, 0, 3.4, .8, 1, '#f4f1e8');
-        g.box(1, 43.2, 0, .8, .8, .8, '#ff5a4a', { m: 'light' });
-    }
-    else
-        lot(1, 0, 5, 5);
-    if (n > 2) {
-        g.box(-6, .2, 25, 18, 5, 10, '#f7f7f3').win(-6, .8, 25, 18, 4, 10, 8, 1, 3, { fx: .85, fy: .8 }).box(-6, 5.2, 25, 19, .5, 11, '#3d7ea6').cyl(-12, 5.7, 25, .4, .4, 3, '#8b979a', { n: 6 }).cyl(-12, 8.7, 25, .6, 4, 2, '#f4f1e8', { n: 14 }).cyl(-12, 9, 25, .1, .1, 3.6, '#46555c', { n: 4 });
-    }
-    else
-        lot(-6, 25, 18, 10);
-    for (let i = 0; i < 16; i++) {
-        const a = i / 16 * 6.283;
-        if (Math.abs(Math.sin(a) - 1) > .1)
-            P.pine(g, Math.cos(a) * 38, Math.sin(a) * 38, .9, '#2fa58a');
-    }
-    o.add(g.mesh(false, true));
-    const s = sprite('astra', ['ASTRA'], '#23345c', '#fff', 6);
-    s.position.set(-22, n > 0 ? 20 : 6, 2);
-    o.add(s);
-    const q = new Geo;
-    q.cyl(0, 0, 0, 1.6, 2.4, 2.4, '#46555c', { n: 14 }).cyl(0, 2.4, 0, 2.6, 2.6, 20, '#f7f7f3', { n: 16 }).cyl(0, 10, 0, 2.66, 2.66, 1.4, '#2f6fc4', { n: 16 }).cyl(0, 17, 0, 2.66, 2.66, 1, '#e2542c', { n: 16 }).cyl(0, 22.4, 0, 2.6, 1.7, 5, '#f7f7f3', { n: 16 }).cyl(0, 27.4, 0, 1.7, 0, 5, '#e2542c', { n: 16 });
-    for (let i = 0; i < 4; i++)
-        q.at(0, 0, 0, i * 1.5708 + .785, q => q.ext([[2, 1], [5, 0], [4.6, 4], [2.3, 9]], 0, .5, '#e2542c'));
-    const rk = q.mesh(false, false);
-    rk.position.set(10, 1.4, 0);
-    o.add(rk);
-    const f = new Geo;
-    f.cyl(0, -11, 0, 0, 2.1, 11, '#ff8a2a', { n: 10, m: 'light' }).cyl(0, -7, 0, 0, 1.3, 7, '#ffe27a', { n: 10, m: 'light' });
-    const fire = f.mesh(false, false);
-    rk.add(fire);
-    fire.visible = false;
-    const sm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#eef1f2', transparent: true, opacity: .82, depthWrite: false }), 90);
-    sm.count = 0;
-    sm.frustumCulled = false;
-    o.add(sm);
-    pad = { o, rk, fire, sm };
-    R.shadowMap.needsUpdate = true;
-}
-const rocketY = () => launchT < 10 ? 0 : 2.6 * (launchT - 10) ** 2;
-function animPad(t) {
-    if (!pad)
-        return;
-    const go = launchT >= 10, y = rocketY();
-    pad.rk.visible = S.space.built > 1 && (!!S.space.m || launchT >= 0);
-    pad.rk.position.set(10 + (launchT > 8 && launchT < 12 ? Math.sin(t * 60) * .07 : 0), 1.4 + y, 0);
-    pad.fire.visible = launchT >= 8.6;
-    if (pad.fire.visible) {
-        const k = go ? 1 : .4;
-        pad.fire.scale.set(1, k * (.9 + Math.sin(t * 37) * .12), 1);
-    }
-    let n = 0;
-    if (launchT >= 8.6) {
-        const age = launchT - 8.6;
-        for (let i = 0; i < 90; i++) {
-            const born = i * .075, a = age - born;
-            if (a < 0)
-                continue;
-            const an = i * 2.39, trail = i % 3 === 0 && born > 1.6, by = trail ? 2.6 * Math.max(0, born - 1.4) ** 2 : 2, r = trail ? a * 1.4 : 4 + a * (5 + i % 4);
-            _m.compose(_v.set(10 + Math.cos(an) * r, by + (trail ? 0 : (i % 5) * .7), Math.sin(an) * r), _q.identity(), new THREE.Vector3().setScalar((trail ? 1.3 : 1.8) + Math.min(a, 4) * .8));
-            pad.sm.setMatrixAt(n++, _m);
-        }
-    }
-    pad.sm.count = n;
-    pad.sm.instanceMatrix.needsUpdate = true;
-}
 function loadMap(id) {
     if (W) {
         free(W.g);
@@ -4212,8 +4691,8 @@ function stepCam(dt) {
     const h = Math.sin(C.pit) * C.d, r = Math.cos(C.pit) * C.d;
     if (launchT >= 0 && pad) {
         const y = rocketY(), k = Math.min(1, launchT / 3), far = 1 + Math.max(0, .8 - cam.aspect);
-        cam.position.set(10 + 48 * far, 22 + y * .55, PADZ + (105 - 12 * k) * far);
-        cam.lookAt(10, 14 + y * .9, PADZ);
+        cam.position.set(PADX + (46 - 6 * k) * far, 13 + y * .5, PADZ + (98 - 16 * k) * far);
+        cam.lookAt(PADX + rocketX() * .9, 20 + y * .95, PADZ);
         cam.clearViewOffset();
         return;
     }
@@ -4343,10 +4822,22 @@ function thumbs() {
     shot('train', g => { g.at(0, 0, 4, 0, g => VM.loco(g)); g.at(0, 0, -3.5, 0, g => { VM.wagon(g); P.cont(g, 0, 1.05, 0, '#2f86d6', 0, 6.2); }); }, .9);
     for (const k in SHIPS)
         shot(k, g => VM[k](g), 1);
-    shot('space', g => { g.cyl(0, 0, 0, 9, 8.6, 1, '#8b979a', { n: 20 }); for (const x of [-1.4, 1.4])
-        for (const z of [-1.4, 1.4])
-            g.box(x - 6, 1, z, .4, 34, .4, '#d1462b'); for (let i = 0; i < 9; i++)
-        g.box(-6, 1 + i * 4, 0, 3.2, .3, 3.2, '#d1462b'); g.cyl(1, 1, 0, 2.6, 2.6, 21, '#f7f7f3', { n: 14 }).cyl(1, 10, 0, 2.66, 2.66, 1.4, '#2f6fc4', { n: 14 }).cyl(1, 22, 0, 2.6, 1.7, 5, '#f7f7f3', { n: 14 }).cyl(1, 27, 0, 1.7, 0, 5, '#e2542c', { n: 14 }); }, .8);
+    {
+        const o = new THREE.Group, g = new Geo;
+        lattice(g, -7, 0, 0, 42, 3.6, 3.6, 4, '#8c9497', .34, .14);
+        g.box(-7, 0, 0, 1.5, 42, 1.5, '#6f787b');
+        g.cyl(0, -1.2, 0, 9, 8.6, 1.2, '#b7bdbb', { n: 28 });
+        for (const y of [12, 22, 31])
+            g.box(-3.7, y, 0, 3.4, .8, 1, '#9ba2a4', { bot: 1 });
+        o.add(g.mesh(false, false), makeRocket('#e2542c').o);
+        s.add(o);
+        c.position.set(46, 38, 62);
+        c.lookAt(-1, 18, 0);
+        R.render(s, c);
+        x.drawImage(R.domElement, 0, 0);
+        THUMB.space = cv.toDataURL('image/jpeg', .82);
+        free(o);
+    }
     R.setPixelRatio(px);
     resize();
 }
@@ -4575,7 +5066,16 @@ function luxBuild() {
         W.anim.push(f);
     }
     add('yacht', g => { g.ext([[-3, 0], [3, 0], [3.6, 2.4], [-3.6, 2.4]], 0, 18, '#f7f7f3').box(0, 2.4, -1, 5, 2, 11, '#fbfbf8').win(0, 2.7, -1, 5, 1.3, 11, 7, 1, 3).box(0, 4.4, -2, 3.6, 1.6, 6, col).box(0, 6, -2, .3, 3, .3, '#9aa5a6'); g.tri([-3.6, 2.4, 9], [0, 2.4, 14], [3.6, 2.4, 9], '#f7f7f3').quad([3, 0, 9], [3.6, 2.4, 9], [0, 2.4, 14], [0, 0, 12.6], '#e6e9ea').quad([0, 0, 12.6], [0, 2.4, 14], [-3.6, 2.4, 9], [-3, 0, 9], '#e6e9ea'); }, (t, o) => { orbit(o, t * .035 + 2, W.hw + 84, W.hd + 78, -1.2); });
-    add('jet', g => { g.box(0, 0, 0, 2, 2, 14, '#f7f7f3').box(0, .2, 7.6, 1.5, 1.4, 1.4, '#8fd0e6').box(0, .6, 0, 17, .3, 3, col).box(0, 1, -6, 7, .25, 1.8, col).box(0, 1.8, -6.4, .3, 3.4, 2, col); }, (t, o) => orbit(o, -t * .14, W.hw + 30, W.hd + 30, 62));
+    if (owned('jet')) {
+        const j = makeJet(col);
+        W.g.add(j.o);
+        luxMade.push({ o: j.o, w: W });
+        const f = (t) => jetFly(j, t);
+        f.keep = 1;
+        f.lux = 1;
+        f(elapsed);
+        W.anim.push(f);
+    }
 }
 /* extras around the headquarters */
 function hqDeco(o) {

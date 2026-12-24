@@ -228,7 +228,7 @@ const GLASS_COLOR = `#include <color_fragment>
 /* matte things use the cheap Lambert shading; only glass and paint pay for reflections */
 const std = (o: any) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
 const flat = (o: any) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
-const MAT: Record<MatKey, any> = {
+const MAT: Partial<Record<MatKey, any>> = {
   solid: patch(flat({}), 'solid', SOLID_COLOR),
   metal: std({ roughness: 0.3, metalness: 0.38 }),
   glass: patch(std({ roughness: 0.07, metalness: 0.72, emissive: '#ffbe70', emissiveIntensity: 0 }), 'glass', GLASS_COLOR, {
@@ -244,7 +244,8 @@ const MAT: Record<MatKey, any> = {
   light: patch(flat({ emissive: '#ffffff', emissiveIntensity: 0 }), 'light', '#include <color_fragment>', { emissive: 'vColor.rgb' }),
 };
 /* how strongly each material reflects the sky by day */
-const ENV_LEVEL: Partial<Record<MatKey, number>> = { metal: 0.6, glass: 1.05 };
+MAT.skin = std({ roughness: 0.34, metalness: 0.08 });
+const ENV_LEVEL: Partial<Record<MatKey, number>> = { metal: 0.6, glass: 1.05, skin: 0.75 };
 function envLevels(day: number) { U.day.value = day; for (const k in ENV_LEVEL) MAT[k as MatKey].envMapIntensity = ENV_LEVEL[k as MatKey] * day; }
 
 /** A procedural sky, pre-filtered so that glass and paint have something to reflect. */

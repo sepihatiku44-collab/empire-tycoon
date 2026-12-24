@@ -3,7 +3,7 @@ type Cat = 'Commercial' | 'Office' | 'Logistics' | 'Industry';
 type Zone = 'C' | 'I' | 'P' | 'H' | 'F' | 'O';
 type Mode = 'truck' | 'train' | 'ship';
 type SatKey = 'com' | 'nav' | 'biz';
-type MatKey = 'solid' | 'glass' | 'light' | 'metal';
+type MatKey = 'solid' | 'glass' | 'light' | 'metal' | 'skin';
 
 interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[] }
 interface Biz { k: string; l: number; v: number; done?: number; dur?: number; p?: number; prest?: number; wear?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }

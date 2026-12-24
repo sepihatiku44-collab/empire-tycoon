@@ -111,7 +111,7 @@ function coinBurst(at: XYZ | null, n = 6) {
 
 /* ---------- dust and smoke: soft puffs that rise, spread and drift with the wind ---------- */
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; r: number; grow: number; a: number; c: number[]; lift: number }
-const PUFFS = 260; let puffs: Puff[] = [], puffMesh: any = null;
+const PUFFS = 420, puffCap = () => launchT >= 0 ? (HI() ? 420 : 190) : HI() ? 260 : 130; let puffs: Puff[] = [], puffMesh: any = null;
 function puffPoints() {
   if (puffMesh) return;
   const g = new THREE.BufferGeometry;
@@ -131,7 +131,7 @@ function puffPoints() {
   puffMesh.frustumCulled = false; puffMesh.renderOrder = 2; scene.add(puffMesh);
 }
 const DUST = [.62, .56, .47], SMOKE = [.6, .6, .6];
-function puff(x: number, y: number, z: number, o: Partial<Puff> = {}) { if (puffs.length < PUFFS) puffs.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 2, r: 1, grow: 1.5, a: .5, c: DUST, lift: 0, ...o }) }
+function puff(x: number, y: number, z: number, o: Partial<Puff> = {}) { if (puffs.length < puffCap()) puffs.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 2, r: 1, grow: 1.5, a: .5, c: DUST, lift: 0, ...o }) }
 function dustRing(x: number, z: number, half: number, force: number, n = 22) {
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .3, c = Math.cos(a), s = Math.sin(a), k = half / Math.max(Math.abs(c), Math.abs(s)), f = force * (.6 + Math.random() * .7); puff(x + c * k, .6, z + s * k, { vx: c * f, vz: s * f, vy: .5 + Math.random(), r: .9 + Math.random(), grow: 2.2, life: 1 + Math.random() * .9, a: .42 }) }
 }
@@ -208,7 +208,8 @@ function stepFalling(dt: number) {
 /* a jolt through the ground: the camera rides it out on a damped spring */
 const JOLT = { y: 0, v: 0 };
 function bump(k: number) { JOLT.v -= Math.min(.5, k) * 14 }
-function stepJolt(dt: number) { for (let i = 0; i < 4; i++) { JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4; JOLT.y += JOLT.v * dt / 4 } if (Math.abs(JOLT.y) > .002) cam.position.y += JOLT.y }
+function stepJolt(dt: number) { for (let i = 0; i < 4; i++) { JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4; JOLT.y += JOLT.v * dt / 4 } if (Math.abs(JOLT.y) > .002) cam.position.y += JOLT.y;
+  if (shake > .002 && !calm) { const t = elapsed; cam.position.x += Math.sin(t * 71) * Math.sin(t * 23) * shake; cam.position.y += Math.sin(t * 83 + 1) * Math.sin(t * 31) * shake } }
 const thud = (vol: number, len = .28) => { beep(58, len, vol, 'sine'); beep(41, len * 1.3, vol * .8, 'triangle') };
 
 /* ---------- loads on cables ---------- */
@@ -252,6 +253,6 @@ function stepPhysics(dt: number, t: number) {
   if (dt <= 0) return;
   for (const [o, len, beam, draft, heel] of (W as any).boats || []) floatBoat(o, len, beam, draft, dt, t, heel);
   for (const id in W.plots) { const e: any = W.plots[id]; if (e.load) { const L = e.load.L + Math.sin(t * .4 + e.p.x) * e.load.L * .3; e.load.sw.step(dt, e.load.x + Math.sin(t * .6 + e.p.z) * .7, e.load.z, L); e.load.sw.hang(e.load.o, e.load.x + Math.sin(t * .6 + e.p.z) * .7, e.load.y, e.load.z, L); e.load.cable.scale.y = L } }
-  if (physOn()) stepSmoke(dt); else if (bodies.length || puffs.length || falling.length) { bodies = []; puffs = []; falling.forEach(f => free(f.o)); falling = [] }
+  if (physOn()) stepSmoke(dt); else if (launchT < 0 && (bodies.length || puffs.length || falling.length)) { bodies = []; puffs = []; falling.forEach(f => free(f.o)); falling = [] }
   stepFalling(dt); stepBodies(dt, t); stepPuffs(dt);
 }
