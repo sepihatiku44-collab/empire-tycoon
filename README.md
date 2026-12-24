@@ -107,3 +107,6 @@ Prestige ★1-5 (level 6-10) selepas level 5: +15% setiap satu. Gaji harian 1% n
 
 ## Angkasa lepas (Rocket HQ)
 Stesen 5 modul (+3% setiap satu, kekal). Misi Bulan 4 jam (+15% pendapatan 24 jam). Lombong asteroid 2 jam, pulangan secara nasib (×0.2 hingga ×4, purata ×0.97). Semua ikut jam server.
+
+## Bangunan (src/buildings.ts)
+Dinding dibina dengan bukaan sebenar: kaca duduk ke dalam, jadi matahari membentuk bayang pada setiap tingkap. Shader kaca (src/materials.ts) melukis bilik, langsir dan pantulan langit di belakang setiap cermin; mod jimat bateri mematikan bilik. `Geo.pane` menyimpan koordinat cermin, `win()` melekat pada dinding supaya tingkap tak tertanam.

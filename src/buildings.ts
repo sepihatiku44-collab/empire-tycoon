@@ -1,0 +1,314 @@
+/* ---------- BUILDINGS: shops, offices, sheds and headquarters, built from real wall parts ----------
+   Walls have openings with depth: the glass sits back from the face, so the sun draws shadows in every window.
+   One unit is about 1.3 m; an ordinary floor is 2.3 units. */
+const STONE = '#c9c2b2', STONE_DARK = '#8f897c', STEEL = '#4d565a', DARK = '#23292c', PALE = '#d6d2c6';
+const BRICKS = ['#99604b', '#a87a5c', '#835a4c', '#b0977a'], RENDERS = ['#d4cab4', '#c4bfb2', '#c9b79c', '#b9bfbd'];
+
+/* the four sides of a box, seen from outside: 0 front (+z), 1 right (+x), 2 back, 3 left */
+const SIDES = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]];
+type Box6 = [number, number, number, number, number]; // x, y, z, width, depth
+interface Bays { n?: number; bay?: number; sill: number; head: number; pier: number; corner?: number; door?: number; frame?: string; rec?: number; reveal?: string }
+
+/** One storey of one side: solid wall with openings, their reveals, and glass set back in them. */
+function storey(g: Geo, side: number, [x, y, z, w, d]: Box6, h: number, col: string, surf: number, o: Bays | null) {
+  const [tx, tz, ox, oz] = SIDES[side], L = side % 2 ? d : w, out = side % 2 ? w / 2 : d / 2;
+  const at = (u: number, v: number, dep = 0) => [x + tx * u + ox * (out - dep), y + v, z + tz * u + oz * (out - dep)];
+  const flat = (u0: number, v0: number, u1: number, v1: number) => { if (u1 - u0 > .001 && v1 - v0 > .001) g.quad(at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), col) };
+  g.tex(surf, () => {
+    if (!o) return flat(-L / 2, 0, L / 2, h);
+    const corner = o.corner ?? o.pier, U = L - corner * 2 + o.pier, n = o.n || Math.max(1, Math.round(U / (o.bay || 2))), bw = U / n, half = (bw - o.pier) / 2, top = h - o.head, r = o.rec ?? .24;
+    flat(-L / 2, top, L / 2, h);
+    let edge = -L / 2;
+    for (let i = 0; i < n; i++) {
+      const c = -U / 2 + bw * (i + .5), a = c - half, b = c + half, sill = i === o.door ? .06 : o.sill;
+      flat(edge, 0, a, top); flat(a, 0, b, sill); edge = b;
+      const rv = o.reveal || col;
+      g.quad(at(a, sill), at(b, sill), at(b, sill, r), at(a, sill, r), rv);           // sill
+      g.quad(at(a, top, r), at(b, top, r), at(b, top), at(a, top), rv);               // under the lintel
+      g.quad(at(a, sill), at(a, sill, r), at(a, top, r), at(a, top), rv);             // jambs
+      g.quad(at(b, sill, r), at(b, sill), at(b, top), at(b, top, r), rv);
+      const hw = half, hh = (top - sill) / 2;
+      g.pane([at(a, sill, r), at(b, sill, r), at(b, top, r), at(a, top, r)], -hw, -hh, hw, hh, hw, hh, o.frame || DARK);
+    }
+    flat(edge, 0, L / 2, top);
+  });
+}
+/** Several storeys. `pick` chooses the openings for each floor and side; null leaves that wall blank. */
+function block(g: Geo, box: Box6, floors: number, fh: number, col: string, surf: number, pick: (floor: number, side: number) => Bays | null) {
+  const [x, y, z, w, d] = box, H = floors * fh;
+  if (y < .6) g.foot(x, y, z, w, d);
+  for (let f = 0; f < floors; f++) for (let s = 0; s < 4; s++) storey(g, s, [x, y + f * fh, z, w, d], fh, col, surf, pick(f, s));
+  g.quad([x - w / 2, y + H, z + d / 2], [x + w / 2, y + H, z + d / 2], [x + w / 2, y + H, z - d / 2], [x - w / 2, y + H, z - d / 2], '#a9a59a');
+  return y + H;
+}
+/** A moulded band round a building: two steps, the upper one further out. */
+const cornice = (g: Geo, x: number, y: number, z: number, w: number, d: number, col: string, out = .28) =>
+  g.box(x, y, z, w + out, .16, d + out, col, { bot: 1 }).box(x, y + .16, z, w + out * 2, .22, d + out * 2, col, { bot: 1 });
+/** Flat glass skin on all four sides, one cell per pane, with slim aluminium fins for depth. */
+function curtain(g: Geo, x: number, y: number, z: number, w: number, d: number, h: number, tint: string, o: { cw?: number; ch?: number; fins?: number; fin?: string } = {}) {
+  const ch = h / Math.max(1, Math.round(h / (o.ch || 2))), fin = o.fin || '#9aa3a6';
+  if (y < .6) g.foot(x, y, z, w, d);
+  for (let s = 0; s < 4; s++) {
+    const [tx, tz, ox, oz] = SIDES[s], L = s % 2 ? d : w, out = s % 2 ? w / 2 : d / 2, n = Math.max(1, Math.round(L / (o.cw || 1.15))), cw = L / n;
+    const at = (u: number, v: number) => [x + tx * u + ox * out, y + v, z + tz * u + oz * out];
+    g.pane([at(-L / 2, 0), at(L / 2, 0), at(L / 2, h), at(-L / 2, h)], 0, 0, L, h, cw, ch, tint, SF.grid);
+    if (o.fins) for (let i = 0; i <= n; i += o.fins) { const u = -L / 2 + i * cw; g.box(x + tx * u + ox * (out + .1), y, z + tz * u + oz * (out + .1), s % 2 ? .22 : .09, h, s % 2 ? .09 : .22, fin) }
+  }
+  g.quad([x - w / 2, y + h, z + d / 2], [x + w / 2, y + h, z + d / 2], [x + w / 2, y + h, z - d / 2], [x - w / 2, y + h, z - d / 2], '#8f9290');
+  return y + h;
+}
+/** The same skin on a drum. */
+function curtainDrum(g: Geo, x: number, y: number, z: number, r: number, R: number, h: number, tint: string, n = 20, chWant = 2) {
+  const ch = h / Math.max(1, Math.round(h / chWant)), arc = r * 6.28319 / n, k = Math.max(1, Math.round(arc / 1.2));
+  if (y < .6) g.foot(x, y, z, r * 1.8, r * 1.8);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, p = (t: number, q: number, Y: number) => [x + Math.cos(t) * q, Y, z + Math.sin(t) * q];
+    g.pane([p(b, r, y), p(a, r, y), p(a, R, y + h), p(b, R, y + h)], -(i + 1) * arc, 0, -i * arc, h, arc / k, ch, tint, SF.grid);
+  }
+  g.cyl(x, y + h - .02, z, R, R, .02, '#8f9290', { n });
+  return y + h;
+}
+/** A shop sign: a dark board with lit letters of uneven width. */
+function signboard(g: Geo, x: number, y: number, z: number, w: number, h: number, board: string, seed: number, lit = '#fff0cf') {
+  g.box(x, y, z, w, h, .16, board, { bot: 1 });
+  const n = 5 + seed % 4, unit = w * .62 / n; let q = seed * 7 + 3;
+  for (let i = 0; i < n; i++) { q = (q * 13 + 7) % 31; g.box(x - w * .31 + unit * (i + .5), y + h * .26, z + .1, unit * (.45 + q % 4 * .1), h * (q % 3 ? .36 : .5), .06, lit, { m: 'light' }) }
+}
+/** A canvas awning on the front, sagging out over the pavement. */
+function awning(g: Geo, x: number, y: number, z: number, w: number, out: number, col: string) {
+  const a = x - w / 2, b = x + w / 2, dark = new THREE.Color(col).multiplyScalar(.55).getStyle();
+  g.quad([a, y - .8, z + out], [b, y - .8, z + out], [b, y, z], [a, y, z], col).quad([a, y, z], [b, y, z], [b, y - .8, z + out], [a, y - .8, z + out], dark);
+  g.quad([a, y - 1.08, z + out], [b, y - 1.08, z + out], [b, y - .8, z + out], [a, y - .8, z + out], col);
+  g.tri([a, y, z], [a, y - .8, z], [a, y - .8, z + out], col).tri([b, y, z], [b, y - .8, z + out], [b, y - .8, z], col);
+}
+/** Things that end up on the side of a building: a downpipe and air conditioners. */
+function sideKit(g: Geo, x: number, z: number, side: number, h: number, n: number) {
+  g.cyl(x + side * .1, 0, z, .07, .07, h, '#7f8587', { n: 6 });
+  for (let i = 0; i < n; i++) g.box(x + side * .28, 1.9 + i * 2.3, z + 1.1, .5, .55, .85, '#c3c7c5', { bot: 1 }).box(x + side * .54, 1.98 + i * 2.3, z + 1.1, .02, .4, .5, '#5d6568');
+}
+/** Plant on a roof: lift housing, chillers on a frame, ducts and a water tank. */
+function plantRoom(g: Geo, x: number, y: number, z: number, w: number, d: number, seed: number) {
+  g.tex(SF.concrete, () => g.box(x - w * .16, y, z - d * .1, w * .3, 1.7, d * .34, '#a8a79f')).box(x - w * .16, y + 1.7, z - d * .1, w * .33, .14, d * .37, '#7d8081');
+  g.box(x - w * .16, y, z + d * .075, .75, 1.35, .06, STEEL);
+  for (let i = 0; i < 2 + seed % 2; i++) { const a = x + w * .16, b = z - d * .26 + i * 1.75; g.box(a, y + .28, b, 1.9, .95, 1.35, '#b9bfbf').box(a, y, b, 1.7, .28, .12, STEEL); for (const s of [-.45, .45]) g.cyl(a + s, y + 1.23, b, .36, .36, .1, '#3a4043', { n: 10 }) }
+  g.box(x + w * .02, y + .3, z + d * .22, w * .5, .42, .5, '#aeb4b4', { bot: 1 }).box(x + w * .26, y, z + d * .22, .5, .74, .5, '#aeb4b4');
+}
+/** An iron fire escape down one side: landings, rails and ladders. */
+function fireEscape(g: Geo, x: number, z: number, y0: number, floors: number, fh: number) {
+  const c = '#2b2f31';
+  for (let i = 0; i < floors; i++) {
+    const y = y0 + i * fh; g.box(x + .55, y, z, 1.1, .07, 3, c, { bot: 1 }).box(x + 1.08, y + .75, z, .05, .05, 3, c, { bot: 1 }).box(x + 1.08, y + .4, z, .04, .04, 3, c, { bot: 1 });
+    for (const s of [-1.48, 0, 1.48]) g.box(x + 1.08, y, z + s, .05, .8, .05, c);
+    if (i < floors - 1) for (const q of [-.17, .17]) { const s = i % 2 ? 1 : -1, a = [x + .5 + q, y + .05, z - s * 1.1], b = [x + .5 + q, y + fh, z + s * .5]; g.quad([a[0] - .04, a[1], a[2]], [a[0] + .04, a[1], a[2]], [b[0] + .04, b[1], b[2]], [b[0] - .04, b[1], b[2]], c).quad([b[0] - .04, b[1], b[2]], [b[0] + .04, b[1], b[2]], [a[0] + .04, a[1], a[2]], [a[0] - .04, a[1], a[2]], c) }
+  }
+}
+/** A low pitched roof of standing-seam sheet, ridge along z. */
+const metalRoof = (g: Geo, y: number, z: number, w: number, h: number, d: number, col: string, end: string) => {
+  g.tex(SF.ribbed, () => g.ext([[-w / 2, y], [w / 2, y], [w / 2, y + .14], [0, y + h], [-w / 2, y + .14]], z, d, col, { end })).box(0, y + h - .05, z, .5, .12, d + .1, '#6a7072', { bot: 1 });
+};
+const benches = (g: Geo, x: number, z: number) => g.box(x, .28, z, 1.7, .08, .5, '#7a5a40', { bot: 1 }).box(x - .6, 0, z, .1, .28, .42, STEEL).box(x + .6, 0, z, .1, .28, .42, STEEL);
+
+Object.assign(B, {
+  /* corner store: shopfront under an awning, flats above */
+  shop1(g: Geo, l: number, s: number) {
+    const w = 6.2 + l * .85, d = 5.6 + l * .7, up = (l > 2 ? 1 : 0) + (l > 4 ? 1 : 0), z = -1, brick = s % 3 !== 1;
+    const wall = brick ? pick(BRICKS, s) : pick(RENDERS, s), surf = brick ? SF.brick : SF.plain, trim = brick ? STONE : '#e0dbcd', brand = pick(['#5b2b26', '#23463c', '#263a52', '#4a3a28'], s);
+    block(g, [0, 0, z, w, d], 1, 3, wall, surf, (_, side) => side === 0 ? { n: 3, sill: .5, head: .95, pier: .22, corner: .5, door: 1, frame: '#1d2224', reveal: '#2a2f31' } : side === 2 ? { n: 2, sill: 1.1, head: .8, pier: 1.4 } : null);
+    signboard(g, 0, 2.2, z + d / 2 + .08, w - .5, .62, brand, s);
+    awning(g, 0, 2.18, z + d / 2 + .05, w - .8, 1.5, brand);
+    let h = 3;
+    if (up) h = block(g, [0, 3, z, w, d], up, 2.4, wall, surf, (_, side) => ({ n: side % 2 ? 2 : 3, sill: .7, head: .45, pier: side % 2 ? 1.7 : 1, frame: '#e2ded2', reveal: trim }));
+    for (let i = 0; i < up; i++) g.box(0, 3 + i * 2.4 + .58, z, w + .12, .12, d + .12, trim, { bot: 1 });
+    if (up) g.box(0, 2.92, z, w + .2, .16, d + .2, trim, { bot: 1 });
+    cornice(g, 0, h, z, w, d, trim); P.roof(g, 0, h + .38, z, w + .3, d + .3, s, trim);
+    sideKit(g, w / 2, z - d / 2 + .5, 1, h, 1 + up); sideKit(g, -w / 2, z - d / 2 + .5, -1, h, 0);
+    if (l > 1) { P.planter(g, -w / 2 + .9, z + d / 2 + 2.3, 1.6); P.planter(g, w / 2 - .9, z + d / 2 + 2.3, 1.6) }
+    if (l > 3) { P.tree(g, -6, 5, .8); P.tree(g, 6, 5, .8) }
+    if (l > 4) { g.box(-w * .2, h + .4, z - .6, 2.6, .1, 2, '#8a6a4a', { bot: 1 }); for (const a of [-1.2, 1.2]) for (const b of [-.9, .9]) g.box(-w * .2 + a, h + .4, z - .6 + b, .1, 1.9, .1, '#6b5038'); for (let i = 0; i < 6; i++) g.box(-w * .2, h + 2.3, z - 1.5 + i * .36, 2.8, .1, .1, '#6b5038') }
+  },
+  /* supermarket: a long glazed front, a flat canopy on posts, a pylon sign */
+  shop2(g: Geo, l: number, s: number) {
+    const h = 3.9 + l * .8, c = pick(['#cdc8bb', '#b9bfbf', '#c7baa4'], s), a = pick(['#2c5a4a', '#7d3329', '#2d4a6b', '#8a5a26'], s), z = -1.6, x = -1.4, w = 9.8, d = 8.6;
+    storey(g, 0, [x, 0, z, w, d], h, c, SF.clad, { n: 4, sill: .3, head: h - 2.75, pier: .2, corner: .5, door: 1, frame: '#22282b', reveal: '#30373a' });
+    for (const k of [1, 2, 3]) storey(g, k, [x, 0, z, w, d], h, c, SF.clad, k === 3 ? { n: 3, sill: h - 1.5, head: .5, pier: 1 } : null);
+    g.foot(x, 0, z, w, d);
+    g.box(x, h, z, w + .3, .4, d + .3, '#5a6062', { bot: 1 }); P.roof(g, x, h + .4, z, w + .2, d + .2, s + l, '#8b9091');
+    g.tex(SF.ribbed, () => g.box(4.7, 0, -2.8, 3, h * .72, 6, '#8f989a')); P.roof(g, 4.7, h * .72, -2.8, 3, 6, s + 9, '#7d8587'); shutter(g, 4.7, 0, .22, 2, 2.2);
+    g.box(x, 2.78, z + d / 2 + 1.05, w - .2, .24, 2.1, '#dcdad2', { bot: 1 }).box(x, 2.84, z + d / 2 + 2.12, w - .1, .2, .05, a, { bot: 1 });
+    for (let i = 0; i < 4; i++) g.box(x, 2.765, z + d / 2 + .5 + i * .4, w - 1.4, .015, .08, '#fff4dc', { m: 'light', bot: 1 });
+    for (const q of [-4.2, 1.4]) g.cyl(q, 0, z + d / 2 + 1.8, .09, .09, 2.78, '#9aa1a3', { n: 8 });
+    signboard(g, x, h - .95 + .1, z + d / 2 + .1, w * .62, .72, a, s + 2);
+    for (const q of [-.55, .55]) g.box(5.7 + q, 0, 4.9, .16, 5.4 + l * .4, .16, STEEL); signboard(g, 5.7, 3.6 + l * .4, 5, 2.1, 1.7, a, s);
+    for (let i = 0; i < 3; i++) g.box(-6 + i * .42, .1, 3.9, .3, .55, .7, '#9ba2a4', { t: .8 });   // trolleys
+    if (l > 2) for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.quad([-4.8 + i * 2.1, h + .5, z + 2.2 - j * 1.6], [-3 + i * 2.1, h + .5, z + 2.2 - j * 1.6], [-3 + i * 2.1, h + 1.05, z + 1.1 - j * 1.6], [-4.8 + i * 2.1, h + 1.05, z + 1.1 - j * 1.6], '#1f2f45', 'metal');
+    if (l > 3) P.tree(g, -6.6, 5.6, .8);
+    if (l > 4) { block(g, [x + .6, h + .4, z - 1.6, 5, 3.6], 1, 2, c, SF.clad, () => ({ bay: 1.2, sill: .6, head: .4, pier: .25 })); g.box(x + .6, h + 2.4, z - 1.6, 5.3, .2, 3.9, '#5a6062', { bot: 1 }) }
+  },
+  /* department store: stone front with pilasters and a glass drum on the corner */
+  shop3(g: Geo, l: number, s: number) {
+    const f = 1 + l, gh = 3.2, fh = 2.35, x = -.6, z = -.8, w = 11.4, d = 10, c = pick(['#cbc3b0', '#bfb8a9', '#c8bda6'], s), a = pick(['#4b3a24', '#39294a', '#1f3f4d', '#5a2329'], s), top = gh + f * fh;
+    block(g, [x, 0, z, w, d], 1, gh, '#6e6a62', SF.clad, (_, side) => side === 0 || side === 1 ? { n: side ? 4 : 5, sill: .35, head: .75, pier: .5, door: side ? -1 : 2, frame: '#2b2620' } : side === 3 ? { n: 3, sill: .35, head: .75, pier: 1.2, frame: '#2b2620' } : null);
+    block(g, [x, gh, z, w, d], f, fh, c, SF.clad, () => ({ bay: 1.75, sill: .5, head: .3, pier: .62, corner: .8, frame: '#3a3f40', rec: .3 }));
+    for (const side of [0, 1, 2, 3]) { const [tx, tz, ox, oz] = SIDES[side], L = side % 2 ? d : w, out = side % 2 ? w / 2 : d / 2, U = L - .98, n = Math.round(U / 1.75); for (let i = 0; i <= n; i++) { const u = -U / 2 + U / n * i; g.tex(SF.clad, () => g.box(x + tx * u + ox * (out + .07), gh, z + tz * u + oz * (out + .07), side % 2 ? .18 : .42, f * fh - .1, side % 2 ? .42 : .18, c)) } }
+    cornice(g, x, gh - .2, z, w, d, STONE, .2); cornice(g, x, top, z, w, d, c, .42); P.roof(g, x, top + .38, z, w + .5, d + .5, s + l, c);
+    const cx = 4.4, cz = 3.5; g.cyl(cx, 0, cz, 2.55, 2.55, .4, '#6e6a62', { n: 20 }); const y = curtainDrum(g, cx, .4, cz, 2.5, 2.5, top + 1.2, '#5a7078', 20, fh);
+    g.cyl(cx, y, cz, 2.75, 2.75, .3, '#7d8486', { n: 20 }).cyl(cx, y + .3, cz, 2.2, 2.2, .7, '#6a7072', { n: 20 }).cyl(cx, y + 1, cz, .07, .03, 3, '#b9bdbd', { n: 6 });
+    g.box(x - 1.6, 2.55, z + d / 2 + .85, 6.2, .16, 1.7, a, { bot: 1 }); for (const q of [-4, 0]) g.quad([x + q - .03, 3.6, z + d / 2], [x + q + .03, 3.6, z + d / 2], [x + q + .03, 2.7, z + d / 2 + 1.6], [x + q - .03, 2.7, z + d / 2 + 1.6], STEEL);
+    signboard(g, x - 1.6, 2.74, z + d / 2 + .12, 5.6, .78, a, s + 3);
+    if (l > 1) { P.planter(g, -5.2, 6.4); P.planter(g, -1.2, 6.4) }
+    if (l > 2) { const q = block(g, [-3, top + .4, -2.2, 5.4, 5], 1, 2.2, '#8d9292', SF.clad, () => ({ bay: 1.3, sill: .3, head: .35, pier: .16 })); g.box(-3, q, -2.2, 5.9, .2, 5.5, '#6a7072', { bot: 1 }) }
+    if (l > 3) P.tree(g, 6.9, -5, .8), benches(g, -3.2, 6.4);
+    if (l > 4) plantRoom(g, -3, top + 2.8, -2.2, 5, 4.6, s);
+  },
+  /* mall: two clad wings with big windows either side of a glass rotunda */
+  mall(g: Geo, l: number) {
+    const f = 2 + (l > 2 ? 1 : 0), fh = 2.7, h = f * fh + .4, c = '#c4bdae';
+    g.tex(SF.asphalt, () => g.box(0, 0, 3, 30, .1, 24, '#565c60'));
+    for (const [x, s] of [[-9.2, 1], [9.2, 4]]) {
+      block(g, [x, .1, -8, 11, 13], f, fh, c, SF.clad, (i, side) => side === 0 ? { n: 4, sill: i ? .5 : .25, head: .5, pier: .3, corner: .7, frame: '#2b3134' } : side === (x < 0 ? 3 : 1) ? { n: 5, sill: .8, head: .6, pier: 1.1, frame: '#2b3134' } : null);
+      cornice(g, x, h - .3, -8, 11, 13, '#9a958a', .24); P.roof(g, x, h + .08, -8, 11.2, 13.2, s + l, '#a9a497');
+      signboard(g, x, fh - .28 + .1, -1.35, 5, .7, s === 1 ? '#6b2f28' : '#264a42', s + 2); awning(g, x - 2.6, 2.3, -1.45, 2.3, 1.1, '#6b2f28'); awning(g, x + 2.6, 2.3, -1.45, 2.3, 1.1, '#3a4a52');
+      if (l > 2) { g.arch(x, h + .4, -8, 4.4, 1.7, 10, '#a9c4cc', { m: 'glass', n: 8 }); for (let i = 0; i < 6; i++) g.arch(x, h + .4, -12.9 + i * 1.96, 4.5, 1.76, .1, '#e3e3dd', { n: 8 }) }
+      if (l > 3) plantRoom(g, x, h + .1, -11.5, 9, 5, s);
+    }
+    g.cyl(0, .1, -6.5, 6.9, 6.9, .4, '#8f897c', { n: 28 }); const y = curtainDrum(g, 0, .5, -6.5, 6.7, 6.7, h + .8, '#5f7a82', 28, 2.7);
+    g.cyl(0, y, -6.5, 7.1, 7.1, .45, '#d2cfc5', { n: 28 }); g.dome(0, y + .45, -6.5, 6.5, 2.6 + l * .25, '#9dbcc6', { n: 28, m: 'glass', s: 5 });
+    for (let i = 0; i < 14; i++) g.at(0, y + .45, -6.5, i * .4488, q => { const H = 2.6 + l * .25; for (let k = 0; k < 5; k++) { const a = k / 5 * 1.5708, b = (k + 1) / 5 * 1.5708, p = (t: number, e: number) => [Math.cos(t) * 6.56, Math.sin(t) * H + .04, e]; q.quad(p(a, .07), p(a, -.07), p(b, -.07), p(b, .07), '#dcdcd4') } });
+    g.cyl(0, y + 3 + l * .25, -6.5, .5, .5, .3, '#dcdcd4', { n: 12 });
+    // glazed porch
+    g.box(0, 3.5, 1.5, 7.4, .3, 4.2, '#d2cfc5', { bot: 1 }).box(0, 3.42, 1.5, 6.4, .06, .14, '#fff4dc', { m: 'light', bot: 1 }); for (const x of [-3.2, 3.2]) for (const z of [.2, 3.2]) g.cyl(x, .1, z, .16, .16, 3.4, '#9aa1a3', { n: 10 });
+    curtain(g, 0, .1, .1, 5.4, 1.6, 3.3, '#5f7a82', { ch: 3.3, cw: 1.1 }); signboard(g, 0, 3.8, 3.4, 5.4, 1, '#2b3134', 6);
+    // pylon sign
+    for (const q of [-1, 1]) g.box(12.6 + q, 0, 12.6, .22, 9.4, .22, STEEL); signboard(g, 12.6, 7.2, 12.72, 2.6, 1.5, '#6b2f28', 3); signboard(g, 12.6, 5.5, 12.72, 2.6, 1.3, '#264a42', 5); signboard(g, 12.6, 4, 12.72, 2.6, 1.2, '#2d3b4c', 8);
+    for (let i = 0; i < 8; i++) for (const z of [6.4, 11.8]) g.box(-12.3 + i * 3, .1, z, .1, .02, 4, '#d8d8d2');
+    for (let i = 0; i < 9; i++) { const q = (i * 7 + l * 3) % 14, x = -10.8 + (q % 7) * 3, z = q < 7 ? 6.4 : 11.8; if (Math.abs(x - 12.6) > 2) g.add('sedan', x, .1, z, q % 2 ? 0 : 3.1416, .72) }
+    for (const x of [-14, 14]) for (let i = 0; i < 3; i++) P.tree(g, x, 1 + i * 4.4, .8);
+    if (l > 4) for (const x of [-6.4, 6.4]) P.flag(g, x, 1.2, 7, '#7d3329');
+  },
+  /* brick office: sash windows, stone trim and an iron fire escape */
+  off1(g: Geo, l: number, s: number) {
+    const f = 1 + l, gh = 2.6, fh = 2.25, z = -1, w = 7.8, d = 7.2, c = pick(BRICKS, s), top = gh + (f - 1) * fh;
+    block(g, [0, 0, z, w, d], 1, gh, l > 2 ? STONE : c, l > 2 ? SF.clad : SF.brick, (_, side) => side === 0 ? { n: 3, sill: .75, head: .5, pier: 1, corner: .8, door: 1, frame: '#20302a', reveal: STONE } : { n: 3, sill: .9, head: .5, pier: 1.1, frame: '#d9d5c9', reveal: STONE });
+    if (f > 1) block(g, [0, gh, z, w, d], f - 1, fh, c, SF.brick, (_, side) => ({ n: side % 2 ? 3 : 4, sill: .62, head: .42, pier: .92, corner: .75, frame: '#d9d5c9', reveal: STONE }));
+    g.box(0, gh - .1, z, w + .2, .2, d + .2, STONE, { bot: 1 });
+    for (let i = 1; i < f; i++) for (const side of [0, 2]) { const sg = side ? -1 : 1, U = w - .58; for (let k = 0; k < 4; k++) { const x = -U / 2 + U / 4 * (k + .5), y = gh + (i - 1) * fh; g.box(x, y + .5, z + sg * (d / 2 + .05), 1.05, .12, .18, STONE, { bot: 1 }).box(x, y + fh - .42, z + sg * (d / 2 + .03), 1.15, .2, .1, STONE, { bot: 1 }) } }
+    cornice(g, 0, top, z, w, d, STONE, .34);
+    for (let i = 0; i < 9; i++) for (const q of [-1, 1]) g.box(-w / 2 + .3 + i * (w - .6) / 8, top - .24, z + q * (d / 2 + .12), .2, .24, .22, STONE, { bot: 1 });
+    P.roof(g, 0, top + .38, z, w + .5, d + .5, s + l, l > 3 ? STONE : c);
+    g.box(0, 0, z + d / 2 + .5, 2, .2, 1, STONE_DARK).box(0, .2, z + d / 2 + .3, 1.7, .18, .6, STONE_DARK).box(0, 2.15, z + d / 2 + .45, 1.9, .16, .9, STONE, { bot: 1 });
+    for (const q of [-.75, .75]) g.box(q, .38, z + d / 2 + .62, .16, 1.78, .16, STONE);
+    if (f > 2) fireEscape(g, w / 2, z, gh, f - 1, fh); sideKit(g, -w / 2, z - d / 2 + .5, -1, top, Math.min(3, f - 1));
+    if (l > 1) { P.bush(g, -3, 4.1); P.bush(g, 3, 4.1) } if (l > 2) P.tree(g, 6, 5, .8);
+    if (l > 3) g.tex(SF.brick, () => g.box(1.7, top + .4, -2.6, 2.6, 1.8, 2.6, c)).box(1.7, top + 2.2, -2.6, 2.9, .16, 2.9, STONE_DARK, { bot: 1 });
+    if (l > 4) { g.cyl(-1.9, top + 1.5, -2.8, 1, 1, 1.9, '#7b5c42', { n: 14 }).cyl(-1.9, top + 3.4, -2.8, 1.1, .05, .7, '#55504a', { n: 14 }); for (const a of [-.65, .65]) for (const b of [-.65, .65]) g.box(-1.9 + a, top + .4, -2.8 + b, .12, 1.1, .12, STEEL); P.tree(g, -5.9, -4, .9) }
+  },
+  /* mid-rise: a concrete frame with deep windows, or a glass skin with fins */
+  off2(g: Geo, l: number, s: number) {
+    const f = 5 + l * 2, fh = 2, gh = 3.2, w = 9.6, d = 9, H = f * fh, glassy = s % 2, c = pick(['#b7b4aa', '#a9adad', '#beb4a2'], s), tint = pick(['#4f6872', '#59696a', '#4b5f70'], s);
+    block(g, [0, 0, 0, 10.6, 10], 1, gh, '#5b5f60', SF.clad, (_, side) => side === 2 ? { n: 2, sill: .4, head: .7, pier: 2 } : { n: 4, sill: .12, head: .75, pier: .34, corner: .4, door: side ? -1 : 1, frame: '#1d2224' });
+    g.box(0, gh, 0, 11, .3, 10.4, '#8d908c', { bot: 1 });
+    let y = gh + .3;
+    if (glassy) { y = curtain(g, 0, y, 0, w, d, H, tint, { fins: 2, ch: fh, cw: 1.2, fin: '#a7adad' }); g.box(0, y, 0, w + .3, .7, d + .3, '#8d9394', { bot: 1 }); y += .7 }
+    else {
+      block(g, [0, y, 0, w, d], f, fh, c, SF.concrete, () => ({ n: 4, sill: .5, head: .28, pier: .5, corner: .55, frame: '#2b3134', rec: .38 }));
+      for (let i = 0; i <= f; i++) g.box(0, y + i * fh - .1, 0, w + .22, .2, d + .22, c, { bot: 1 });
+      y += H; g.box(0, y, 0, w + .1, .5, d + .1, c); y += .5;
+    }
+    P.roof(g, 0, y, 0, w, d, s + l, c); plantRoom(g, 0, y, -.3, w, d, s);
+    g.box(0, 2.6, 5.9, 4.2, .18, 1.9, '#8d908c', { bot: 1 }).box(0, 2.58, 5.9, 3.4, .03, .12, '#fff4dc', { m: 'light', bot: 1 }).box(0, .05, 6, 4, .08, 2, STONE_DARK); signboard(g, 0, 2.8, 6.8, 2.6, .5, '#2b3134', s + 1);
+    if (l > 1) { P.planter(g, -4.6, 6.5, 2.4); P.planter(g, 4.6, 6.5, 2.4) }
+    if (l > 3) g.cyl(-2.8, y, -2.6, .1, .04, 5.4, '#b9bdbd', { n: 6 }).box(-2.8, y + 5.4, -2.6, .22, .22, .22, '#ff5a4a', { m: 'light' });
+    if (l > 4) { for (const q of [-1, 1]) g.box(q * (w / 2 - .05), y, 0, .12, 2, d, '#7d8486').box(0, y, q * (d / 2 - .05), w, 2, .12, '#7d8486') }
+  },
+  /* corporate tower: a stone podium, then a glass shaft that steps back twice to an open crown */
+  off3(g: Geo, l: number) {
+    const H = 18 + l * 6, tint = '#4a6372', fin = '#a9afb0';
+    g.tex(SF.paving, () => g.box(0, 0, 0, 29, .25, 29, '#bdb8ab'));
+    block(g, [0, .25, 0, 20, 18], 1, 4, '#a29c8e', SF.clad, (_, side) => ({ n: side % 2 ? 6 : 7, sill: .1, head: .8, pier: .55, corner: 1, door: side ? -1 : 3, frame: '#1d2224', rec: .5 }));
+    cornice(g, 0, 4.25, 0, 20, 18, '#a29c8e', .3); P.roof(g, 0, 4.6, 0, 20.2, 18.2, 3, '#a29c8e');
+    let y = 4.6; const parts = [[15.4, 13.4, .46], [12.6, 11, .33], [9.6, 8.4, .21]];
+    parts.forEach(([w, d, k], i) => {
+      const h = Math.round(H * k / 2) * 2; curtain(g, 0, y, 0, w, d, h, tint, { fins: 2, ch: 2, cw: 1.12, fin });
+      // solid corners and a dark service floor at the top of each step
+      for (const a of [-1, 1]) for (const b of [-1, 1]) g.tex(SF.clad, () => g.box(a * (w / 2 - .22), y, b * (d / 2 - .22), .8, h + .6, .8, '#b4b2a8'));
+      y += h; g.box(0, y, 0, w + .1, .9, d + .1, '#3b4448', { bot: 1 }).box(0, y + .9, 0, w + .5, .2, d + .5, fin, { bot: 1 }); y += 1.1;
+      if (i < 2) { const [w2, d2] = parts[i + 1]; for (const q of [-1, 1]) g.box(q * (w + w2) / 4, y, 0, (w - w2) / 2 - .8, .3, d2 * .7, '#4f6a3c').box(0, y, q * (d + d2) / 4, w2 * .7, .3, (d - d2) / 2 - .8, '#4f6a3c') }
+    });
+    plantRoom(g, 0, y, 0, 8, 7, l);
+    for (const side of [0, 1, 2, 3]) { const [tx, tz, ox, oz] = SIDES[side], L = side % 2 ? 8.4 : 9.6, o = side % 2 ? 4.8 : 4.2; for (let i = 0; i <= 8; i++) { const u = -L / 2 + L / 8 * i; g.box(tx * u + ox * o, y, tz * u + oz * o, .14, 3.4, .14, fin) } g.box(ox * o, y + 3.3, oz * o, side % 2 ? .24 : L + .2, .2, side % 2 ? L + .2 : .24, fin, { bot: 1 }) }
+    g.cyl(0, y + 1.8, 0, .22, .05, 7 + l, '#c3c7c5', { n: 8 }).box(0, y + 8.8 + l, 0, .3, .3, .3, '#ff5a4a', { m: 'light' });
+    g.box(0, 3.1, 10.4, 7, .2, 3, '#8d908c', { bot: 1 }); for (const q of [-3, 3]) g.cyl(q, .25, 11.6, .11, .11, 2.9, fin, { n: 8 }); signboard(g, 0, 3.35, 11.6, 4.4, .8, '#2b3134', l + 2);
+    for (const [x, z] of [[-12, 12], [12, 12], [-12, -12], [12, -12], [-12, 0], [12, 0]]) P.tree(g, x, z, 1);
+    for (const x of [-7.5, 7.5]) { P.planter(g, x, 12.4, 4, 1.4); benches(g, x, 11) }
+  },
+  /* garage: metal shed with roller shutters */
+  garage(g: Geo, l: number) {
+    const h = 4.2 + l * .3, z = -1.5;
+    g.tex(SF.ribbed, () => g.box(0, .5, z, 12.6, h - .5, 8.6, '#aab0ae')).box(0, 0, z, 12.7, .5, 8.7, '#8d8c84'); g.foot(0, 0, z, 12.6, 8.6);
+    metalRoof(g, h, z, 13, 1.3, 9, '#7b8487', '#aab0ae');
+    for (let i = 0; i < 3; i++) { const x = -4.2 + i * 4.2; shutter(g, x, 0, 2.82, 3.1, 2.9, i < l ? '#c0c4c0' : '#8f989b'); g.box(x, 3.25, 2.95, .5, .12, .34, '#fff0cf', { m: 'light', bot: 1 }); for (const q of [-1.75, 1.75]) g.cyl(x + q, 0, 3.5, .09, .09, .85, '#c79a2e', { n: 8 }); g.box(x, .02, 5.2, .1, .02, 3.4, '#d8c25a') }
+    g.box(0, h - .12, 2.95, 12.9, .16, .22, '#6a7072', { bot: 1 }); sideKit(g, 6.3, -5.3, 1, h, 1); signboard(g, 0, h + .12, 3.05, 3.4, .5, '#2b3134', l);
+    if (l > 2) for (const x of [-3, 3]) g.cyl(x, h + .7, z, .34, .34, .7, '#9aa1a3', { n: 10 }).cyl(x, h + 1.4, z, .48, .1, .3, '#7d8587', { n: 10 });
+    if (l > 3) { for (const q of [-.4, .4]) g.box(5.2 + q, 0, 5.6, .55, 1.5, .5, q < 0 ? '#8c3a2e' : '#d0cec5') }
+    if (l > 4) { block(g, [-7 + 2.2, h, -4, 2.8, 3], 1, 2.3, '#aab0ae', SF.clad, () => ({ n: 2, sill: .7, head: .4, pier: .3 })); g.box(-4.8, h + 2.3, -4, 3.1, .16, 3.3, '#6a7072', { bot: 1 }) }
+  },
+  /* warehouse: tall ribbed walls, loading docks and a shallow metal roof with roof lights */
+  ware(g: Geo, l: number) {
+    const h = 4.4 + l * .45, d = 9 + l * .6, z = -1, c = '#a7afb0';
+    g.tex(SF.ribbed, () => g.box(0, .9, z, 12.6, h - .9, d, c)).box(0, 0, z, 12.75, .9, d + .15, '#8d8c84'); g.foot(0, 0, z, 12.6, d);
+    metalRoof(g, h, z, 13.1, 1.5, d + .5, '#838c8f', c);
+    for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const a = q * 1.6, b = q * 4.8, zz = z - d / 2 + 1.4 + i * (d - 2.6) / 2, Y = (x: number) => h + 1.5 * (1 - Math.abs(x) / 6.55) + .05; const p = [[a, Y(a), zz + .45], [b, Y(b), zz + .45], [b, Y(b), zz - .45], [a, Y(a), zz - .45]]; if (q < 0) p.reverse(); g.quad(p[0], p[1], p[2], p[3], '#b5c4c6') }
+    g.box(0, h - .1, z + d / 2 + .1, 13.2, .16, .24, '#6a7072', { bot: 1 }); g.box(0, h - .75, z + d / 2 + .06, 12.6, .36, .06, '#35566e');
+    for (let i = 0; i < 3; i++) { const x = -4 + i * 4; shutter(g, x, .85, z + d / 2 + .02, 2.5, 2.3); g.box(x, 0, z + d / 2 + .55, 2.9, .85, 1.1, '#9a978d').box(x, .5, z + d / 2 + 1.13, 2.6, .2, .08, '#22282b'); g.box(x, 3.35, z + d / 2 + .5, 2.8, .1, 1, '#6a7072', { bot: 1 }) }
+    P.cont(g, -4.6, 0, 6, pick(CCOL, l), 1.57, 4.4); if (l > 1) P.cont(g, 4.4, 0, 6, pick(CCOL, l + 2), 1.57, 4.4); if (l > 2) P.cont(g, 4.4, 2.4, 6, pick(CCOL, l + 4), 1.57, 4.4);
+    if (l > 3) for (const q of [-3, 1]) g.cyl(0, h + 1.4, q, .5, .5, .5, '#9aa1a3', { n: 10 }).cyl(0, h + 1.9, q, .65, .15, .35, '#7d8587', { n: 10 });
+    if (l > 4) { block(g, [-5, 0, z + d / 2 - 1, 2.9, 2.9], 3, 2.4, '#8f989a', SF.clad, () => ({ n: 2, sill: .7, head: .4, pier: .3 })); g.box(-5, 7.2, z + d / 2 - 1, 3.2, .18, 3.2, '#6a7072', { bot: 1 }) }
+  },
+});
+
+/* Headquarters, one design per stage. The company name sign is added by the world. */
+const HQ: ((g: Geo) => void)[] = [
+  g => { // a rendered villa with a tiled roof
+    g.tex(SF.paving, () => g.box(0, 0, 0, 12, .2, 12, '#bdb8ab'));
+    block(g, [0, .2, -1, 9, 7], 2, 2.7, '#d4cab4', SF.plain, (f, side) => ({ n: side % 2 ? 2 : 3, sill: f ? .8 : .7, head: .55, pier: 1.3, corner: 1, door: !f && !side ? 1 : -1, frame: '#e6e2d6', reveal: '#e0dbcd' }));
+    g.box(0, 2.8, -1, 9.2, .16, 7.2, STONE, { bot: 1 }).gable(0, 5.6, -1, 10.2, 2.5, 8.2, '#7a4738', '#d4cab4');
+    g.tex(SF.brick, () => g.box(3, 6, -2.6, 1, 2.6, 1, '#8e4f3b')).box(3, 8.6, -2.6, 1.2, .16, 1.2, STONE, { bot: 1 });
+    g.box(0, 2.5, 3.4, 3.2, .18, 1.9, '#7a4738', { bot: 1 }).box(0, .2, 3.4, 2.6, .16, 1.6, STONE_DARK); for (const q of [-1.3, 1.3]) g.box(q, .2, 4.1, .18, 2.3, .18, '#e6e2d6');
+    P.flag(g, 6, 4, 8, '#7d3329'); P.tree(g, -7, 3); P.tree(g, -9, -4, 1.1); P.tree(g, 9, -5, 1.1); P.bush(g, -3, 4.4); P.bush(g, 3, 4.4);
+  },
+  g => { // a brick and concrete office with a glass lobby
+    g.tex(SF.paving, () => g.box(0, 0, 0, 26, .2, 24, '#bdb8ab'));
+    block(g, [-3, .2, -2, 13, 11], 9, 2.3, '#b5b1a5', SF.concrete, () => ({ n: 6, sill: .55, head: .3, pier: .55, corner: .7, frame: '#2b3134', rec: .36 }));
+    for (let i = 0; i <= 9; i++) g.box(-3, .1 + i * 2.3, -2, 13.2, .2, 11.2, '#c4c0b4', { bot: 1 });
+    block(g, [6.6, .2, -1, 7, 9], 5, 2.3, '#8e4f3b', SF.brick, () => ({ bay: 1.7, sill: .6, head: .4, pier: .8, frame: '#d9d5c9', reveal: STONE }));
+    cornice(g, 6.6, 11.7, -1, 7, 9, STONE); P.roof(g, 6.6, 12.1, -1, 7.3, 9.3, 4, STONE); cornice(g, -3, 20.9, -2, 13, 11, '#a9a599'); P.roof(g, -3, 21.3, -2, 13.3, 11.3, 2, '#a9a599'); plantRoom(g, -3, 21.3, -2, 12, 10, 1);
+    curtain(g, 0, .2, 5, 8, 3.4, 3.6, '#5f7a82', { ch: 3.6, cw: 1.1, fins: 1 }); g.box(0, 3.8, 5.3, 9.4, .3, 4.8, '#8d908c', { bot: 1 });
+    for (const x of [-11, 11]) for (const z of [-8, 0, 8]) P.tree(g, x, z, 1); P.planter(g, -5.5, 9, 4); P.planter(g, 5.5, 9, 4); benches(g, -5.5, 10.6); benches(g, 5.5, 10.6);
+  },
+  g => { // twin glass towers on a stone podium
+    g.tex(SF.paving, () => g.box(0, 0, 0, 30, .25, 30, '#bdb8ab'));
+    block(g, [0, .25, -2, 20, 16], 1, 4.6, '#8f8a7e', SF.clad, (_, side) => ({ n: side % 2 ? 5 : 7, sill: .12, head: .9, pier: .6, corner: 1, door: side ? -1 : 3, frame: '#1d2224', rec: .5 })); cornice(g, 0, 4.85, -2, 20, 16, '#8f8a7e', .3); P.roof(g, 0, 5.2, -2, 20.2, 16.2, 6, '#8f8a7e');
+    for (const [x, h] of [[-5, 34], [5, 26]]) {
+      const y = curtain(g, x, 5.2, -2, 7.8, 10, h, '#466072', { fins: 2, cw: 1.1, ch: 2, fin: '#a9afb0' });
+      for (const q of [-1, 1]) g.tex(SF.clad, () => g.box(x + q * 3.9, 5.2, -2, .5, h + 1.6, 3, '#b4b2a8')); g.box(x, y, -2, 8, .8, 10.2, '#3b4448', { bot: 1 }); plantRoom(g, x, y + .8, -2, 7, 9, 2);
+    }
+    curtain(g, 0, 18, -2, 2.4, 4.4, 2.8, '#6b8690', { ch: 2.8, cw: 1.1 }); g.box(0, 17.75, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 }).box(0, 20.8, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 });
+    g.cyl(-5, 41, -2, .16, .05, 8, '#c3c7c5', { n: 8 }).box(-5, 49, -2, .3, .3, .3, '#ff5a4a', { m: 'light' });
+    g.cyl(0, .25, 10, 3.2, 3.2, .5, STONE, { n: 24 }).cyl(0, .75, 10, 2.8, 2.8, .04, '#5d8791', { n: 24 }).cyl(0, .7, 10, .2, .08, 2, '#cfdadd', { n: 8 });
+    for (const x of [-13, 13]) for (const z of [-11, -4, 3, 10]) P.tree(g, x, z, 1); benches(g, -6, 11); benches(g, 6, 11);
+  },
+  g => { // a round tower that narrows in three steps
+    g.tex(SF.paving, () => g.box(0, 0, 0, 31, .25, 31, '#c4bfb2')).cyl(0, .25, -1, 12.6, 12.6, .4, '#8f8a7e', { n: 32 }); curtainDrum(g, 0, .65, -1, 12.2, 12.2, 4.2, '#5c747c', 32, 4.2); g.cyl(0, 4.85, -1, 13, 13, .5, '#c9c2b2', { n: 32 });
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28319; g.cyl(Math.cos(a) * 12.6, .65, -1 + Math.sin(a) * 12.6, .2, .2, 4.2, '#b4b2a8', { n: 8 }) }
+    let y = 5.35; for (const [r, R, h] of [[8.6, 8.2, 22], [7.2, 6.8, 18], [5.8, 5.2, 14]]) { const y0 = y; y = curtainDrum(g, 0, y, -1, r, R, h, '#466072', 28, 2); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28319, c = Math.cos(a), s = Math.sin(a); g.quad([c * (r + .28) - s * .07, y0, -1 + s * (r + .28) + c * .07], [c * (r + .28) + s * .07, y0, -1 + s * (r + .28) - c * .07], [c * (R + .28) + s * .07, y, -1 + s * (R + .28) - c * .07], [c * (R + .28) - s * .07, y, -1 + s * (R + .28) + c * .07], '#a9afb0') } g.cyl(0, y, -1, R + .2, R + .2, .8, '#3b4448', { n: 28 }).cyl(0, y + .8, -1, R + .8, R + .8, .25, '#b4b2a8', { n: 28 }); y += 1.05 }
+    g.dome(0, y, -1, 4.6, 3, '#9dbcc6', { n: 20, m: 'glass' }).cyl(0, y + 2.9, -1, .26, .05, 10, '#c3c7c5', { n: 8 }).box(0, y + 12.8, -1, .35, .35, .35, '#ff5a4a', { m: 'light' });
+    for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
+  },
+  g=>{ // Rocket HQ: a tower shaped like a launch vehicle beside its service gantry
+  g.cyl(0,0,0,16,15.4,1,'#dfe3e2',{n:32}).cyl(0,1,0,12.5,12.2,.8,'#46555c',{n:32}).cyl(0,1.8,0,9.4,9.4,.15,'#f2b632',{n:32}).cyl(0,1.95,0,8.8,8.8,.1,'#46555c',{n:32});for(let i=0;i<24;i++){const a=i/24*6.283;g.box(Math.cos(a)*14,1,Math.sin(a)*14,.7,.5,.7,i%2?'#ffb03a':'#7fe3ff',{m:'light'})}
+  for(let i=0;i<4;i++)g.at(0,1.8,0,i*1.5708+.785,g=>{g.ext([[4,0],[11,0],[10.4,5],[4,24]],0,1.4,'#e2542c').box(8.6,0,0,3.4,.8,3.4,'#fff')});
+  let y=1.8;for(const[r,R,h,c]of([[3.6,4.8,3,'#46555c'],[4.8,5.6,26,'#f7f7f3'],[5.6,5.6,22,'#f7f7f3'],[5.6,4.6,16,'#f7f7f3'],[4.6,2.6,10,'#f7f7f3'],[2.6,.15,9,'#e2542c']] as [number,number,number,string][])){g.cyl(0,y,0,r,R,h,c,{n:20});const n=Math.floor(h/2.6);if(c==='#f7f7f3')for(let i=0;i<n;i++){const t=(i+.3)/n,q=r+(R-r)*t+.12;g.cyl(0,y+h*t,0,q,q+(R-r)/n*.45,1.3,'#7cc7e0',{n:20,m:'glass'})}y+=h;if(h>12)g.cyl(0,y-.4,0,R+.5,R+.5,.8,'#e2542c',{n:20})}
+  g.cyl(0,y,0,.12,.03,6,'#fff',{n:4});
+  g.at(-11.5,1,0,0,g=>{for(const x of[-1.6,1.6])for(const z of[-1.6,1.6])g.box(x,0,z,.45,64,.45,'#d1462b');for(let i=0;i<16;i++){g.box(0,i*4,0,3.6,.3,3.6,'#d1462b');if(i%2)g.box(0,i*4+.3,0,.5,.5,.5,'#ffb03a',{m:'light'})}for(const h of[18,36,54])g.box(4,h,0,6,1.5,1.6,'#f4f1e8').box(4,h+.4,.85,5,.7,.06,'#7fe3ff',{m:'light'});g.box(0,64,0,.8,.8,.8,'#ff5a4a',{m:'light'})});
+  for(const[x,z]of[[-13,-13],[13,-13],[13,13],[-13,13]]){P.pine(g,x,z,1.1);P.bush(g,x*.93,z*1.1)}},
+];
