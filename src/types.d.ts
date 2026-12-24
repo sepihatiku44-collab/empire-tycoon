@@ -1,11 +1,11 @@
 /* Shape of the game data. Shared by every script file. */
-type Cat = 'Commercial' | 'Office' | 'Logistics';
-type Zone = 'C' | 'I' | 'P' | 'H';
+type Cat = 'Commercial' | 'Office' | 'Logistics' | 'Industry';
+type Zone = 'C' | 'I' | 'P' | 'H' | 'F';
 type Mode = 'truck' | 'train' | 'ship';
 type SatKey = 'com' | 'nav' | 'biz';
 type MatKey = 'solid' | 'glass' | 'light' | 'metal';
 
-interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string }
+interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[] }
 interface Biz { k: string; l: number; v: number; mgr?: number; promo?: number; cool?: number }
 interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number }
 interface Plot { id: string; map: number; d: string; x: number; z: number; size: number; zone: Zone; r: number; c: number; no: number }
@@ -20,6 +20,8 @@ interface State {
   v: number; t: number; cash: number; name: string; started: boolean; hq: number; map: number; maps: number[]; dist: string[];
   b: Record<string, Biz>;
   veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
+  stock: Record<string, number>; press: Record<string, number>; autoSell: Record<string, boolean>; autoBuy: Record<string, boolean>;
+  orders: { g: string; m: number; q: number; pay: number; left: number }[];
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };

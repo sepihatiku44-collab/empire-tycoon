@@ -37,3 +37,9 @@ Versi web (GitHub Pages) boleh log masuk dengan email dan kata laluan, dan menyi
 kod di `src/cloud.ts`.
 
 Perlu di Supabase dashboard: Authentication → Sign In / Providers → matikan **Confirm email**.
+
+## Industri dan perdagangan
+
+Kilang dibina di lot **Factory Belt** (Starter City) atau di tiga pulau baru: Timber Coast, Iron Highlands dan Oil Desert Bay.
+Bijih besi hanya dilombong di Iron Highlands dan minyak di Oil Desert Bay. Skrin **Trade** menjual dan membeli barang
+dengan harga setiap bandar. Peraturan ada di `src/trade.ts`.

@@ -1,0 +1,50 @@
+/* ---------- INDUSTRY AND TRADE: raw materials, factories, city markets and shipments ---------- */
+const GOODS:Record<string,{n:string;p:number;c:string}>={
+ grain:{n:'Grain',p:60,c:'#e3b93c'},wood:{n:'Timber',p:70,c:'#9a6a3c'},sand:{n:'Sand',p:50,c:'#d9c592'},iron:{n:'Iron ore',p:90,c:'#8d6a62'},oil:{n:'Crude oil',p:110,c:'#2f3b40'},
+ food:{n:'Packaged food',p:320,c:'#6cc04a'},furn:{n:'Furniture',p:400,c:'#c0703a'},glass:{n:'Glass',p:280,c:'#7cc7e0'},steel:{n:'Steel',p:450,c:'#8b979a'},plastic:{n:'Plastic',p:520,c:'#d9447a'},
+ mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9'}};
+/* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
+const WANTS:Record<number,Record<string,number>>={
+ 1:{food:1.2,furn:1.1},2:{iron:.8,steel:.75,furn:1.35,food:1.3},3:{food:1.4,furn:1.45,elec:1.35,car:1.25},4:{oil:1.3,grain:1.25,mach:1.35,car:1.35},
+ 5:{grain:.9,glass:1.35,elec:1.6,car:1.55},6:{wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3}};
+const SHIP_SLOTS=3;
+const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
+/* storage for each good grows with warehouses, container yards and the islands you have reached */
+const stockCap=()=>Math.round(200*bigM()*(1+lv('ware')*.5+lv('yard')));
+const have=g=>S.stock[g]||0;
+const pressKey=(m,g)=>m+':'+g;
+const priceAt=(m,g,press=S.press[pressKey(m,g)]||0)=>GOODS[g].p*(WANTS[m][g]||1)*(1+.15*Math.sin(S.t/47+m*1.7+Object.keys(GOODS).indexOf(g)*.9))*(1-press);
+const sellAt=(m,g)=>priceAt(m,g)*.95, buyAt=(m,g)=>priceAt(m,g)*1.1;
+/* a big deal moves the price against you; the market recovers over a couple of minutes */
+const shove=(m,g,q)=>{const k=pressKey(m,g);S.press[k]=Math.max(-.5,Math.min(.5,(S.press[k]||0)+q/(stockCap()*4)))};
+const tripTime=m=>20+Math.abs(m-S.map)*5;
+function sendGoods(m,g){const q=Math.floor(Math.min(have(g),stockCap()/2));if(q<1||!S.maps.includes(m)||S.orders.length>=SHIP_SLOTS)return 0;
+ const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
+ S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m)});return q}
+const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));
+function buyGoods(m,g){const q=Math.floor(Math.min(lotSize(),stockCap()-have(g),S.cash/buyAt(m,g)));if(q<1||!S.maps.includes(m)||!pay(q*buyAt(m,g)))return 0;
+ S.stock[g]=have(g)+q;shove(m,g,-q);return q}
+const tradeMoney=v=>{S.cash+=v;S.earned+=v;S.logi+=v};
+
+const isFactory=k=>KINDS[k].cat==='Industry';
+const factoryRate=(k,map,l)=>KINDS[k].rate*MAPS[map].m*INC[l-1];
+const num=n=>n>=1e4?fmt(n).slice(1):n>=10?String(Math.round(n)):String(Math.round(n*10)/10);
+const needText=k=>Object.entries(KINDS[k].in||{}).map(([g,q])=>`${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
+const makesText=(k,map,l)=>`${num(factoryRate(k,map,l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
+let factoryState:Record<string,string>={};
+/* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
+function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].k));
+ if(ids.length){const cap=stockCap(),order=Object.keys(KINDS);ids.sort((a,b)=>order.indexOf(S.b[a].k)-order.indexOf(S.b[b].k));
+  for(const id of ids){const b=S.b[id],K=KINDS[b.k],out=K.out;
+   let q=factoryRate(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*dt;
+   q=Math.min(q,Math.max(0,cap-have(out)));let state=q>0?'Running':'Storage full';
+   for(const g in K.in||{}){const need=q*K.in[g];
+    if(S.autoBuy[g]&&have(g)<need){const extra=Math.min(need-have(g),S.cash/(GOODS[g].p*1.25));if(extra>0){S.cash-=extra*GOODS[g].p*1.25;S.stock[g]=have(g)+extra}}
+    if(have(g)<need-1e-9){q=Math.min(q,have(g)/K.in[g]);state='Waiting for '+GOODS[g].n.toLowerCase()}}
+   for(const g in K.in||{})S.stock[g]=Math.max(0,have(g)-q*K.in[g]);
+   S.stock[out]=have(out)+q;factoryState[id]=state;
+   /* the local dealer takes anything above half the storage, at a lower price */
+   for(const g of [out,...Object.keys(K.in||{})])if(S.autoSell[g]&&have(g)>cap/2){tradeMoney((have(g)-cap/2)*GOODS[g].p*.75);S.stock[g]=cap/2}}}
+ const keep=Math.exp(-dt/120);for(const k in S.press)S.press[k]*=keep}
+/* shipments on their way; returns the ones that have just been paid */
+function stepOrders(dt){const done=[];for(const o of S.orders){o.left-=dt;if(o.left<=0){tradeMoney(o.pay);done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}
