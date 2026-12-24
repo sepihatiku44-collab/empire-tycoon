@@ -11,7 +11,7 @@ const KINDS:Record<string,Kind>={
  ware:{n:'Warehouse',cat:'Logistics',zone:'I',size:1,price:12e4,inc:900,work:20,hq:1,d:'+4% cargo value per level. Unlocks better cargo.'},
  yard:{n:'Container yard',cat:'Logistics',zone:'I',size:2,price:6e5,inc:4200,work:35,hq:1,d:'+8% cargo value per level.'},
  term:{n:'Train terminal',cat:'Logistics',zone:'I',size:2,price:9e5,inc:3500,work:60,hq:1,d:'Runs 1 cargo train per level.'},
- port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:15e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level.'},
+ port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:6e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level.'},
  farm:{n:'Grain farm',cat:'Industry',zone:'F',size:1,price:8e3,inc:0,work:8,out:'grain',rate:.8,maps:[1,6],d:'Fields, a barn and a silo.'},
  timber:{n:'Timber camp',cat:'Industry',zone:'F',size:1,price:1e4,inc:0,work:10,out:'wood',rate:.8,maps:[1,6],d:'Fells and stacks logs.'},
  quarry:{n:'Sand quarry',cat:'Industry',zone:'F',size:1,price:9e3,inc:0,work:9,out:'sand',rate:.9,maps:[1,7,8],d:'Digs and sorts sand for glass.'},
@@ -30,7 +30,7 @@ const INC=[1,2,3.5,6,10], UPC=[1.4,3.2,7,16];   // income multiple per level, up
 const HQS=[
  {n:'Small Office',cost:0,b:0,un:'Shops and small offices'},
  {n:'Large Office',cost:75e3,b:.05,un:'Logistics: garage, warehouse, trains and the Industrial Zone'},
- {n:'Corporate HQ',cost:3e6,b:.1,un:'The port, cargo ships and Metropolitan City'},
+ {n:'Corporate HQ',cost:12e5,b:.1,un:'The port, cargo ships and Metropolitan City'},
  {n:'Mega Corporate HQ',cost:3e7,b:.15,un:'International maps'},
  {n:'Rocket HQ',cost:5e8,b:.25,un:'Global bonus: +25% income to all businesses',map:5},
 ];
@@ -46,7 +46,7 @@ const MAPS={
 };
 const DIST={
  F:{n:'Factory Belt',cost:3e4,hq:0},A:{n:'Starter Town',cost:0,hq:0},B:{n:'Commercial City',cost:2e4,hq:0},C:{n:'Downtown',cost:4e5,hq:1},
- D:{n:'Industrial Zone',cost:6e4,hq:1},E:{n:'Port',cost:8e5,hq:2}};
+ D:{n:'Industrial Zone',cost:6e4,hq:1},E:{n:'Port',cost:3e5,hq:2}};
 const CARGO={
  food:{n:'Food',v:5e3,need:0,c:'#6cc04a'},cons:{n:'Consumer goods',v:1e4,need:1,c:'#f2b632'},
  elec:{n:'Electronics',v:25e3,need:4,c:'#2f86d6'},mach:{n:'Machinery',v:4e4,need:9,c:'#e2542c'},
@@ -57,7 +57,7 @@ const VEH:Record<string,Haul>={
  exec:{n:'Executive car',cost:5e5,load:0,t:0}};
 const TRAIN:Haul={n:'Cargo train',cost:5e5,load:24,t:45};
 const SHIPS:Record<string,Haul>={
- feeder:{n:'Feeder ship',cost:4e5,load:10,t:60},freight:{n:'Ocean freighter',cost:4e6,load:90,t:75},
+ feeder:{n:'Feeder ship',cost:25e4,load:10,t:60},freight:{n:'Ocean freighter',cost:4e6,load:90,t:75},
  mega:{n:'Mega carrier',cost:4e7,load:700,t:90}};
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
    P: port plot, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
@@ -90,7 +90,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */

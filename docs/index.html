@@ -48,7 +48,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <div id="play" hidden>
 <button class="hud" id="who" data-a="open|set"><span id="lvl"><small>Lv</small><i id="lv" style="font-style:normal">1</i></span><span><h1 id="co"></h1><p>Net worth <b class="num" id="nw"></b></p><p>Global rank <b class="num" id="rk"></b></p></span></button>
 <div class="hud" id="cash"><b class="num" id="ca"></b><span class="num" id="in"></span></div>
-<div class="hud" id="tools"><button data-a="open|set" aria-label="Settings"><svg class="i"><use href="#gear"/></svg></button><button data-a="open|board" aria-label="Leaderboard"><svg class="i"><use href="#cup"/></svg><span>Leaderboard</span></button></div>
+<div class="hud" id="tools"><button data-a="open|set" aria-label="Settings"><svg class="i"><use href="#gear"/></svg></button><button data-a="open|rewards" aria-label="Rewards" style="position:relative"><svg class="i"><use href="#gift"/></svg><i id="giftdot" hidden></i></button><button data-a="open|board" aria-label="Leaderboard"><svg class="i"><use href="#cup"/></svg><span>Leaderboard</span></button></div>
 <div class="hud" id="stack"><div id="live"><button class="chip" id="evc" data-a="open|ev" hidden><span><b id="evn"></b><b class="num" id="evt"></b></span></button><button class="chip" id="coc" data-a="con" hidden><span><b id="con"></b><b class="num" id="cot"></b></span><i class="bar"><i id="cob"></i></i></button></div><button id="goal" data-a="goal"><svg class="i"><use href="#flag"/></svg><div><span>Next goal</span><div id="gt"></div></div></button></div>
 <nav class="hud" id="nav"><button data-a="open|build"><svg class="i"><use href="#crane"/></svg>Build</button><button data-a="open|biz"><svg class="i"><use href="#shop"/></svg>Business</button><button data-a="open|logi"><svg class="i"><use href="#truck"/></svg>Logistics</button><button data-a="open|trade"><svg class="i"><use href="#trade"/></svg>Trade</button><button data-a="open|map"><svg class="i"><use href="#map"/></svg>Map</button><button data-a="open|hq"><svg class="i"><use href="#hq"/></svg>HQ</button></nav>
 </div>
@@ -77,6 +77,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <section id="panel" hidden role="dialog" aria-labelledby="ph"><header><div style="flex:1"><h2 id="ph"></h2><p id="ps"></p></div><button data-a="close" aria-label="Close"><svg class="i"><use href="#x"/></svg></button></header><div id="body"></div><div id="foot"></div></section>
 <style>
 @media(max-height:520px) and (min-width:600px){#panel,#panel.short{top:8px;bottom:8px;right:8px;width:360px;max-height:none}#panel header{padding-block:2px}#panel header h2{font-size:18px}#body{padding-block:10px}#foot{padding-block:8px}.hero{display:none}body.paneled #cash,body.paneled #toast{left:calc((100% - 368px)/2)}body.paneled #who,body.paneled #cash{top:8px}body.paneled #cash{top:80px}body.paneled #tools{display:none}body.paneled #nav{left:8px;transform:none;width:calc(100% - 384px)}}
+#giftdot{position:absolute;top:6px;right:6px;width:11px;height:11px;border-radius:50%;background:var(--red);border:2px solid var(--paper)}#giftdot[hidden]{display:none}
+#tut{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:4;width:min(400px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px #0006;display:grid;gap:8px}#tut[hidden]{display:none}#tut p{margin:0;font-size:15px;line-height:1.4}#tut p b{display:block;font-size:13px;color:var(--soft)}#tut div{display:flex;gap:8px}#tut .b{min-height:40px;height:40px}
 #start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:clamp(24px,7vh,72px) 16px clamp(16px,5vh,48px);text-align:center;background:linear-gradient(#bfe6f2 4%,#bfe6f200 46%)}
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
@@ -86,7 +88,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <form id="sf"><p id="sm">Loading the city…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Start company</button></form></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="crane" viewBox="0 0 24 24"><path d="M7 21V4M4 21h7M3 7h18M7 4l9 3M18 7v5M16 12h4v4h-4z"/></symbol><symbol id="shop" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></symbol>
-<symbol id="truck" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="trade" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol><symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="trade" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol><symbol id="gift" viewBox="0 0 24 24"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S16 7 12 7"/></symbol><symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
 <symbol id="hq" viewBox="0 0 24 24"><path d="M12 2c3 3 4 6 4 10v7H8v-7c0-4 1-7 4-10zM8 14l-4 4v3h4M16 14l4 4v3h-4M12 9v2"/></symbol><symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 6 4 6M17 5h4c0 4-2 6-4 6M12 14v4M8 21h8M9 21c0-2 1-3 3-3s3 1 3 3"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/></symbol><symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4h13l-3 4 3 4H5"/></symbol><symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </defs></svg>
@@ -109,7 +111,7 @@ const KINDS = {
     ware: { n: 'Warehouse', cat: 'Logistics', zone: 'I', size: 1, price: 12e4, inc: 900, work: 20, hq: 1, d: '+4% cargo value per level. Unlocks better cargo.' },
     yard: { n: 'Container yard', cat: 'Logistics', zone: 'I', size: 2, price: 6e5, inc: 4200, work: 35, hq: 1, d: '+8% cargo value per level.' },
     term: { n: 'Train terminal', cat: 'Logistics', zone: 'I', size: 2, price: 9e5, inc: 3500, work: 60, hq: 1, d: 'Runs 1 cargo train per level.' },
-    port: { n: 'Port facility', cat: 'Logistics', zone: 'P', size: 2, price: 15e5, inc: 6000, work: 140, hq: 2, d: 'Cranes on the quay. Runs 1 cargo ship per level.' },
+    port: { n: 'Port facility', cat: 'Logistics', zone: 'P', size: 2, price: 6e5, inc: 6000, work: 140, hq: 2, d: 'Cranes on the quay. Runs 1 cargo ship per level.' },
     farm: { n: 'Grain farm', cat: 'Industry', zone: 'F', size: 1, price: 8e3, inc: 0, work: 8, out: 'grain', rate: .8, maps: [1, 6], d: 'Fields, a barn and a silo.' },
     timber: { n: 'Timber camp', cat: 'Industry', zone: 'F', size: 1, price: 1e4, inc: 0, work: 10, out: 'wood', rate: .8, maps: [1, 6], d: 'Fells and stacks logs.' },
     quarry: { n: 'Sand quarry', cat: 'Industry', zone: 'F', size: 1, price: 9e3, inc: 0, work: 9, out: 'sand', rate: .9, maps: [1, 7, 8], d: 'Digs and sorts sand for glass.' },
@@ -128,7 +130,7 @@ const INC = [1, 2, 3.5, 6, 10], UPC = [1.4, 3.2, 7, 16]; // income multiple per 
 const HQS = [
     { n: 'Small Office', cost: 0, b: 0, un: 'Shops and small offices' },
     { n: 'Large Office', cost: 75e3, b: .05, un: 'Logistics: garage, warehouse, trains and the Industrial Zone' },
-    { n: 'Corporate HQ', cost: 3e6, b: .1, un: 'The port, cargo ships and Metropolitan City' },
+    { n: 'Corporate HQ', cost: 12e5, b: .1, un: 'The port, cargo ships and Metropolitan City' },
     { n: 'Mega Corporate HQ', cost: 3e7, b: .15, un: 'International maps' },
     { n: 'Rocket HQ', cost: 5e8, b: .25, un: 'Global bonus: +25% income to all businesses', map: 5 },
 ];
@@ -144,7 +146,7 @@ const MAPS = {
 };
 const DIST = {
     F: { n: 'Factory Belt', cost: 3e4, hq: 0 }, A: { n: 'Starter Town', cost: 0, hq: 0 }, B: { n: 'Commercial City', cost: 2e4, hq: 0 }, C: { n: 'Downtown', cost: 4e5, hq: 1 },
-    D: { n: 'Industrial Zone', cost: 6e4, hq: 1 }, E: { n: 'Port', cost: 8e5, hq: 2 }
+    D: { n: 'Industrial Zone', cost: 6e4, hq: 1 }, E: { n: 'Port', cost: 3e5, hq: 2 }
 };
 const CARGO = {
     food: { n: 'Food', v: 5e3, need: 0, c: '#6cc04a' }, cons: { n: 'Consumer goods', v: 1e4, need: 1, c: '#f2b632' },
@@ -158,7 +160,7 @@ const VEH = {
 };
 const TRAIN = { n: 'Cargo train', cost: 5e5, load: 24, t: 45 };
 const SHIPS = {
-    feeder: { n: 'Feeder ship', cost: 4e5, load: 10, t: 60 }, freight: { n: 'Ocean freighter', cost: 4e6, load: 90, t: 75 },
+    feeder: { n: 'Feeder ship', cost: 25e4, load: 10, t: 60 }, freight: { n: 'Ocean freighter', cost: 4e6, load: 90, t: 75 },
     mega: { n: 'Mega carrier', cost: 4e7, load: 700, t: 90 }
 };
 /* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
@@ -214,7 +216,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -684,6 +686,7 @@ function stepOrders(dt) { const done = []; for (const o of S.orders) {
     o.left -= dt;
     if (o.left <= 0) {
         tradeMoney(o.pay);
+        S.stats.sold += o.q;
         done.push(o);
     }
 } if (done.length)
@@ -2894,6 +2897,7 @@ const CLOUD = (() => {
 <script>
 /* ---------- GAME: interface, input, saving and the main loop ---------- */
 const $ = (i) => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), KEY = 'empire-tycoon-v1';
+const HOOKS = [];
 let ui = null, placing = null, playing = false, confirmReset = false, confirmSell = null;
 /* sound */
 let ac;
@@ -3126,7 +3130,7 @@ const V = {
     set() {
         const seg = (k, o) => `<div class="tabs" style="margin:6px 0 0">${o.map(([v, l]) => `<button data-a="set|${k}|${v}" aria-pressed="${String(k === 'hi' ? HI() : S.set[k]) === String(v)}">${l}</button>`).join('')}</div>`;
         return { t: 'Settings', s: 'Saves by itself every 10 seconds', h: `<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky', [['cycle', 'Day and night'], ['day', 'Day'], ['night', 'Night']])}<h3 class="sec">Graphics</h3>${seg('hi', [['true', 'Detailed'], ['false', 'Fast']])}<h3 class="sec">Sound</h3>${seg('sound', [['true', 'On'], ['false', 'Off']])}${CLOUD.panel()}
-   <h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
+   <h3 class="sec">Help</h3><p style="margin:0"><button class="b alt" data-a="tutagain">Show the tips again</button></p><h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
    ${confirmReset ? `<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn() ? ', including the cloud copy' : ''}.</p>` : ''}`, f: confirmReset ? `<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>` : `<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>` };
     },
 };
@@ -3214,7 +3218,7 @@ function visit(id) { if (id === 'hq') {
     return;
 } const p = PLOT[id]; if (S.map !== p.map)
     sail(p.map); goTo(p.x, p.z, 85); open('bld', id); }
-function home() { goTo(S.map === 1 && nBiz() < 4 ? -W.hw + 42 : 0, S.map === 1 && nBiz() < 4 ? -W.hd + 42 : 0, innerWidth < innerHeight ? 170 : 135); if (S.map !== 1)
+function home() { const start = S.map === 1 && nBiz() < 4; goTo(start ? -W.hw + 42 : 0, start ? -W.hd + 82 : 0, innerWidth < innerHeight ? 170 : 135); if (S.map !== 1)
     C.td = innerWidth < innerHeight ? 230 : 180; }
 function sail(m) { S.map = m; select(null); highlight(null); loadMap(m); home(); C.d = C.td * 1.6; C.x = C.tx; C.z = C.tz + 60; toast('Welcome to ' + MAPS[m].n, 'good'); save(); }
 /* every button on the page goes through here */
@@ -3647,6 +3651,7 @@ function frame(now) { requestAnimationFrame(frame); step(Math.min(3600 * 24, (no
 function step(real) {
     const dt = Math.min(.1, real);
     if (playing) {
+        HOOKS.forEach(h => h(dt));
         if (real > 5) {
             if (launchT >= 0)
                 endLaunch();
@@ -3767,5 +3772,158 @@ async function boot(data) {
 const hot = window.claude && window.claude.hot;
 hot && hot.snapshot && hot.snapshot(() => S);
 hot && hot.ready ? hot.ready(boot) : boot(hot && hot.data);
+</script>
+<script>
+/* ---------- EXTRAS: tutorial, daily gift, weekly missions, awards, statistics and camera shortcuts ---------- */
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const earning = () => bizIncome() + logiIncome();
+/* daily gift: grows for seven days in a row */
+const giftReady = () => S.daily.day !== dayKey();
+const nextStreak = () => S.daily.day === dayKey(new Date(Date.now() - 864e5)) ? S.daily.streak + 1 : 1;
+const giftFor = n => { const d = Math.min(n, 7); return Math.round(Math.max(2000 * d, earning() * 60 * d)); };
+/* weekly missions reset on Monday; targets are fixed when the week starts */
+const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); };
+function week() { if (!S.week || S.week.k !== weekKey()) {
+    const i = earning();
+    S.week = { k: weekKey(), earned: S.earned, sold: S.stats.sold, up: S.stats.up, target: Math.round(Math.max(5e4, i * 3600)), prize: Math.round(Math.max(2e4, i * 600)), done: [] };
+} return S.week; }
+const missions = () => { const w = week(); return [['earn', `Earn ${fmt(w.target)}`, S.earned - w.earned, w.target], ['sell', 'Sell 500 goods by shipment', S.stats.sold - w.sold, 500], ['up', 'Upgrade buildings 15 times', S.stats.up - w.up, 15]]; };
+const AWARDS = [
+    ['shop', 'First business', () => nBiz() >= 1, 1e3], ['ten', 'Ten businesses', () => nBiz() >= 10, 3e4], ['max', 'A building at level 5', () => Object.values(S.b).some(b => b.l >= 5), 2e4],
+    ['fac', 'First factory', () => Object.values(S.b).some(b => isFactory(b.k)), 1e4], ['chain', 'Five factories', () => Object.values(S.b).filter(b => isFactory(b.k)).length >= 5, 1e5], ['trader', 'Sell 1,000 goods', () => S.stats.sold >= 1000, 5e4],
+    ['isle', 'Own three islands', () => S.maps.length >= 3, 1e5], ['all', 'Own every island', () => S.maps.length >= Object.keys(MAPS).length, 5e7], ['ship', 'First cargo ship', () => shipCount() > 0, 1e5],
+    ['mil', 'Net worth $1M', () => netWorth() >= 1e6, 5e4], ['bil', 'Net worth $1B', () => netWorth() >= 1e9, 2e7], ['won', 'Finish 10 contracts', () => S.won >= 10, 1e5], ['week', 'Seven day gift streak', () => S.daily.streak >= 7, 1e5]
+];
+const give = (v, why) => { S.cash += v; S.earned += v; sfx.up(); toast(`${why}: +${fmt(v)}`, 'good'); };
+/* a line chart drawn as SVG, from the samples taken while playing */
+function chart(title, i) {
+    const h = S.hist, max = Math.max(1, ...h.map(p => p[i]));
+    if (h.length < 2)
+        return `<h3 class="sec">${title}</h3><p class="note">The chart appears after a minute of play.</p>`;
+    const pts = h.map((p, n) => `${(n / (h.length - 1) * 300).toFixed(1)},${(96 - p[i] / max * 90).toFixed(1)}`).join(' ');
+    return `<h3 class="sec">${title}</h3><p class="note" style="margin:0">Now ${fmt(h[h.length - 1][i])} · highest ${fmt(max)}</p><svg viewBox="0 0 300 100" role="img" aria-label="${title} over time" style="width:100%;height:auto;background:var(--tint);border-radius:12px"><polyline points="${pts}" fill="none" stroke="#0b7d47" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+Object.assign(V, { rewards() {
+        const tab = ui.k || (ui.k = 'Daily'), tabs = `<div class="tabs">${['Daily', 'Missions', 'Awards', 'Stats'].map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
+        const bar = (v, m) => `<i class="bar" style="display:block"><i style="width:${Math.min(100, v / m * 100)}%"></i></i>`;
+        let h = tabs, s = '';
+        if (tab === 'Daily') {
+            const n = giftReady() ? nextStreak() : S.daily.streak;
+            s = `Day ${n} of your streak`;
+            h += `<div class="box good"><h3>Daily gift</h3><p>Come back each day. The gift grows for seven days.</p><div class="act">${giftReady() ? `<button class="b" data-a="gift">Collect ${fmt(giftFor(n))}</button>` : '<button class="b off" data-a="say|Come back tomorrow">Collected today</button>'}</div></div>`;
+        }
+        if (tab === 'Missions') {
+            const w = week();
+            s = 'New missions every Monday';
+            h += missions().map(([id, name, v, m]) => `<div class="box"><h3>${name}</h3><p>${id === 'earn' ? fmt(Math.min(v, m)) : Math.floor(Math.min(v, m))} of ${id === 'earn' ? fmt(m) : m}</p>${bar(v, m)}<div class="act">${w.done.includes(id) ? '<span class="note">Collected</span>' : v >= m ? `<button class="b" data-a="mission|${id}">Collect ${fmt(w.prize)}</button>` : `<span class="note">Prize ${fmt(w.prize)}</span>`}</div></div>`).join('');
+        }
+        if (tab === 'Awards') {
+            s = `${S.ach.length} of ${AWARDS.length} earned`;
+            h += AWARDS.map(([id, n, _, v]) => `<div class="row"><span class="n">${S.ach.includes(id) ? '★' : '☆'}</span><span>${n}</span><b class="num">${fmt(v)}</b></div>`).join('');
+        }
+        if (tab === 'Stats') {
+            s = 'While you play';
+            h += `<div class="st"><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div><div>Goods shipped<b class="num">${num(S.stats.sold)}</b></div><div>Upgrades<b class="num">${S.stats.up}</b></div><div>Buildings<b class="num">${Object.keys(S.b).length}</b></div></div>` + chart('Income per second', 0) + chart('Net worth', 1);
+        }
+        return { t: 'Rewards', s, h };
+    } });
+/* camera shortcuts at the top of the map panel */
+function jump(where) {
+    if (where === 'port') {
+        if (!W.quay)
+            return;
+        close();
+        goTo(W.quay.cx, W.hd + 20, 200);
+        return;
+    }
+    if (S.map !== 1)
+        sail(1);
+    close();
+    if (where === 'hq') {
+        const p = PLOTS[1].find(p => p.zone === 'H');
+        goTo(p.x, p.z, S.hq > 1 ? 190 : 110);
+    }
+    else {
+        const l = PLOTS[1].filter(p => p.d === (where === 'factory' ? 'F' : 'A'));
+        goTo(l.reduce((a, p) => a + p.x, 0) / l.length, l.reduce((a, p) => a + p.z, 0) / l.length, where === 'factory' ? 230 : 170);
+    }
+}
+const mapPanel = V.map;
+V.map = () => { const r = mapPanel(); r.h = `<h3 class="sec">Jump to</h3><div class="chips">${[['town', 'Starter Town'], ['hq', 'HQ'], ['factory', 'Factory Belt'], ['port', 'Port']].map(([k, n]) => `<button data-a="jump|${k}">${n}</button>`).join('')}</div>` + r.h; return r; };
+/* tutorial: a small card that waits for the player to do each thing */
+const TUTOR = [
+    ['Drag with one finger to move. Pinch with two to zoom and turn.', null],
+    ['Tap a lot marked FOR SALE, or Build, and buy a Small shop.', () => nBiz() >= 1],
+    ['Tap your building and press Upgrade.', () => Object.values(S.b).some(b => b.l > 1)],
+    ['Factories: open the Factory Belt, build a Grain farm and a Food plant, then sell in Trade.', null],
+    ['The gift button at the top holds your daily gift, missions and charts.', null]
+];
+let tutStep = 0;
+const tut = document.createElement('div');
+tut.id = 'tut';
+tut.hidden = true;
+document.body.append(tut);
+function showTut() {
+    const on = playing && !S.tutDone && !ui && !placing && launchT < 0;
+    tut.hidden = !on;
+    if (!on)
+        return;
+    while (TUTOR[tutStep] && TUTOR[tutStep][1] && TUTOR[tutStep][1]())
+        tutStep++;
+    const t = TUTOR[tutStep];
+    if (!t) {
+        S.tutDone = true;
+        tut.hidden = true;
+        save();
+        return;
+    }
+    const html = `<p><b>Tip ${tutStep + 1} of ${TUTOR.length}</b>${t[0]}</p><div>${t[1] ? '' : '<button class="b" data-a="tutnext">Next</button>'}<button class="b alt" data-a="tutskip">Skip tips</button></div>`;
+    if (tut.dataset.h !== html)
+        tut.innerHTML = tut.dataset.h = html;
+    $('goal').hidden = true;
+}
+const up = A.up;
+A.up = id => { const ok = up(id); if (ok)
+    S.stats.up++; return ok; };
+Object.assign(ACT, {
+    gift: () => { if (!giftReady())
+        return; const n = nextStreak(), v = giftFor(n); S.daily = { day: dayKey(), streak: n }; give(v, 'Daily gift'); save(); render(); },
+    mission: id => { const w = week(), m = missions().find(m => m[0] === id); if (!m || w.done.includes(id) || m[2] < m[3])
+        return; w.done.push(id); give(w.prize, 'Mission done'); save(); render(); },
+    jump: k => { sfx.tap(); jump(k); },
+    tutnext: () => { sfx.tap(); tutStep++; showTut(); }, tutskip: () => { sfx.tap(); S.tutDone = true; save(); showTut(); goalUI(); },
+    tutagain: () => { sfx.tap(); S.tutDone = false; tutStep = 0; close(); save(); }
+});
+let tick1 = 0, tick30 = 28, first = true;
+HOOKS.push(dt => {
+    if (first) {
+        first = false; /* players who were already going do not need the tips */
+        if (!S.tutDone && (Object.keys(S.b).length > 2 || S.hq > 0))
+            S.tutDone = true;
+    }
+    showTut();
+    tick1 += dt;
+    tick30 += dt;
+    if (tick30 >= 30) {
+        tick30 = 0;
+        S.hist.push([Math.round(earning()), Math.round(netWorth())]);
+        if (S.hist.length > 60)
+            S.hist.shift();
+        if (ui && ui.v === 'rewards' && ui.k === 'Stats')
+            redraw();
+    }
+    if (tick1 < 1)
+        return;
+    tick1 = 0;
+    week();
+    for (const [id, n, test, v] of AWARDS)
+        if (!S.ach.includes(id) && test()) {
+            S.ach.push(id);
+            give(v, 'Award, ' + n.toLowerCase());
+            save();
+            break;
+        }
+    $('giftdot').hidden = !giftReady();
+});
 </script>
 </body></html>

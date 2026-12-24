@@ -22,6 +22,7 @@ interface State {
   veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
   stock: Record<string, number>; press: Record<string, number>; autoSell: Record<string, boolean>; autoBuy: Record<string, boolean>;
   orders: { g: string; m: number; q: number; pay: number; left: number }[];
+  stats: { up: number; sold: number }; daily: { day: string; streak: number }; week: { k: string; earned: number; sold: number; up: number; target: number; prize: number; done: string[] } | null; ach: string[]; hist: number[][]; tutDone: boolean;
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };

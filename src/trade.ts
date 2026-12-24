@@ -47,4 +47,4 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
    for(const g of [out,...Object.keys(K.in||{})])if(S.autoSell[g]&&have(g)>cap/2){tradeMoney((have(g)-cap/2)*GOODS[g].p*.75);S.stock[g]=cap/2}}}
  const keep=Math.exp(-dt/120);for(const k in S.press)S.press[k]*=keep}
 /* shipments on their way; returns the ones that have just been paid */
-function stepOrders(dt){const done=[];for(const o of S.orders){o.left-=dt;if(o.left<=0){tradeMoney(o.pay);done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}
+function stepOrders(dt){const done=[];for(const o of S.orders){o.left-=dt;if(o.left<=0){tradeMoney(o.pay);S.stats.sold+=o.q;done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}
