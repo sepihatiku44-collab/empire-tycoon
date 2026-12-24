@@ -112,7 +112,8 @@ function loadMap(id){
  const L=railLen(w);for(let s=0;s<L;s+=1.9){const p=railAt(w,s),a=Math.atan2(p.dx,p.dz);g.at(p.x,0,p.z,a,g=>{g.box(0,-.05,0,3.6,.12,2.1,'#a99f8d').box(0,.07,0,2.8,.12,.5,'#6d5140');for(const q of[-.85,.85])g.box(q,.19,0,.16,.16,2.05,'#cfd6d8')})}
  g.box(w.A,-1,0,4.4,.9,34,'#c3beb2');for(const s of[-2.2,2.2]){for(let i=0;i<7;i++){g.box(w.A+s,0,-15+i*5,.35,4.2,.35,'#c0492f');if(i<6){const z=-15+i*5,u=i%2?1:-1;g.quad([w.A+s+.05,2.1-u*2.1,z],[w.A+s+.05,2.1-u*2.1+.4,z],[w.A+s+.05,2.1+u*2.1+.4,z+5],[w.A+s+.05,2.1+u*2.1,z+5],'#c0492f').quad([w.A+s-.05,2.1-u*2.1+.4,z],[w.A+s-.05,2.1-u*2.1,z],[w.A+s-.05,2.1+u*2.1,z+5],[w.A+s-.05,2.1+u*2.1+.4,z+5],'#c0492f')}}g.box(w.A+s,4,0,.4,.4,31,'#c0492f')}for(const z of[-9,0,9])g.box(w.A,-5,z,3,4.2,1.6,'#a7afae');
  // quay in front of the port blocks
- const pc=[];rows[RN-1].forEach((t,c)=>{if(/^.P/.test(t))pc.push(c)});const x0=Math.min(...pc)*40-hw,x1=(Math.max(...pc)+1)*40-hw,qz=hd+27;w.quay={x0,x1,z:hd+40,cx:(x0+x1)/2};
+ const pc=[];rows[RN-1].forEach((t,c)=>{if(/^.P/.test(t))pc.push(c)});/* the quay reaches past the port blocks, so all three berths have dry ground for their containers */
+ const cx=(Math.min(...pc)+Math.max(...pc)+1)*20-hw,half=Math.max((Math.max(...pc)-Math.min(...pc)+1)*20,66),x0=cx-half,x1=cx+half,qz=hd+27;w.quay={x0,x1,z:hd+40,cx};
  g.box(w.quay.cx,-4,qz,x1-x0+6,4.05,26,'#b7bdbb').box(w.quay.cx,-1.6,hd+40.2,x1-x0+6,1.2,.6,'#3a4448');for(let x=x0;x<=x1;x+=8)g.cyl(x,.05,hd+38.8,.35,.45,.7,'#f2b632',{n:6});
  const sc=Math.min(...pc)+ (pc.length>1?1:0);w.spurX=sc*40-hw;g.box(w.spurX,-.1,hd+16,7,.17,26,'#59656b');for(const s of[-5.4,5.4])g.box(w.spurX+s,0,hd+7.6+(s>0?7:0),.3,3,.3,'#fff').box(w.spurX+s,3,hd+7.6+(s>0?7:0),1.6,.4,.2,'#e2542c');
  P.stack(g,x0+3,hd+20.5,2,1,2,3);
@@ -193,10 +194,10 @@ function buildUnits(){const was=new Map(W.unit.map(m=>[m.key,m]));W.unit.forEach
 /* ---------- the port: your ships and visiting merchant ships share three berths ---------- */
 const VISITORS=['Blue Pearl','Sea Falcon','Nusantara Star','Harbour Queen','Golden Strait','Monsoon Bay'];
 function buildShips(){(W.sh||[]).forEach(s=>{free(s.o);free(s.quay);s.tag.remove()});W.sh=[];
- const q=W.quay,berth=[.5,.1,.9],mine=units.filter(u=>u.mode==='ship').sort((a,b)=>b.def.cost-a.def.cost).slice(0,3),total=Math.min(3,mine.length+2);
+ const q=W.quay,reach=(q.x1-q.x0)/2-16,mine=units.filter(u=>u.mode==='ship').sort((a,b)=>b.def.cost-a.def.cost).slice(0,3),total=Math.min(3,mine.length+2);
  for(let i=0;i<total;i++){const u=mine[i]||null,k=u?u.k:i%2?'feeder':'freight',colour=u?CARGO[S.cargo.ship].c:pick(CCOL,i*3+W.id);
   const g=new Geo;VM[k](g,colour);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);W.g.add(o);
-  const bw={feeder:3,freight:4,mega:5.5}[k],x=q.x0+(q.x1-q.x0)*berth[i]+(i===1?-22:i===2?22:0),z=q.z+bw+1.2,far=150+i*34;
+  const bw={feeder:3,freight:4,mega:5.5}[k],x=q.cx+[0,-reach,reach][i],z=q.z+bw+1.2,far=150+i*34;
   /* one box swings across on the crane hook, the others pile up on the quay */
   const quay=new THREE.Group,c=new Geo;P.cont(c,0,0,0,colour,Math.PI/2,5);const lift=c.mesh(false,true);quay.add(lift);
   const stack=[];for(let n=0;n<6;n++){const b=lift.clone();b.position.set(x-6+(n%3)*6,.1+Math.floor(n/3)*2.45,W.hd+34.5);quay.add(b);stack.push(b)}W.g.add(quay);
