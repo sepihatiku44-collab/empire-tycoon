@@ -79,6 +79,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 @media(max-height:520px) and (min-width:600px){#panel,#panel.short{top:8px;bottom:8px;right:8px;width:360px;max-height:none}#panel header{padding-block:2px}#panel header h2{font-size:18px}#body{padding-block:10px}#foot{padding-block:8px}.hero{display:none}body.paneled #cash,body.paneled #toast{left:calc((100% - 368px)/2)}body.paneled #who,body.paneled #cash{top:8px}body.paneled #cash{top:80px}body.paneled #tools{display:none}body.paneled #nav{left:8px;transform:none;width:calc(100% - 384px)}}
 #giftdot{position:absolute;top:6px;right:6px;width:11px;height:11px;border-radius:50%;background:var(--red);border:2px solid var(--paper)}#giftdot[hidden]{display:none}
 #tut{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;z-index:4;width:min(400px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px #0006;display:grid;gap:8px}#tut[hidden]{display:none}#tut p{margin:0;font-size:15px;line-height:1.4}#tut p b{display:block;font-size:13px;color:var(--soft)}#tut div{display:flex;gap:8px}#tut .b{min-height:40px;height:40px}
+#visitbar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:5;width:min(440px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--paper);color:var(--ink);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px #0006}#visitbar[hidden]{display:none}
 #start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:clamp(24px,7vh,72px) 16px clamp(16px,5vh,48px);text-align:center;background:linear-gradient(#bfe6f2 4%,#bfe6f200 46%)}
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
@@ -2780,6 +2781,8 @@ const CLOUD = (() => {
             }
             else {
                 setMark(next.saved);
+                if (S.set.share)
+                    publish().catch(() => { });
                 say('Saved to cloud at ' + new Date().toLocaleTimeString());
             }
         }
@@ -2787,6 +2790,39 @@ const CLOUD = (() => {
             fail(e);
         }
         busy = false;
+    }
+    /* the public leaderboard row exists only while the player has switched it on */
+    async function publish() {
+        if (!user || !playing)
+            return;
+        if (!S.set.share) {
+            must(await sb.from('players').delete().eq('user_id', user.id));
+            return;
+        }
+        const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
+        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+    }
+    function newPassword() {
+        if (document.getElementById('cloudpw'))
+            return;
+        const el = document.createElement('div');
+        el.id = 'cloudpw';
+        el.style.cssText = 'position:fixed;inset:0;z-index:21;display:grid;place-items:center;padding:16px;background:#0f262ccc';
+        el.innerHTML = `<form style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(380px,100%);display:grid;gap:12px">
+      <h3>Choose a new password</h3><label>New password<input name="password" type="password" required minlength="6" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px"></label>
+      <p class="note" role="alert" style="margin:0"></p><button type="submit" class="b">Save password</button></form>`;
+        document.body.append(el);
+        const form = el.querySelector('form');
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const { error } = await sb.auth.updateUser({ password: String(new FormData(form).get('password')) });
+            if (error)
+                el.querySelector('p').textContent = error.message;
+            else {
+                el.remove();
+                toast('Password changed', 'good');
+            }
+        };
     }
     const closeLogin = () => document.getElementById('cloudin')?.remove();
     function signIn() {
@@ -2803,10 +2839,20 @@ const CLOUD = (() => {
       <p class="note" role="alert" style="margin:0"></p>
       <button type="submit" class="b" value="in">Sign in</button>
       <button type="submit" class="b alt" value="up">Create account</button>
-      <button type="button" class="b alt">Cancel</button></form>`;
+      <button type="button" class="b alt" data-forgot>Forgot password?</button>
+      <button type="button" class="b alt" data-cancel>Cancel</button></form>`;
         document.body.append(el);
         const form = el.querySelector('form'), note = el.querySelector('p');
-        el.querySelector('button[type=button]').onclick = closeLogin;
+        el.querySelector('[data-cancel]').onclick = closeLogin;
+        el.querySelector('[data-forgot]').onclick = async () => {
+            const email = String(new FormData(form).get('email')).trim();
+            if (!email.includes('@')) {
+                note.textContent = 'Type your email first.';
+                return;
+            }
+            const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+            note.textContent = error ? error.message : 'If that address has an account, a reset email is on its way.';
+        };
         form.onsubmit = async (e) => {
             e.preventDefault();
             const create = e.submitter?.value === 'up', data = new FormData(form);
@@ -2845,7 +2891,9 @@ const CLOUD = (() => {
         b.dataset.a = 'csign';
         b.textContent = 'Sign in (cloud save)';
         document.getElementById('sf').append(b);
-        sb.auth.onAuthStateChange((_, session) => {
+        sb.auth.onAuthStateChange((event, session) => {
+            if (event === 'PASSWORD_RECOVERY')
+                setTimeout(newPassword, 0);
             const u = session ? session.user : null;
             if ((u && u.id) === (user && user.id))
                 return show();
@@ -2863,6 +2911,10 @@ const CLOUD = (() => {
     start();
     return {
         signIn,
+        available: () => !!sb,
+        userId: () => user ? user.id : '',
+        async players() { return must(await sb.from('players').select('user_id,name,worth,score,city').order('worth', { ascending: false }).limit(50)); },
+        publish: () => publish(),
         signOut() { clearMark(); sb && sb.auth.signOut(); },
         use(which) {
             if (!clash)
@@ -2881,6 +2933,7 @@ const CLOUD = (() => {
             write(); },
         wipe() { if (user && ready) {
             table().delete().eq('user_id', user.id).then(must).catch(fail);
+            sb.from('players').delete().eq('user_id', user.id).then(must).catch(fail);
             clearMark();
         } },
         signedIn: () => !!user && ready,
@@ -2898,6 +2951,7 @@ const CLOUD = (() => {
 /* ---------- GAME: interface, input, saving and the main loop ---------- */
 const $ = (i) => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), KEY = 'empire-tycoon-v1';
 const HOOKS = [];
+let visiting = null;
 let ui = null, placing = null, playing = false, confirmReset = false, confirmSell = null;
 /* sound */
 let ac;
@@ -3416,7 +3470,7 @@ document.addEventListener('change', e => { const t = e.target; if (t.id === 'cn'
 } });
 /* taps on the world */
 function tapWorld(x, y) {
-    if (launchT >= 0)
+    if (launchT >= 0 || visiting)
         return;
     const h = hit(x, y);
     if (h && h.space) {
@@ -3466,7 +3520,7 @@ const ACT_dist = d => { sfx.tap(); visitDist(d); };
 const cv = $('view'), ptr = new Map;
 let moved = 0, btnN = 0, pinch = null;
 const perPx = () => 2 * C.td * Math.tan(cam.fov * Math.PI / 360) / innerHeight;
-cv.addEventListener('pointerdown', e => { if (!playing)
+cv.addEventListener('pointerdown', e => { if (!playing && !visiting)
     return; document.activeElement && document.activeElement.blur(); try {
     cv.setPointerCapture(e.pointerId);
 }
@@ -4033,5 +4087,81 @@ function stepWeather(dt) {
     f.far = fogBase[1] + (C.d * 2.4 - fogBase[1]) * fogAmt;
 }
 HOOKS.push(dt => { stepAudio(); stepSites(dt); stepWeather(dt); });
+/* ---------- other players: an opt-in leaderboard, and visits to their cities ---------- */
+let players = null, playersMsg = '', visitStart = 0;
+function loadPlayers() { playersMsg = 'Loading…'; CLOUD.players().then(l => { players = l; playersMsg = ''; }, () => { players = []; playersMsg = 'Could not reach the leaderboard.'; }).then(() => { if (ui && ui.v === 'board')
+    render(); }); }
+const tycoons = V.board;
+V.board = () => {
+    const base = tycoons();
+    if (!CLOUD.available())
+        return base;
+    const tab = ui.k || (ui.k = 'Tycoons'), tabs = `<div class="tabs">${['Tycoons', 'Players'].map(x => `<button data-a="ptab|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
+    if (tab === 'Tycoons') {
+        base.h = tabs + base.h;
+        return base;
+    }
+    if (!CLOUD.userId())
+        return { t: 'Players', s: 'Real companies', h: tabs + '<p>Sign in to see other players and to join the list.</p><p><button class="b" data-a="csign">Sign in</button></p>' };
+    const sw = (k, label) => `<button class="b ${S.set[k] ? '' : 'alt'}" aria-pressed="${!!S.set[k]}" data-a="share|${k}">${label}: ${S.set[k] ? 'on' : 'off'}</button>`;
+    return { t: 'Players', s: 'Real companies', h: tabs + `<div class="box"><p>Other signed-in players see your company name and net worth only while you are listed.</p><div class="act" style="flex-direction:column">${sw('share', 'List my company')}${S.set.share ? sw('shareCity', 'Let players visit my city') : ''}</div></div>` +
+            (playersMsg ? `<p class="note">${playersMsg}</p>` : '') + ((players || []).map((p, n) => `<div class="row ${p.user_id === CLOUD.userId() ? 'me' : ''}"><span class="n num">${n + 1}</span><span>${esc(p.name)}</span><b class="num">${fmt(+p.worth)}</b>${p.city && p.user_id !== CLOUD.userId() ? `<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>` : ''}</div>`).join('') || (playersMsg ? '' : '<p class="note">Nobody is listed yet.</p>')) + '<p><button class="b alt" data-a="refresh">Refresh</button></p>' };
+};
+const bar = document.createElement('div');
+bar.id = 'visitbar';
+bar.hidden = true;
+document.body.append(bar);
+/* show another city without touching our own save: playing is off, so nothing is ticked or saved */
+function tour(id) {
+    const p = (players || []).find(p => p.user_id === id);
+    if (!p || !p.city || visiting)
+        return;
+    save();
+    close();
+    const c = p.city, s = fresh();
+    s.name = String(p.name).slice(0, 24);
+    s.started = true;
+    s.set = { ...S.set };
+    s.hq = Math.max(0, Math.min(4, c.hq | 0));
+    s.dist = (Array.isArray(c.dist) ? c.dist : ['A']).filter(d => DIST[d]);
+    s.maps = (Array.isArray(c.maps) ? c.maps : [1]).filter(m => MAPS[m]);
+    for (const [id, v] of Object.entries(c.b || {}))
+        if (PLOT[id] && KINDS[v[0]] && fits(v[0], PLOT[id]))
+            s.b[id] = { k: v[0], l: Math.max(1, Math.min(5, v[1] | 0)), v: 0 };
+    visiting = S;
+    visitStart = Date.now();
+    S = s;
+    playing = false;
+    units = [];
+    $('play').hidden = true;
+    tut.hidden = true;
+    loadMap(1);
+    goTo(0, 0, 260);
+    bar.innerHTML = `<span>Visiting <b>${esc(s.name)}</b></span><button class="b" data-a="home">Back to my city</button>`;
+    bar.hidden = false;
+}
+function goHome() {
+    if (!visiting)
+        return;
+    S = visiting;
+    visiting = null;
+    playing = true;
+    units = [];
+    bar.hidden = true;
+    $('play').hidden = false;
+    loadMap(S.map);
+    home();
+    /* the company kept running while we were out */
+    tick(Math.min(900, (Date.now() - visitStart) / 1e3), () => { });
+    hud();
+    goalUI();
+}
+Object.assign(ACT, {
+    ptab: k => { sfx.tap(); ui.k = k; if (k === 'Players' && CLOUD.userId())
+        loadPlayers(); render(); },
+    refresh: () => { sfx.tap(); loadPlayers(); render(); },
+    share: k => { sfx.tap(); S.set[k] = !S.set[k]; save(); CLOUD.publish().then(loadPlayers, () => toast('Could not update the list. Try again.', 'bad')); render(); },
+    tour: id => { sfx.tap(); tour(id); }, home: () => { sfx.tap(); goHome(); }
+});
 </script>
 </body></html>

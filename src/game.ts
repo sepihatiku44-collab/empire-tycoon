@@ -1,6 +1,7 @@
 /* ---------- GAME: interface, input, saving and the main loop ---------- */
 const $=(i:string):any=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),KEY='empire-tycoon-v1';
 const HOOKS:((dt:number)=>void)[]=[];
+let visiting:State=null;
 let ui=null,placing=null,playing=false,confirmReset=false,confirmSell=null;
 /* sound */
 let ac;const beep=(f,d=.09,v=.05,type='triangle',at=0)=>{if(!S.set.sound||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)};
@@ -157,12 +158,12 @@ document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<
 document.addEventListener('change',e=>{const t=e.target as HTMLInputElement;if(t.id==='cn'){S.name=t.value.trim()||'My Company';save();hud();if(S.map===1)buildPlot(PLOTS[1].find(p=>p.zone==='H').id,false)}});
 
 /* taps on the world */
-function tapWorld(x,y){if(launchT>=0)return;const h=hit(x,y);if(h&&h.space){sfx.tap();return ACT.gospace()}if(!h){if(placing)return;return close()}if(h.isle){sfx.tap();return open('map')}if(h.ferry){sfx.tap();return open('map')}if(h.quay){sfx.tap();return open('logi',undefined,'Ships')}
+function tapWorld(x,y){if(launchT>=0||visiting)return;const h=hit(x,y);if(h&&h.space){sfx.tap();return ACT.gospace()}if(!h){if(placing)return;return close()}if(h.isle){sfx.tap();return open('map')}if(h.ferry){sfx.tap();return open('map')}if(h.quay){sfx.tap();return open('logi',undefined,'Ships')}
  if(h.dist)return ACT_dist(h.dist);const p=PLOT[h.plot],b=S.b[p.id];sfx.tap();if(p.zone==='H'){close();return open('hq')}if(!plotOpen(p))return ACT_dist(p.d);const k=placing;if(b){open('bld',p.id)}else if(S.rv[p.id]){open('riv',p.id)}else{open('plot',p.id,k&&fits(k,p)?k:undefined)}goTo(p.x,p.z,Math.min(C.td,innerWidth<innerHeight?130:110))}
 const ACT_dist=d=>{sfx.tap();visitDist(d)};
 const cv=$('view'),ptr=new Map;let moved=0,btnN=0,pinch=null;
 const perPx=()=>2*C.td*Math.tan(cam.fov*Math.PI/360)/innerHeight;
-cv.addEventListener('pointerdown',e=>{if(!playing)return;document.activeElement&&(document.activeElement as HTMLElement).blur();try{cv.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptr.size===1){moved=0;btnN=e.button}else moved=99;pinch=null});
+cv.addEventListener('pointerdown',e=>{if(!playing&&!visiting)return;document.activeElement&&(document.activeElement as HTMLElement).blur();try{cv.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptr.size===1){moved=0;btnN=e.button}else moved=99;pinch=null});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved<7)return;const k=perPx();if(e.pointerType==='mouse'&&btnN===0&&!e.shiftKey){C.tyaw-=dx*.006;C.tpit+=dy*.004;camLimits()}else pan(-dx*k,-dy*k/Math.sin(C.pit))}
  else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(a.y-b.y,a.x-b.x),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if(pinch){C.td*=pinch.d/Math.max(20,d);let r=an-pinch.an;r=Math.atan2(Math.sin(r),Math.cos(r));C.tyaw+=r;const k=perPx();pan(-(mx-pinch.mx)*k,-(my-pinch.my)*k/Math.sin(C.pit))}pinch={d,an,mx,my}}});
 const lift=e=>{const had=ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;if(e.type==='pointerup'&&had&&!ptr.size&&moved<7&&btnN===0)tapWorld(e.clientX,e.clientY)};cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);

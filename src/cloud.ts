@@ -82,9 +82,33 @@ const CLOUD = (() => {
         }
       }
       if (other) { clash = other; ready = false; ask() }
-      else { setMark(next.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
+      else { setMark(next.saved); if (S.set.share) publish().catch(() => {}); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
+  }
+
+  /* the public leaderboard row exists only while the player has switched it on */
+  async function publish() {
+    if (!user || !playing) return;
+    if (!S.set.share) { must(await sb.from('players').delete().eq('user_id', user.id)); return }
+    const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
+    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+  }
+
+  function newPassword() {
+    if (document.getElementById('cloudpw')) return;
+    const el = document.createElement('div'); el.id = 'cloudpw';
+    el.style.cssText = 'position:fixed;inset:0;z-index:21;display:grid;place-items:center;padding:16px;background:#0f262ccc';
+    el.innerHTML = `<form style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(380px,100%);display:grid;gap:12px">
+      <h3>Choose a new password</h3><label>New password<input name="password" type="password" required minlength="6" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;font-size:16px"></label>
+      <p class="note" role="alert" style="margin:0"></p><button type="submit" class="b">Save password</button></form>`;
+    document.body.append(el);
+    const form = el.querySelector('form');
+    form.onsubmit = async (e: Event) => {
+      e.preventDefault();
+      const { error } = await sb.auth.updateUser({ password: String(new FormData(form).get('password')) });
+      if (error) el.querySelector('p').textContent = error.message; else { el.remove(); toast('Password changed', 'good') }
+    };
   }
 
   const closeLogin = () => document.getElementById('cloudin')?.remove();
@@ -100,10 +124,17 @@ const CLOUD = (() => {
       <p class="note" role="alert" style="margin:0"></p>
       <button type="submit" class="b" value="in">Sign in</button>
       <button type="submit" class="b alt" value="up">Create account</button>
-      <button type="button" class="b alt">Cancel</button></form>`;
+      <button type="button" class="b alt" data-forgot>Forgot password?</button>
+      <button type="button" class="b alt" data-cancel>Cancel</button></form>`;
     document.body.append(el);
     const form = el.querySelector('form'), note = el.querySelector('p');
-    el.querySelector<HTMLElement>('button[type=button]').onclick = closeLogin;
+    el.querySelector<HTMLElement>('[data-cancel]').onclick = closeLogin;
+    el.querySelector<HTMLElement>('[data-forgot]').onclick = async () => {
+      const email = String(new FormData(form).get('email')).trim();
+      if (!email.includes('@')) { note.textContent = 'Type your email first.'; return }
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      note.textContent = error ? error.message : 'If that address has an account, a reset email is on its way.';
+    };
     form.onsubmit = async (e: SubmitEvent) => {
       e.preventDefault();
       const create = (e.submitter as HTMLButtonElement)?.value === 'up', data = new FormData(form);
@@ -128,7 +159,8 @@ const CLOUD = (() => {
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'csb'; b.className = 'b alt'; b.dataset.a = 'csign'; b.textContent = 'Sign in (cloud save)';
     document.getElementById('sf').append(b);
-    sb.auth.onAuthStateChange((_: string, session: any) => {
+    sb.auth.onAuthStateChange((event: string, session: any) => {
+      if (event === 'PASSWORD_RECOVERY') setTimeout(newPassword, 0);
       const u = session ? session.user : null;
       if ((u && u.id) === (user && user.id)) return show();
       user = u; ready = false; clash = null; status = u ? 'Checking the cloud…' : ''; closeAsk(); show();
@@ -140,6 +172,10 @@ const CLOUD = (() => {
 
   return {
     signIn,
+    available: () => !!sb,
+    userId: () => user ? user.id as string : '',
+    async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city').order('worth', { ascending: false }).limit(50)) },
+    publish: () => publish(),
     signOut() { clearMark(); sb && sb.auth.signOut() },
     use(which: string) {
       if (!clash) return;
@@ -149,7 +185,7 @@ const CLOUD = (() => {
     },
     /* called after every local save; writes at most once a minute unless asked to now */
     push(now?: boolean) { if (clash) return; if (now || Date.now() - last > 60000) write() },
-    wipe() { if (user && ready) { table().delete().eq('user_id', user.id).then(must).catch(fail); clearMark() } },
+    wipe() { if (user && ready) { table().delete().eq('user_id', user.id).then(must).catch(fail); sb.from('players').delete().eq('user_id', user.id).then(must).catch(fail); clearMark() } },
     signedIn: () => !!user && ready,
     panel() {
       if (!sb) return '';

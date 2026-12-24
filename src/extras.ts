@@ -103,3 +103,30 @@ function stepWeather(dt){const f:any=scene.fog;if(!fogBase)fogBase=[f.near,f.far
  /* the fog starts just short of what the camera is looking at, so the city fades but never vanishes */
  f.near=fogBase[0]+(C.d*.55-fogBase[0])*fogAmt;f.far=fogBase[1]+(C.d*2.4-fogBase[1])*fogAmt}
 HOOKS.push(dt=>{stepAudio();stepSites(dt);stepWeather(dt)});
+
+/* ---------- other players: an opt-in leaderboard, and visits to their cities ---------- */
+let players:any[]=null,playersMsg='',visitStart=0;
+function loadPlayers(){playersMsg='Loading…';CLOUD.players().then(l=>{players=l;playersMsg=''},()=>{players=[];playersMsg='Could not reach the leaderboard.'}).then(()=>{if(ui&&ui.v==='board')render()})}
+const tycoons=V.board;V.board=()=>{const base=tycoons();if(!CLOUD.available())return base;const tab=ui.k||(ui.k='Tycoons'),tabs=`<div class="tabs">${['Tycoons','Players'].map(x=>`<button data-a="ptab|${x}" aria-pressed="${x===tab}">${x}</button>`).join('')}</div>`;
+ if(tab==='Tycoons'){base.h=tabs+base.h;return base}
+ if(!CLOUD.userId())return{t:'Players',s:'Real companies',h:tabs+'<p>Sign in to see other players and to join the list.</p><p><button class="b" data-a="csign">Sign in</button></p>'};
+ const sw=(k,label)=>`<button class="b ${S.set[k]?'':'alt'}" aria-pressed="${!!S.set[k]}" data-a="share|${k}">${label}: ${S.set[k]?'on':'off'}</button>`;
+ return{t:'Players',s:'Real companies',h:tabs+`<div class="box"><p>Other signed-in players see your company name and net worth only while you are listed.</p><div class="act" style="flex-direction:column">${sw('share','List my company')}${S.set.share?sw('shareCity','Let players visit my city'):''}</div></div>`+
+  (playersMsg?`<p class="note">${playersMsg}</p>`:'')+((players||[]).map((p,n)=>`<div class="row ${p.user_id===CLOUD.userId()?'me':''}"><span class="n num">${n+1}</span><span>${esc(p.name)}</span><b class="num">${fmt(+p.worth)}</b>${p.city&&p.user_id!==CLOUD.userId()?`<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>`:''}</div>`).join('')||(playersMsg?'':'<p class="note">Nobody is listed yet.</p>'))+'<p><button class="b alt" data-a="refresh">Refresh</button></p>'}};
+
+const bar=document.createElement('div');bar.id='visitbar';bar.hidden=true;document.body.append(bar);
+/* show another city without touching our own save: playing is off, so nothing is ticked or saved */
+function tour(id){const p=(players||[]).find(p=>p.user_id===id);if(!p||!p.city||visiting)return;save();close();
+ const c=p.city,s=fresh();s.name=String(p.name).slice(0,24);s.started=true;s.set={...S.set};s.hq=Math.max(0,Math.min(4,c.hq|0));
+ s.dist=(Array.isArray(c.dist)?c.dist:['A']).filter(d=>DIST[d]);s.maps=(Array.isArray(c.maps)?c.maps:[1]).filter(m=>MAPS[m]);
+ for(const[id,v]of Object.entries(c.b||{}) as [string,any][])if(PLOT[id]&&KINDS[v[0]]&&fits(v[0],PLOT[id]))s.b[id]={k:v[0],l:Math.max(1,Math.min(5,v[1]|0)),v:0};
+ visiting=S;visitStart=Date.now();S=s;playing=false;units=[];$('play').hidden=true;tut.hidden=true;loadMap(1);goTo(0,0,260);
+ bar.innerHTML=`<span>Visiting <b>${esc(s.name)}</b></span><button class="b" data-a="home">Back to my city</button>`;bar.hidden=false}
+function goHome(){if(!visiting)return;S=visiting;visiting=null;playing=true;units=[];bar.hidden=true;$('play').hidden=false;loadMap(S.map);home();
+ /* the company kept running while we were out */
+ tick(Math.min(900,(Date.now()-visitStart)/1e3),()=>{});hud();goalUI()}
+Object.assign(ACT,{
+ ptab:k=>{sfx.tap();ui.k=k;if(k==='Players'&&CLOUD.userId())loadPlayers();render()},
+ refresh:()=>{sfx.tap();loadPlayers();render()},
+ share:k=>{sfx.tap();S.set[k]=!S.set[k];save();CLOUD.publish().then(loadPlayers,()=>toast('Could not update the list. Try again.','bad'));render()},
+ tour:id=>{sfx.tap();tour(id)},home:()=>{sfx.tap();goHome()}});
