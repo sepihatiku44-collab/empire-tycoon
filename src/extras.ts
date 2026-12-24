@@ -43,7 +43,7 @@ const TUTOR:[string,(()=>boolean)|null][]=[
  ['Tap a lot marked FOR SALE, or Build, and buy a Small shop.',()=>nBiz()>=1],
  ['Tap your building and press Upgrade.',()=>Object.values(S.b).some(b=>b.l>1)],
  ['Factories: open the Factory Belt, build a Grain farm and a Food plant, then sell in Trade.',null],
- ['The gift button at the top holds your daily gift, missions and charts.',null]];
+ ['The menu at the top right holds your daily gift, missions and charts.',null]];
 let tutStep=0;
 const tut=document.createElement('div');tut.id='tut';tut.hidden=true;document.body.append(tut);
 function showTut(){const on=playing&&!S.tutDone&&!ui&&!placing&&launchT<0;tut.hidden=!on;if(!on)return;
@@ -133,3 +133,10 @@ Object.assign(ACT,{
 
 /* ---------- offline play on the web address ---------- */
 if('serviceWorker' in navigator&&(location.hostname.endsWith('.github.io')||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- one menu for the extras, and Logistics as a second page of Business ---------- */
+const bizSwitch=(on:string)=>`<div class="tabs">${[['biz','Buildings'],['logi','Logistics']].map(([v,l])=>`<button data-a="go|${v}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
+for(const v of['biz','logi']){const page=V[v];V[v]=(a?:any)=>{const r=page(a);r.h=bizSwitch(v)+r.h;return r}}
+(V as any).menu=()=>{const row=(v,icon,name,hint,dot?)=>`<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span>${dot?'<i class="dot"></i>':''}</button>`;
+ return{t:'Menu',s:esc(S.name),h:`<div class="menu">${row('rewards','gift','Rewards',giftReady()?'Your daily gift is ready':'Gifts, missions, awards and stats',giftReady())}${row('board','cup','Leaderboard','Rivals and real players')}${row('set','gear','Settings','Name, graphics, sound and account')}</div>`}};
+Object.assign(ACT,{go:v=>{sfx.tap();open(v)}});
