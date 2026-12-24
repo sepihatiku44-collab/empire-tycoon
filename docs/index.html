@@ -640,6 +640,9 @@ const factoryRate = (k, map, l) => KINDS[k].rate * MAPS[map].m * INC[l - 1];
 const num = n => n >= 1e4 ? fmt(n).slice(1) : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 const needText = k => Object.entries(KINDS[k].in || {}).map(([g, q]) => `${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
 const makesText = (k, map, l) => `${num(factoryRate(k, map, l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
+/* wages and power for each unit made: 30% of the value the factory adds */
+const unitCost = k => { const K = KINDS[k]; return .3 * (GOODS[K.out].p - Object.entries(K.in || {}).reduce((a, [g, q]) => a + q * GOODS[g].p, 0)); };
+const costText = (k, map, l) => `${fmt(factoryRate(k, map, l) * unitCost(k))}/s`;
 let factoryState = {};
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
 function stepIndustry(dt) {
@@ -666,6 +669,12 @@ function stepIndustry(dt) {
                     state = 'Waiting for ' + GOODS[g].n.toLowerCase();
                 }
             }
+            const cost = unitCost(b.k);
+            if (q * cost > S.cash + 1e-9) {
+                q = Math.max(0, S.cash) / cost;
+                state = 'Stopped: not enough cash';
+            }
+            S.cash = Math.max(0, S.cash - q * cost);
             for (const g in K.in || {})
                 S.stock[g] = Math.max(0, have(g) - q * K.in[g]);
             S.stock[out] = have(out) + q;
@@ -3068,7 +3077,7 @@ const V = {
         if (!ui.k || !ks.includes(ui.k))
             ui.k = ks.filter(k => !lockWhy(k) && priceOf(k, p.map) <= S.cash).pop() || ks[0];
         const K = ui.k, pr = priceOf(K, p.map), w = lockWhy(K);
-        return { t: pName(p), s: p.size === 2 ? 'Large plot for sale' : 'Plot for sale', h: ks.map(k => `<button class="it ${k === K ? 'on' : ''} ${lockWhy(k) ? 'no' : ''}" data-a="pick|${k}" aria-pressed="${k === K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k, p.map))}</b> · <span class="g num">${gain(k, 1)}</span></p><p>${lockWhy(k) || KINDS[k].d}${isFactory(k) && KINDS[k].in ? ' Needs ' + needText(k) + ' for each one.' : ''}</p></div></button>`).join('') +
+        return { t: pName(p), s: p.size === 2 ? 'Large plot for sale' : 'Plot for sale', h: ks.map(k => `<button class="it ${k === K ? 'on' : ''} ${lockWhy(k) ? 'no' : ''}" data-a="pick|${k}" aria-pressed="${k === K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k, p.map))}</b> · <span class="g num">${gain(k, 1)}</span></p><p>${lockWhy(k) || KINDS[k].d}${isFactory(k) ? ' Costs ' + costText(k, p.map, 1) + ' to run.' : ''}${isFactory(k) && KINDS[k].in ? ' Needs ' + needText(k) + ' for each one.' : ''}</p></div></button>`).join('') +
                 `<div class="st"><div>${isFactory(K) ? 'Makes' : 'Expected income'}<b class="num">${gain(K, 1)}</b></div><div>Upgrade potential<b class="num">${gain(K, 5)}</b>at level 5</div></div>`,
             f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : btn(`buy|${id}|${K}`, 'Buy', pr)) + `<button class="b alt" data-a="close">Cancel</button>` };
     },
@@ -3076,7 +3085,7 @@ const V = {
         const b = S.b[id], p = PLOT[id], K = KINDS[b.k], u = upCost(id);
         return { t: K.n, s: pName(p), h: `<img class="hero" alt="" src="${THUMB[b.k]}"><div class="pips" aria-label="Level ${b.l} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= b.l ? 'f' : ''}"></i>`).join('')}</div>
    <div class="st"><div>Level<b>${b.l} of 5</b></div><div>${isFactory(b.k) ? 'Makes' : 'Income'}${live('inc', id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work * (1 + (b.l - 1) * .7))}</b></div></div>
-   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>` : ''}`,
+   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>` : ''}`,
             f: (b.l < 5 ? btn('up|' + id, 'Upgrade', u) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
     },
     man(id) {

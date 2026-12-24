@@ -42,3 +42,16 @@ test('buying costs cash and fills storage', () => {
   assert.ok(g.buyGoods(1, 'grain') > 0);
   assert.ok(S.cash < cash && S.stock.grain > 0);
 });
+
+test('factories are run with the player\'s cash and stop without it', () => {
+  const g = game(), S = g.S, farm = Object.values(g.PLOT).find(p => p.zone === 'F' && p.map === 1 && p.size === 1);
+  S.b[farm.id] = { k: 'farm', l: 1, v: 0 };
+  S.cash = 1000;
+  g.tick(10, () => {});
+  assert.ok(S.cash < 1000 && S.stock.grain > 0);
+  S.cash = 0;
+  const before = S.stock.grain;
+  g.tick(10, () => {});
+  assert.strictEqual(S.stock.grain, before);
+  assert.strictEqual(S.cash, 0);
+});

@@ -44,6 +44,7 @@ Perlu di Supabase dashboard: Authentication → Sign In / Providers → matikan 
 Kilang dibina di lot **Factory Belt** (Starter City) atau di tiga pulau baru: Timber Coast, Iron Highlands dan Oil Desert Bay.
 Bijih besi hanya dilombong di Iron Highlands dan minyak di Oil Desert Bay. Skrin **Trade** menjual dan membeli barang
 dengan harga setiap bandar. Peraturan ada di `src/trade.ts`.
+Setiap kilang menggunakan duit pemain untuk beroperasi (30% daripada nilai tambah) dan berhenti kalau duit habis.
 
 ## Leaderboard, lawat bandar dan lupa kata laluan
 

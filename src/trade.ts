@@ -31,6 +31,9 @@ const factoryRate=(k,map,l)=>KINDS[k].rate*MAPS[map].m*INC[l-1];
 const num=n=>n>=1e4?fmt(n).slice(1):n>=10?String(Math.round(n)):String(Math.round(n*10)/10);
 const needText=k=>Object.entries(KINDS[k].in||{}).map(([g,q])=>`${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
 const makesText=(k,map,l)=>`${num(factoryRate(k,map,l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
+/* wages and power for each unit made: 30% of the value the factory adds */
+const unitCost=k=>{const K=KINDS[k];return .3*(GOODS[K.out].p-Object.entries(K.in||{}).reduce((a,[g,q])=>a+q*GOODS[g].p,0))};
+const costText=(k,map,l)=>`${fmt(factoryRate(k,map,l)*unitCost(k))}/s`;
 let factoryState:Record<string,string>={};
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
 function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].k));
@@ -41,6 +44,8 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
    for(const g in K.in||{}){const need=q*K.in[g];
     if(S.autoBuy[g]&&have(g)<need){const extra=Math.min(need-have(g),S.cash/(GOODS[g].p*1.25));if(extra>0){S.cash-=extra*GOODS[g].p*1.25;S.stock[g]=have(g)+extra}}
     if(have(g)<need-1e-9){q=Math.min(q,have(g)/K.in[g]);state='Waiting for '+GOODS[g].n.toLowerCase()}}
+   const cost=unitCost(b.k);if(q*cost>S.cash+1e-9){q=Math.max(0,S.cash)/cost;state='Stopped: not enough cash'}
+   S.cash=Math.max(0,S.cash-q*cost);
    for(const g in K.in||{})S.stock[g]=Math.max(0,have(g)-q*K.in[g]);
    S.stock[out]=have(out)+q;factoryState[id]=state;
    /* the local dealer takes anything above half the storage, at a lower price */
