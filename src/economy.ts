@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -167,9 +167,15 @@ const CAL_WEEKLY:Record<string,{n:string;d:string;act?:string}>={
  shortage:{n:'Supply crunch',d:'All goods trade 25% higher, and buying costs more still.'}};
 /* The calendar's clock. On the web version it is the server's (calendar.ts), so changing the phone's date does nothing.
    Days turn at midnight Malaysia time (UTC+8), the same moment for every player. */
-const CLOCK={ready:true,now:():number=>Date.now()};
+/* the web version has a server to ask: until it answers, the clock is not ready (set here, before any other script runs) */
+const HOSTED=typeof location!=='undefined'&&/(\.github\.io|^localhost)$/.test(location.hostname);
+const CLOCK={ready:!HOSTED,now:():number=>Date.now()};
 const CAL={off:false,day:(now:number)=>Math.floor((now+288e5)/864e5),week:(now:number)=>Math.floor((CAL.day(now)+3)/7),
  daily:(d:number)=>Object.keys(CAL_DAILY)[d%10],weekly:(w:number)=>Object.keys(CAL_WEEKLY)[w%5]};
+/* a day as Y-M-D in Malaysia time, for the daily gift and missions; offset counts days from today */
+const dayStamp=(now:number,offset=0)=>{const d=new Date((CAL.day(now)+offset)*864e5);return`${d.getUTCFullYear()}-${d.getUTCMonth()+1}-${d.getUTCDate()}`};
+/* seconds since the game was last seen running, by the calendar clock */
+const awaySeconds=()=>S.seen?Math.max(0,(CLOCK.now()-S.seen)/1000):0;
 const calOn=(k:string)=>{if(CAL.off||!CLOCK.ready)return false;const now=CLOCK.now();return CAL.daily(CAL.day(now))===k||CAL.weekly(CAL.week(now))===k};
 /* a new day or week starts counting afresh */
 function calRoll(now:number){if(!CLOCK.ready)return;const d=CAL.day(now),w=CAL.week(now),c=S.cal;
@@ -293,7 +299,7 @@ const builtNews:string[]=[];
 function syncUnits(){const want:[Mode,string,number,Haul][]=[];for(const k in VEH)if(VEH[k].load)for(let i=0;i<S.veh[k];i++)want.push(['truck',k,i,VEH[k]]);
  for(let i=0;i<S.trains;i++)want.push(['train','train',i,TRAIN]);for(const k in SHIPS)for(let i=0;i<S.ships[k];i++)want.push(['ship',k,i,SHIPS[k]]);
  const old=new Map(units.map(u=>[u.key,u]));units=want.map(([mode,k,i,def])=>{const key=mode+k+i;return old.get(key)||{key,mode,k,i,def,t:def.t*((i*.37)%1)*.8}})}
-function tick(dt,paid){S.t+=dt;calRoll(CLOCK.now());for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
+function tick(dt,paid){S.t+=dt;/* time played without a server counts as seen, so it is not paid again as time away */if(!CLOCK.ready&&S.seen)S.seen+=dt*1000;calRoll(CLOCK.now());for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
  for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.stats.trips=(S.stats.trips||0)+1;S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
 const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
  for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}
@@ -308,7 +314,7 @@ const TAX_WEEK=6048e5, TAX_GRACE=2592e5;
 const TAX_BANDS=[[1e6,0],[1e8,.02],[1e9,.04],[1e10,.07],[Infinity,.10]] as [number,number][];
 const taxOf=(worth:number)=>{let from=0,sum=0;for(const[to,rate]of TAX_BANDS){if(worth>from)sum+=(Math.min(worth,to)-from)*rate;from=to}return Math.floor(sum)};
 const taxLate=(now:number)=>S.tax.due>0&&now>S.tax.issued+TAX_GRACE;
-const taxMul=()=>{const now=Date.now();return taxLate(now)?.75:S.tax.good>now?1.05:1};
+const taxMul=()=>{const now=CLOCK.now();return taxLate(now)?.75:S.tax.good>now?1.05:1};
 /* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
 function taxStep(now:number){const t=S.tax;if(!t.next){S.tax={...t,next:now+TAX_WEEK,gave:S.donated||0};return 0}if(now<t.next)return 0;
  if(t.due>0){S.tax={...t,next:now+TAX_WEEK};return 0}

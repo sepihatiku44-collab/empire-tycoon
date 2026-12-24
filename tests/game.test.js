@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -219,4 +219,20 @@ test('construction follows the calendar clock and waits when there is none', () 
   g.CLOCK.ready = true;
   g.finishBuilds();
   assert.strictEqual(b.done, server + 5000, 'starts once the clock is back');
+});
+
+test('days and time away are counted on the calendar clock', () => {
+  const g = game(), S = g.S, server = Date.UTC(2026, 11, 24, 4);
+  g.CLOCK.now = () => server;
+  assert.strictEqual(g.dayStamp(server), '2026-12-24');
+  assert.strictEqual(g.dayStamp(server, -1), '2026-12-23');
+  assert.strictEqual(g.dayStamp(Date.UTC(2026, 11, 24, 16)), '2026-12-25');
+  S.seen = server - 600e3;
+  S.saved = server - 9e9;
+  assert.strictEqual(g.awaySeconds(), 600);
+  S.seen = server + 600e3;
+  assert.strictEqual(g.awaySeconds(), 0);
+  g.CLOCK.ready = false;
+  g.tick(5, null);
+  assert.strictEqual(S.seen, server + 605e3);
 });

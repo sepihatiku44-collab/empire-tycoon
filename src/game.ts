@@ -14,17 +14,20 @@ let pi=0;function pop(v,txt){if(!v||!playing)return;const p=pops[pi++%pops.lengt
 function stepPops(dt){for(const p of pops){if(p.t>1.6){p.b.style.opacity=0;continue}p.t+=dt;_v.copy(p.p);_v.y+=p.t*4;_v.project(cam);p.b.style.opacity=_v.z<1?Math.min(1,(1.6-p.t)*2):0;p.b.style.transform=`translate(${(_v.x+1)/2*innerWidth}px,${(1-_v.y)/2*innerHeight}px) translate(-50%,-50%)`}}
 
 /* saving */
-function save(say?:boolean){S.saved=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{ok=false}CLOUD.push(say);if(say)toast(ok?'Game saved on this device':'This browser is blocking saves',ok?'good':'bad')}
+let awayDue=true;/* offline income not yet worked out, because the server time is not in */
+function save(say?:boolean){S.saved=Date.now();if(CLOCK.ready&&!awayDue)S.seen=CLOCK.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{ok=false}CLOUD.push(say);if(say)toast(ok?'Game saved on this device':'This browser is blocking saves',ok?'good':'bad')}
 function readSave(alt){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch{}if(alt&&alt.v===1&&(!d||alt.saved>d.saved))d=alt;if(!d||d.v!==1||!isFinite(d.cash))return null;
  const f=fresh();for(const k of['veh','ships','cargo','set','auto','space'])d[k]={...f[k],...d[k]};d.space.sats={...f.space.sats,...d.space.sats};d={...f,...d};for(const id in d.b)if(!PLOT[id]||!KINDS[d.b[id].k])delete d.b[id];if(!MAPS[d.map])d.map=1;if(!Array.isArray(d.offers))d.offers=[];for(const id in d.rv)if(!PLOT[id]||d.b[id]||!KINDS[d.rv[id].k]||!BRAND[d.rv[id].r])delete d.rv[id];return d}
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
 let report=null;
-function awayPay(sec){if(S.ad)S.ad.end=0;S.show=null;if(S.ev){S.ev=null;S.nextEv=S.t+110}const promos=Object.values(S.b).map((b):[Biz,number]=>[b,b.promo]);for(const[b]of promos)b.promo=0;const t=Math.min(sec,7200),biz=bizIncome()*t*.5,logi=logiIncome()*t*.5;for(const[b,p]of promos)b.promo=p;
+function awayPay(sec){if(!CLOCK.ready&&S.seen)S.seen+=sec*1000;if(S.ad)S.ad.end=0;S.show=null;if(S.ev){S.ev=null;S.nextEv=S.t+110}const promos=Object.values(S.b).map((b):[Biz,number]=>[b,b.promo]);for(const[b]of promos)b.promo=0;const t=Math.min(sec,7200),biz=bizIncome()*t*.5,logi=logiIncome()*t*.5;for(const[b,p]of promos)b.promo=p;
  S.cash+=biz+logi;S.earned+=biz+logi;
  /* factories keep working at the same quarter rate, and shipments arrive */
  const before=S.earned;for(let i=0;i<60;i++)stepIndustry(t*.5/60);stepOrders(sec);for(const id of finishBuilds())builtNews.push(id);const sold=S.earned-before;
  const r=report||{away:0,paid:0,biz:0,logi:0};report={away:r.away+sec,paid:r.paid+t,biz:r.biz+biz,logi:r.logi+logi+sold};return biz+logi+sold}
-function away(){const s=(Date.now()-S.saved)/1e3;return s<60?0:awayPay(s)}
+function away(){if(!CLOCK.ready)return 0;const s=awaySeconds();awayDue=false;S.seen=CLOCK.now();return s<60?0:awayPay(s)}
+/* on the web the server time arrives a moment after loading; pay for the time away then */
+HOOKS.push(()=>{if(!awayDue||!CLOCK.ready||launchT>=0)return;const v=away();save();if(v>0&&report){hud();if(!ui)open('away')}});
 const span=s=>{const m=Math.floor(s/60),h=Math.floor(m/60),d=Math.floor(h/24);return d?`${d}d ${h%24}h`:h?`${h}h ${m%60}m`:`${m}m`};
 
 /* panels. Each returns {t:title, s:subtitle, h:body, f:footer} */
@@ -257,5 +260,5 @@ const leave=()=>{if(playing){save();CLOUD.push(true)}};addEventListener('pagehid
 
 async function boot(data){try{initWorld(cv)}catch(e){console.error(e);$('sm').textContent='This game needs WebGL, and this browser has it turned off or doesn’t support it.';return}
  try{await Promise.race([document.fonts.load('800 40px Lexend'),new Promise(r=>setTimeout(r,1500))])}catch{}
- const d=readSave(data);if(d)S=d;if(S.started)away();thumbs();applyQuality();S.started?loadMap(S.map):showcase();home();Object.assign(C,{x:C.tx,z:C.tz,d:C.td*1.5});showStart();last=performance.now();requestAnimationFrame(frame)}
+ const d=readSave(data);if(d)S=d;/* saves from before the server clock */if(S.started&&!S.seen)S.seen=S.saved;if(S.started)away();thumbs();applyQuality();S.started?loadMap(S.map):showcase();home();Object.assign(C,{x:C.tx,z:C.tz,d:C.td*1.5});showStart();last=performance.now();requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;hot&&hot.snapshot&&hot.snapshot(()=>S);hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);

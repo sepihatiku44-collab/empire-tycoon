@@ -1,9 +1,9 @@
 /* ---------- EXTRAS: tutorial, daily gift, weekly missions, awards, statistics and camera shortcuts ---------- */
-const dayKey=(d=new Date())=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+const dayKey=(offset=0)=>dayStamp(CLOCK.now(),offset);
 const earning=()=>bizIncome()+logiIncome();
 /* daily gift: grows for seven days in a row */
-const giftReady=()=>S.daily.day!==dayKey();
-const nextStreak=()=>S.daily.day===dayKey(new Date(Date.now()-864e5))?S.daily.streak+1:1;
+const giftReady=()=>CLOCK.ready&&S.daily.day!==dayKey();
+const nextStreak=()=>S.daily.day===dayKey(-1)?S.daily.streak+1:1;
 /* seven gifts in turn: cash grows with the day and your income, some days bring something else */
 const GIFT_DAYS:{icon:string;label:string;cash:number;extra?:'ad'|'van'|'shares'}[]=[
  {icon:'💵',label:'Cash',cash:1},{icon:'💵',label:'Cash',cash:2},{icon:'📣',label:'2× advert',cash:0,extra:'ad'},{icon:'💰',label:'Big cash',cash:5},
@@ -23,18 +23,18 @@ const DAILY:Record<string,{text:(n:number)=>string;value:()=>number;target:()=>n
  sold:{text:n=>`Sell ${n} goods by shipment`,value:()=>S.stats.sold,target:()=>100,can:()=>Object.values(S.b).some(b=>isFactory(b.k))},
  won:{text:()=>'Finish a contract',value:()=>S.won,target:()=>1,can:()=>fleetRate()>0},
  time:{text:n=>`Play for ${n/60} minutes`,value:()=>S.t,target:()=>600,can:()=>true}};
-function today(){if(!S.dm||S.dm.day!==dayKey()){const pool=['up','sold','won'].filter(k=>DAILY[k].can()),start=new Date().getDate()%Math.max(1,pool.length),ids=['earn',...pool.slice(start),...pool.slice(0,start),'time'].slice(0,3);
-  S.dm={day:dayKey(),list:ids.map(id=>({id,target:DAILY[id].target(),from:DAILY[id].value()})),prize:Math.round(Math.max(1e4,plainIncome()*300)),done:[]}}return S.dm}
+function today(){if(!S.dm||(CLOCK.ready&&S.dm.day!==dayKey())){const pool=['up','sold','won'].filter(k=>DAILY[k].can()),start=CAL.day(CLOCK.now())%Math.max(1,pool.length),ids=['earn',...pool.slice(start),...pool.slice(0,start),'time'].slice(0,3);
+  S.dm={day:CLOCK.ready?dayKey():'',list:ids.map(id=>({id,target:DAILY[id].target(),from:DAILY[id].value()})),prize:Math.round(Math.max(1e4,plainIncome()*300)),done:[]}}return S.dm}
 const progress=(m:{id:string;target:number;from:number})=>Math.max(0,Math.min(m.target,DAILY[m.id].value()-m.from));
 const claimable=()=>{const d=today();return d.list.some(m=>!d.done.includes(m.id)&&progress(m)>=m.target)||(!d.done.includes('all')&&d.list.every(m=>d.done.includes(m.id)))};
 function dailyPage(bar:(v:number,m:number)=>string){const ready=giftReady(),n=ready?nextStreak():S.daily.streak,day=cycleDay(Math.max(1,n)),d=today();
  const cells=GIFT_DAYS.map((_,i)=>{const at=i+1,got=at<day||(at===day&&!ready),g=giftIs(n-day+at);return`<div class="day ${at===day&&ready?'now':''} ${got?'got':''} ${at===7?'chest':''}"><small>Day ${at}</small><span aria-hidden="true">${got?'✓':g.icon}</span><small>${g.cash&&at!==7?fmt(cashFor(g.cash)):g.label}</small></div>`}).join('');
  const rows=d.list.map(m=>{const v=progress(m),done=d.done.includes(m.id);return`<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id==='earn'?`${fmt(v)} of ${fmt(m.target)}`:m.id==='time'?`${Math.floor(v/60)} of ${m.target/60} minutes`:`${Math.floor(v)} of ${m.target}`}</p>${bar(v,m.target)}<div class="act">${done?'<span class="note">Collected ✓</span>':v>=m.target?`<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>`:`<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`}).join('');
  const count=d.list.filter(m=>d.done.includes(m.id)).length;
- return{s:`Day ${n} of your streak`,h:`<div class="cal">${cells}</div><div class="box good"><h3>${ready?'Today’s gift':'Gift collected'}</h3><p>${ready?`${giftText(n)}`:`Come back tomorrow for: ${giftText(n+1)}`}</p>${ready?'<div class="act"><button class="b" data-a="gift">Collect gift</button></div>':''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all')?'good':''}"><h3>All three bonus</h3><p>${fmt(d.prize*2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all')?'<span class="note">Collected ✓</span>':count===3?'<button class="b" data-a="dclaim|all">Collect bonus</button>':`<span class="note">${count} of 3 done</span>`}</div></div>`}}
+ return{s:`Day ${n} of your streak`,h:`<div class="cal">${cells}</div><div class="box good"><h3>${ready?'Today’s gift':CLOCK.ready?'Gift collected':'Connect to the internet'}</h3><p>${ready?`${giftText(n)}`:CLOCK.ready?`Come back tomorrow for: ${giftText(n+1)}`:'Gifts and missions follow the server clock.'}</p>${ready?'<div class="act"><button class="b" data-a="gift">Collect gift</button></div>':''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all')?'good':''}"><h3>All three bonus</h3><p>${fmt(d.prize*2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all')?'<span class="note">Collected ✓</span>':count===3?'<button class="b" data-a="dclaim|all">Collect bonus</button>':`<span class="note">${count} of 3 done</span>`}</div></div>`}}
 /* weekly missions reset on Monday; targets are fixed when the week starts */
-const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d)};
-function week(){if(!S.week||S.week.k!==weekKey()){const i=earning();S.week={k:weekKey(),earned:S.earned,sold:S.stats.sold,up:S.stats.up,target:Math.round(Math.max(5e4,i*3600)),prize:Math.round(Math.max(2e4,i*600)),done:[]}}return S.week}
+const weekKey=()=>dayKey(-((CAL.day(CLOCK.now())+3)%7));
+function week(){if(!S.week||(CLOCK.ready&&S.week.k!==weekKey())){const i=earning();S.week={k:CLOCK.ready?weekKey():'',earned:S.earned,sold:S.stats.sold,up:S.stats.up,target:Math.round(Math.max(5e4,i*3600)),prize:Math.round(Math.max(2e4,i*600)),done:[]}}return S.week}
 const missions=()=>{const w=week();return[['earn',`Earn ${fmt(w.target)}`,S.earned-w.earned,w.target],['sell','Sell 500 goods by shipment',S.stats.sold-w.sold,500],['up','Upgrade buildings 15 times',S.stats.up-w.up,15]] as [string,string,number,number][]};
 const AWARDS:[string,string,()=>boolean,number][]=[
  ['shop','First business',()=>nBiz()>=1,250],['ten','Ten businesses',()=>nBiz()>=10,7500],['max','A building at level 5',()=>Object.values(S.b).some(b=>b.l>=5),5e3],
@@ -79,13 +79,14 @@ function showTut(){const on=playing&&!S.tutDone&&!ui&&!placing&&launchT<0;tut.hi
  const html=`<p><b>Tip ${tutStep+1} of ${TUTOR.length}</b>${t[0]}</p><div>${t[1]?'':'<button class="b" data-a="tutnext">Next</button>'}<button class="b alt" data-a="tutskip">Skip tips</button></div>`;
  if(tut.dataset.h!==html)tut.innerHTML=tut.dataset.h=html;$('goal').hidden=true}
 
+const offline=()=>{sfx.no();toast('Connect to the internet to collect','bad')};
 const up=A.up;A.up=id=>{const ok=up(id);if(ok)S.stats.up++;return ok};
 Object.assign(ACT,{
  gift:()=>{if(!giftReady())return;const n=nextStreak(),g=giftIs(n),text=giftText(n),v=g.cash?cashFor(g.cash):0;S.daily={day:dayKey(),streak:n};
   if(g.extra==='ad')freeAdvert();if(g.extra==='van'){S.veh.van++;buildUnits()}if(g.extra==='shares'){const o=S.port.titan||{q:0,cost:0};S.port={...S.port,titan:{q:o.q+50,cost:o.cost}}}
   S.cash+=v;/* gifts do not count towards the earning missions */sfx.big();toast(`Daily gift: ${text}`,'good');save();hud();render()},
- dclaim:id=>{const d=today();if(d.done.includes(id))return;if(id==='all'){if(!d.list.every(m=>d.done.includes(m.id)))return;d.done.push(id);freeAdvert();prize(d.prize*2,'All missions done')}else{const m=d.list.find(m=>m.id===id);if(!m||progress(m)<m.target)return;d.done.push(id);prize(d.prize,'Mission done')}save();hud();render()},
- mission:id=>{const w=week(),m=missions().find(m=>m[0]===id);if(!m||w.done.includes(id)||m[2]<m[3])return;w.done.push(id);give(w.prize,'Mission done');save();render()},
+ dclaim:id=>{if(!CLOCK.ready)return offline();const d=today();if(d.done.includes(id))return;if(id==='all'){if(!d.list.every(m=>d.done.includes(m.id)))return;d.done.push(id);freeAdvert();prize(d.prize*2,'All missions done')}else{const m=d.list.find(m=>m.id===id);if(!m||progress(m)<m.target)return;d.done.push(id);prize(d.prize,'Mission done')}save();hud();render()},
+ mission:id=>{if(!CLOCK.ready)return offline();const w=week(),m=missions().find(m=>m[0]===id);if(!m||w.done.includes(id)||m[2]<m[3])return;w.done.push(id);give(w.prize,'Mission done');save();render()},
  jump:k=>{sfx.tap();jump(k)},
  tutnext:()=>{sfx.tap();tutStep++;showTut()},tutskip:()=>{sfx.tap();S.tutDone=true;save();showTut();goalUI()},
  tutagain:()=>{sfx.tap();S.tutDone=false;tutStep=0;close();save()}});
@@ -99,7 +100,7 @@ HOOKS.push(dt=>{
  for(const[id,n,test,v]of AWARDS)if(!S.ach.includes(id)&&test()){S.ach.push(id);give(v,`Award, ${n.toLowerCase()}`);save();break}
  $('giftdot').hidden=!(giftReady()||claimable()||S.tax.due>0||calReady());
  /* once a day the gift comes to you, after the welcome-back summary has been closed */
- if(giftReady()&&S.tutDone&&!ui&&!placing&&launchT<0&&popped!==dayKey()){popped=dayKey();open('rewards',undefined,'Daily')}});
+ if(giftReady()&&S.tutDone&&!ui&&!placing&&launchT<0&&popped!==dayKey()&&!awayDue){popped=dayKey();open('rewards',undefined,'Daily')}});
 let popped='';
 
 /* ---------- music and ambient sound, all made on the spot ---------- */

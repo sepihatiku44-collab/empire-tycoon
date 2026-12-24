@@ -1,6 +1,6 @@
 /* ---------- THE MAYOR: the weekly tax bill (rules in economy.ts) ---------- */
 (V as any).tax = () => {
-  const t = S.tax, now = Date.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
+  const t = S.tax, now = CLOCK.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
   let from = 0;
   const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? Math.round(rate * 100) + '%' : 'free'}</b></div>` }).join('');
   const bill = due ? `<div class="box"><div class="top"><h3>Tax bill</h3><b class="num">${fmt(due)}</b></div><p>${late ? 'Overdue: all your income is 25% lower until this is paid.' : `Pay within ${span((t.issued + TAX_GRACE - now) / 1000)} for a 5% income bonus. After that, income drops 25%.`}</p><button class="b ${S.cash < 1 ? 'off' : ''}" data-a="paytax">${S.cash >= due ? 'Pay ' + fmt(due) : 'Pay what I have: ' + fmt(S.cash)}</button></div>`
@@ -13,7 +13,7 @@
 let taxBusy = false, taxAsked = 0;
 /* the server's times, moved onto this device's clock, so changing the clock does not move them */
 function taxFrom(j: any) {
-  const off = Date.now() - j.now, at = (v: any) => +v ? +v + off : 0;
+  const off = CLOCK.now() - j.now, at = (v: any) => +v ? +v + off : 0;
   S.tax = { ...S.tax, next: at(j.next), due: +j.due, issued: at(j.issued), good: at(j.good), paid: +j.paid, srv: 1 };
 }
 const builtNote = (before: number) => { if (civicLevel() <= before) return false; beautify(); toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good'); return true };
@@ -49,7 +49,7 @@ Object.assign(ACT, {
     if (CLOUD.signedIn()) return payOnline(before);
     /* a bill from the server can only be paid there */
     if (CLOUD.db() || S.tax.srv) { sfx.no(); return toast('Sign in and wait for the cloud to pay this bill', 'bad') }
-    if (payTax(Date.now())) paidNote(before);
+    if (payTax(CLOCK.now())) paidNote(before);
   }
 });
 const menuMayor = (V as any).menu;
@@ -58,10 +58,10 @@ const menuMayor = (V as any).menu;
 let taxWait = 0, wasLate = false;
 HOOKS.push(dt => {
   taxWait += dt; if (taxWait < 1) return; taxWait = 0;
-  const now = Date.now();
+  const now = CLOCK.now();
   if (CLOUD.signedIn() && now - taxAsked > (now >= S.tax.next ? 1e4 : 6e4)) taxSync();
   /* while signed in only the server sends bills */
-  const bill = CLOUD.db() ? 0 : taxStep(now), late = taxLate(now);
+  const bill = CLOUD.db() || !CLOCK.ready ? 0 : taxStep(now), late = taxLate(now);
   if (bill) S.tax.srv = 0;
   if (bill) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`); save() }
   else if (late && !wasLate) toast('Your tax is overdue: income is 25% lower', 'bad');

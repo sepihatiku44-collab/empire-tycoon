@@ -100,3 +100,4 @@ Masa event diambil dari server (public.server_now), bukan jam telefon; hari bert
 
 ## Naik taraf bangunan
 Setiap level menambah hiasan di map. Panel bangunan menunjukkan pratonton level seterusnya; Business → Upgrade list menyusun yang paling berbaloi; bar masa di atas bangunan. Masa binaan ikut jam server di versi web; tanpa internet, binaan menunggu.
+Hadiah harian, misi harian/mingguan dan pendapatan offline juga ikut jam server (waktu Malaysia). Tanpa internet, hadiah dan misi tak boleh dituntut; pendapatan offline dikira bila tersambung.

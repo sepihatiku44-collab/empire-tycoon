@@ -10,12 +10,12 @@ async function clockSync() {
     if (!r.ok || !(at > 0)) return;
     const base = at + (got - sent) / 2;
     CLOCK.now = () => Math.round(base + performance.now() - got); CLOCK.ready = true;
-    if (ui && ['cal', 'bld', 'upg'].includes(ui.v)) redraw();
+    if (ui && ['cal', 'bld', 'upg', 'rewards', 'tax'].includes(ui.v)) redraw();
   } catch (e) { /* offline: events stay paused until the server answers */ }
 }
 /* the same hosts as cloud save; anywhere else (a preview, a local file) has no server and uses the device */
-if (/(\.github\.io|^localhost)$/.test(location.hostname)) {
-  CLOCK.ready = false; clockSync();
+if (HOSTED) {
+  clockSync();
   /* a stopwatch can pause while a phone sleeps, so ask again on the way back */
   document.addEventListener('visibilitychange', () => { if (!document.hidden) clockSync() });
 }
@@ -107,7 +107,7 @@ const menuCal = (V as any).menu;
 let calSeen = 0, calWait = 0;
 HOOKS.push(dt => {
   calWait += dt; if (calWait < 1) return; calWait = 0;
-  if (location.hostname && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4) && /(\.github\.io|^localhost)$/.test(location.hostname)) clockSync();
+  if (HOSTED && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4)) clockSync();
   if (!CLOCK.ready) return;
   calRoll(CLOCK.now());
   if (calSeen === S.cal.d) return;

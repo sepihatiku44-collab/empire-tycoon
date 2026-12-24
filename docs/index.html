@@ -245,7 +245,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -359,9 +359,15 @@ const CAL_WEEKLY = {
 };
 /* The calendar's clock. On the web version it is the server's (calendar.ts), so changing the phone's date does nothing.
    Days turn at midnight Malaysia time (UTC+8), the same moment for every player. */
-const CLOCK = { ready: true, now: () => Date.now() };
+/* the web version has a server to ask: until it answers, the clock is not ready (set here, before any other script runs) */
+const HOSTED = typeof location !== 'undefined' && /(\.github\.io|^localhost)$/.test(location.hostname);
+const CLOCK = { ready: !HOSTED, now: () => Date.now() };
 const CAL = { off: false, day: (now) => Math.floor((now + 288e5) / 864e5), week: (now) => Math.floor((CAL.day(now) + 3) / 7),
     daily: (d) => Object.keys(CAL_DAILY)[d % 10], weekly: (w) => Object.keys(CAL_WEEKLY)[w % 5] };
+/* a day as Y-M-D in Malaysia time, for the daily gift and missions; offset counts days from today */
+const dayStamp = (now, offset = 0) => { const d = new Date((CAL.day(now) + offset) * 864e5); return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`; };
+/* seconds since the game was last seen running, by the calendar clock */
+const awaySeconds = () => S.seen ? Math.max(0, (CLOCK.now() - S.seen) / 1000) : 0;
 const calOn = (k) => { if (CAL.off || !CLOCK.ready)
     return false; const now = CLOCK.now(); return CAL.daily(CAL.day(now)) === k || CAL.weekly(CAL.week(now)) === k; };
 /* a new day or week starts counting afresh */
@@ -675,7 +681,9 @@ function syncUnits() {
     units = want.map(([mode, k, i, def]) => { const key = mode + k + i; return old.get(key) || { key, mode, k, i, def, t: def.t * ((i * .37) % 1) * .8 }; });
 }
 function tick(dt, paid) {
-    S.t += dt;
+    S.t += dt; /* time played without a server counts as seen, so it is not paid again as time away */
+    if (!CLOCK.ready && S.seen)
+        S.seen += dt * 1000;
     calRoll(CLOCK.now());
     for (const id of finishBuilds())
         builtNews.push(id);
@@ -722,7 +730,7 @@ const taxOf = (worth) => { let from = 0, sum = 0; for (const [to, rate] of TAX_B
     from = to;
 } return Math.floor(sum); };
 const taxLate = (now) => S.tax.due > 0 && now > S.tax.issued + TAX_GRACE;
-const taxMul = () => { const now = Date.now(); return taxLate(now) ? .75 : S.tax.good > now ? 1.05 : 1; };
+const taxMul = () => { const now = CLOCK.now(); return taxLate(now) ? .75 : S.tax.good > now ? 1.05 : 1; };
 /* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
 function taxStep(now) {
     const t = S.tax;
@@ -3816,7 +3824,9 @@ function stepPops(dt) { for (const p of pops) {
     p.b.style.transform = `translate(${(_v.x + 1) / 2 * innerWidth}px,${(1 - _v.y) / 2 * innerHeight}px) translate(-50%,-50%)`;
 } }
 /* saving */
-function save(say) { S.saved = Date.now(); let ok = true; try {
+let awayDue = true; /* offline income not yet worked out, because the server time is not in */
+function save(say) { S.saved = Date.now(); if (CLOCK.ready && !awayDue)
+    S.seen = CLOCK.now(); let ok = true; try {
     localStorage.setItem(KEY, JSON.stringify(S));
 }
 catch {
@@ -3853,6 +3863,8 @@ function readSave(alt) {
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
 let report = null;
 function awayPay(sec) {
+    if (!CLOCK.ready && S.seen)
+        S.seen += sec * 1000;
     if (S.ad)
         S.ad.end = 0;
     S.show = null;
@@ -3880,7 +3892,15 @@ function awayPay(sec) {
     report = { away: r.away + sec, paid: r.paid + t, biz: r.biz + biz, logi: r.logi + logi + sold };
     return biz + logi + sold;
 }
-function away() { const s = (Date.now() - S.saved) / 1e3; return s < 60 ? 0 : awayPay(s); }
+function away() { if (!CLOCK.ready)
+    return 0; const s = awaySeconds(); awayDue = false; S.seen = CLOCK.now(); return s < 60 ? 0 : awayPay(s); }
+/* on the web the server time arrives a moment after loading; pay for the time away then */
+HOOKS.push(() => { if (!awayDue || !CLOCK.ready || launchT >= 0)
+    return; const v = away(); save(); if (v > 0 && report) {
+    hud();
+    if (!ui)
+        open('away');
+} });
 const span = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
 /* panels. Each returns {t:title, s:subtitle, h:body, f:footer} */
 const btn = (a, label, cost, cls = '', sub = '') => `<button class="b ${cls}" data-a="${a}"${cost != null ? ` data-c="${cost}"` : ''}>${label}${cost != null ? ` <span class="num">${fmt(cost)}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -4739,7 +4759,9 @@ async function boot(data) {
     catch { }
     const d = readSave(data);
     if (d)
-        S = d;
+        S = d; /* saves from before the server clock */
+    if (S.started && !S.seen)
+        S.seen = S.saved;
     if (S.started)
         away();
     thumbs();
@@ -4757,11 +4779,11 @@ hot && hot.ready ? hot.ready(boot) : boot(hot && hot.data);
 </script>
 <script>
 /* ---------- EXTRAS: tutorial, daily gift, weekly missions, awards, statistics and camera shortcuts ---------- */
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const dayKey = (offset = 0) => dayStamp(CLOCK.now(), offset);
 const earning = () => bizIncome() + logiIncome();
 /* daily gift: grows for seven days in a row */
-const giftReady = () => S.daily.day !== dayKey();
-const nextStreak = () => S.daily.day === dayKey(new Date(Date.now() - 864e5)) ? S.daily.streak + 1 : 1;
+const giftReady = () => CLOCK.ready && S.daily.day !== dayKey();
+const nextStreak = () => S.daily.day === dayKey(-1) ? S.daily.streak + 1 : 1;
 /* seven gifts in turn: cash grows with the day and your income, some days bring something else */
 const GIFT_DAYS = [
     { icon: '💵', label: 'Cash', cash: 1 }, { icon: '💵', label: 'Cash', cash: 2 }, { icon: '📣', label: '2× advert', cash: 0, extra: 'ad' }, { icon: '💰', label: 'Big cash', cash: 5 },
@@ -4786,9 +4808,9 @@ const DAILY = {
     time: { text: n => `Play for ${n / 60} minutes`, value: () => S.t, target: () => 600, can: () => true }
 };
 function today() {
-    if (!S.dm || S.dm.day !== dayKey()) {
-        const pool = ['up', 'sold', 'won'].filter(k => DAILY[k].can()), start = new Date().getDate() % Math.max(1, pool.length), ids = ['earn', ...pool.slice(start), ...pool.slice(0, start), 'time'].slice(0, 3);
-        S.dm = { day: dayKey(), list: ids.map(id => ({ id, target: DAILY[id].target(), from: DAILY[id].value() })), prize: Math.round(Math.max(1e4, plainIncome() * 300)), done: [] };
+    if (!S.dm || (CLOCK.ready && S.dm.day !== dayKey())) {
+        const pool = ['up', 'sold', 'won'].filter(k => DAILY[k].can()), start = CAL.day(CLOCK.now()) % Math.max(1, pool.length), ids = ['earn', ...pool.slice(start), ...pool.slice(0, start), 'time'].slice(0, 3);
+        S.dm = { day: CLOCK.ready ? dayKey() : '', list: ids.map(id => ({ id, target: DAILY[id].target(), from: DAILY[id].value() })), prize: Math.round(Math.max(1e4, plainIncome() * 300)), done: [] };
     }
     return S.dm;
 }
@@ -4799,13 +4821,13 @@ function dailyPage(bar) {
     const cells = GIFT_DAYS.map((_, i) => { const at = i + 1, got = at < day || (at === day && !ready), g = giftIs(n - day + at); return `<div class="day ${at === day && ready ? 'now' : ''} ${got ? 'got' : ''} ${at === 7 ? 'chest' : ''}"><small>Day ${at}</small><span aria-hidden="true">${got ? '✓' : g.icon}</span><small>${g.cash && at !== 7 ? fmt(cashFor(g.cash)) : g.label}</small></div>`; }).join('');
     const rows = d.list.map(m => { const v = progress(m), done = d.done.includes(m.id); return `<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id === 'earn' ? `${fmt(v)} of ${fmt(m.target)}` : m.id === 'time' ? `${Math.floor(v / 60)} of ${m.target / 60} minutes` : `${Math.floor(v)} of ${m.target}`}</p>${bar(v, m.target)}<div class="act">${done ? '<span class="note">Collected ✓</span>' : v >= m.target ? `<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>` : `<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`; }).join('');
     const count = d.list.filter(m => d.done.includes(m.id)).length;
-    return { s: `Day ${n} of your streak`, h: `<div class="cal">${cells}</div><div class="box good"><h3>${ready ? 'Today’s gift' : 'Gift collected'}</h3><p>${ready ? `${giftText(n)}` : `Come back tomorrow for: ${giftText(n + 1)}`}</p>${ready ? '<div class="act"><button class="b" data-a="gift">Collect gift</button></div>' : ''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all') ? 'good' : ''}"><h3>All three bonus</h3><p>${fmt(d.prize * 2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all') ? '<span class="note">Collected ✓</span>' : count === 3 ? '<button class="b" data-a="dclaim|all">Collect bonus</button>' : `<span class="note">${count} of 3 done</span>`}</div></div>` };
+    return { s: `Day ${n} of your streak`, h: `<div class="cal">${cells}</div><div class="box good"><h3>${ready ? 'Today’s gift' : CLOCK.ready ? 'Gift collected' : 'Connect to the internet'}</h3><p>${ready ? `${giftText(n)}` : CLOCK.ready ? `Come back tomorrow for: ${giftText(n + 1)}` : 'Gifts and missions follow the server clock.'}</p>${ready ? '<div class="act"><button class="b" data-a="gift">Collect gift</button></div>' : ''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all') ? 'good' : ''}"><h3>All three bonus</h3><p>${fmt(d.prize * 2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all') ? '<span class="note">Collected ✓</span>' : count === 3 ? '<button class="b" data-a="dclaim|all">Collect bonus</button>' : `<span class="note">${count} of 3 done</span>`}</div></div>` };
 }
 /* weekly missions reset on Monday; targets are fixed when the week starts */
-const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); };
-function week() { if (!S.week || S.week.k !== weekKey()) {
+const weekKey = () => dayKey(-((CAL.day(CLOCK.now()) + 3) % 7));
+function week() { if (!S.week || (CLOCK.ready && S.week.k !== weekKey())) {
     const i = earning();
-    S.week = { k: weekKey(), earned: S.earned, sold: S.stats.sold, up: S.stats.up, target: Math.round(Math.max(5e4, i * 3600)), prize: Math.round(Math.max(2e4, i * 600)), done: [] };
+    S.week = { k: CLOCK.ready ? weekKey() : '', earned: S.earned, sold: S.stats.sold, up: S.stats.up, target: Math.round(Math.max(5e4, i * 3600)), prize: Math.round(Math.max(2e4, i * 600)), done: [] };
 } return S.week; }
 const missions = () => { const w = week(); return [['earn', `Earn ${fmt(w.target)}`, S.earned - w.earned, w.target], ['sell', 'Sell 500 goods by shipment', S.stats.sold - w.sold, 500], ['up', 'Upgrade buildings 15 times', S.stats.up - w.up, 15]]; };
 const AWARDS = [
@@ -4902,6 +4924,7 @@ function showTut() {
         tut.innerHTML = tut.dataset.h = html;
     $('goal').hidden = true;
 }
+const offline = () => { sfx.no(); toast('Connect to the internet to collect', 'bad'); };
 const up = A.up;
 A.up = id => { const ok = up(id); if (ok)
     S.stats.up++; return ok; };
@@ -4928,7 +4951,8 @@ Object.assign(ACT, {
         hud();
         render();
     },
-    dclaim: id => { const d = today(); if (d.done.includes(id))
+    dclaim: id => { if (!CLOCK.ready)
+        return offline(); const d = today(); if (d.done.includes(id))
         return; if (id === 'all') {
         if (!d.list.every(m => d.done.includes(m.id)))
             return;
@@ -4943,7 +4967,8 @@ Object.assign(ACT, {
         d.done.push(id);
         prize(d.prize, 'Mission done');
     } save(); hud(); render(); },
-    mission: id => { const w = week(), m = missions().find(m => m[0] === id); if (!m || w.done.includes(id) || m[2] < m[3])
+    mission: id => { if (!CLOCK.ready)
+        return offline(); const w = week(), m = missions().find(m => m[0] === id); if (!m || w.done.includes(id) || m[2] < m[3])
         return; w.done.push(id); give(w.prize, 'Mission done'); save(); render(); },
     jump: k => { sfx.tap(); jump(k); },
     tutnext: () => { sfx.tap(); tutStep++; showTut(); }, tutskip: () => { sfx.tap(); S.tutDone = true; save(); showTut(); goalUI(); },
@@ -4980,7 +5005,7 @@ HOOKS.push(dt => {
         }
     $('giftdot').hidden = !(giftReady() || claimable() || S.tax.due > 0 || calReady());
     /* once a day the gift comes to you, after the welcome-back summary has been closed */
-    if (giftReady() && S.tutDone && !ui && !placing && launchT < 0 && popped !== dayKey()) {
+    if (giftReady() && S.tutDone && !ui && !placing && launchT < 0 && popped !== dayKey() && !awayDue) {
         popped = dayKey();
         open('rewards', undefined, 'Daily');
     }
@@ -5632,7 +5657,7 @@ const SHOP = (() => {
 <script>
 /* ---------- THE MAYOR: the weekly tax bill (rules in economy.ts) ---------- */
 V.tax = () => {
-    const t = S.tax, now = Date.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
+    const t = S.tax, now = CLOCK.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
     let from = 0;
     const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? Math.round(rate * 100) + '%' : 'free'}</b></div>`; }).join('');
     const bill = due ? `<div class="box"><div class="top"><h3>Tax bill</h3><b class="num">${fmt(due)}</b></div><p>${late ? 'Overdue: all your income is 25% lower until this is paid.' : `Pay within ${span((t.issued + TAX_GRACE - now) / 1000)} for a 5% income bonus. After that, income drops 25%.`}</p><button class="b ${S.cash < 1 ? 'off' : ''}" data-a="paytax">${S.cash >= due ? 'Pay ' + fmt(due) : 'Pay what I have: ' + fmt(S.cash)}</button></div>`
@@ -5645,7 +5670,7 @@ V.tax = () => {
 let taxBusy = false, taxAsked = 0;
 /* the server's times, moved onto this device's clock, so changing the clock does not move them */
 function taxFrom(j) {
-    const off = Date.now() - j.now, at = (v) => +v ? +v + off : 0;
+    const off = CLOCK.now() - j.now, at = (v) => +v ? +v + off : 0;
     S.tax = { ...S.tax, next: at(j.next), due: +j.due, issued: at(j.issued), good: at(j.good), paid: +j.paid, srv: 1 };
 }
 const builtNote = (before) => { if (civicLevel() <= before)
@@ -5710,7 +5735,7 @@ Object.assign(ACT, {
             sfx.no();
             return toast('Sign in and wait for the cloud to pay this bill', 'bad');
         }
-        if (payTax(Date.now()))
+        if (payTax(CLOCK.now()))
             paidNote(before);
     }
 });
@@ -5722,11 +5747,11 @@ HOOKS.push(dt => {
     if (taxWait < 1)
         return;
     taxWait = 0;
-    const now = Date.now();
+    const now = CLOCK.now();
     if (CLOUD.signedIn() && now - taxAsked > (now >= S.tax.next ? 1e4 : 6e4))
         taxSync();
     /* while signed in only the server sends bills */
-    const bill = CLOUD.db() ? 0 : taxStep(now), late = taxLate(now);
+    const bill = CLOUD.db() || !CLOCK.ready ? 0 : taxStep(now), late = taxLate(now);
     if (bill)
         S.tax.srv = 0;
     if (bill) {
@@ -5756,14 +5781,13 @@ async function clockSync() {
         const base = at + (got - sent) / 2;
         CLOCK.now = () => Math.round(base + performance.now() - got);
         CLOCK.ready = true;
-        if (ui && ['cal', 'bld', 'upg'].includes(ui.v))
+        if (ui && ['cal', 'bld', 'upg', 'rewards', 'tax'].includes(ui.v))
             redraw();
     }
     catch (e) { /* offline: events stay paused until the server answers */ }
 }
 /* the same hosts as cloud save; anywhere else (a preview, a local file) has no server and uses the device */
-if (/(\.github\.io|^localhost)$/.test(location.hostname)) {
-    CLOCK.ready = false;
+if (HOSTED) {
     clockSync();
     /* a stopwatch can pause while a phone sleeps, so ask again on the way back */
     document.addEventListener('visibilitychange', () => { if (!document.hidden)
@@ -5914,7 +5938,7 @@ HOOKS.push(dt => {
     if (calWait < 1)
         return;
     calWait = 0;
-    if (location.hostname && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4) && /(\.github\.io|^localhost)$/.test(location.hostname))
+    if (HOSTED && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4))
         clockSync();
     if (!CLOCK.ready)
         return;
