@@ -62,6 +62,12 @@ alamat ahli organisasi; untuk pemain lain perlu SMTP sendiri.
 **Oil and gas terminal** dibina di Energy Coast, pantai barat. **City Foundation** (menu) menerima derma dan
 mencantikkan bandar dalam lima peringkat. Setiap map juga bertambah satu baris dan satu lajur pantai.
 
+## R&D dan mega projek
+
+Menu → **Research**: bonus kekal (pengeluaran, kos, stor, penghantaran, slot, pendapatan).
+Menu → **Mega projects**: stadium, lapangan terbang dan menara, lima peringkat, di pulau kecil barat Starter City.
+Nilainya dikira dalam net worth.
+
 ## Ujian
 
 ```sh

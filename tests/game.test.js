@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   return ctx.g;
 }
 const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
@@ -76,4 +76,14 @@ test('drone and oil terminal recipes run', () => {
 
 test('there is only one headquarters lot', () => {
   assert.strictEqual(Object.values(game().PLOT).filter(p => p.zone === 'H').length, 1);
+});
+
+test('research changes factories and costs triple each level', () => {
+  const g = game(), S = g.S;
+  const base = [g.factoryRate('farm', 1, 1), g.rdCost('prod'), g.stockCap(), g.shipSlots()];
+  S.rd = { prod: 1, store: 1, slot: 2 };
+  assert.ok(g.factoryRate('farm', 1, 1) > base[0]);
+  assert.strictEqual(g.rdCost('prod'), base[1] * 3);
+  assert.ok(g.stockCap() > base[2]);
+  assert.strictEqual(g.shipSlots(), base[3] + 2);
 });

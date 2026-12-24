@@ -140,7 +140,7 @@ function loadMap(id){
  // neighbour islands on the horizon
  w.isles=[];Object.keys(MAPS).map(Number).filter(m=>m!==id).forEach((m,i)=>{const a=-2.85+i*.4,q=new Geo,t=THEME[m];q.cyl(0,-2,0,46,38,3,t.s,{n:14}).cyl(0,1,0,37,33,2,t.g,{n:14});for(let j=0;j<16;j++){const b=j*2.4,d=4+j*1.7,h=(5+(j*7%5)*4)*(m==5?2:m==3?1.6:1)*(1-d/50);q.box(Math.cos(b)*d,3,Math.sin(b)*d,6,h,6,pick(['#f4f1e8','#c9d6d8','#e8d9c5','#7cc7e0'],j))}for(let j=0;j<9;j++)P.tree(q,Math.cos(j*.7)*30,Math.sin(j*.7)*30,2.4,t.tr[0]);
   const o=q.mesh(false,false);o.position.set(Math.cos(a)*(hw+(i%2?300:210)),0,Math.sin(a)*(hd+(i%2?280:190)));w.g.add(o);const s=sprite('isle'+m+S.maps.includes(m),[MAPS[m].n,S.maps.includes(m)?'Open':fmt(MAPS[m].cost)],S.maps.includes(m)?'#12a05c':'#16343c','#fff',17);s.position.set(o.position.x,56,o.position.z);w.g.add(s);w.isles.push({m,box:new THREE.Box3().setFromCenterAndSize(_v.set(o.position.x,28,o.position.z),new THREE.Vector3(80,72,70))})});
- pad=null;buildPad();beautify();
+ pad=null;buildPad();beautify();megaBuild();
  for(const p of PLOTS[id])w.plots[p.id]={p,o:null};
  w.curtain={};refreshAll();
  // ambient sailboats and ferry
@@ -248,7 +248,7 @@ function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t
 
 /* camera */
 const C={x:0,z:0,d:120,yaw:.62,pit:.86,tx:0,tz:0,td:120,tyaw:.62,tpit:.86},LIM={min:34,max:330};
-function camLimits(){C.tx=Math.max(-W.hw-10,Math.min(W.hw+10,C.tx));C.tz=Math.max(W.id===5?PADZ-10:-W.hd-10,Math.min(W.hd+44,C.tz));C.td=Math.max(LIM.min,Math.min(LIM.max,C.td));C.tpit=Math.max(.5,Math.min(1.3,C.tpit))}
+function camLimits(){C.tx=Math.max(W.id===1&&megaValue()?-W.hw-110:-W.hw-10,Math.min(W.hw+10,C.tx));C.tz=Math.max(W.id===5?PADZ-10:-W.hd-10,Math.min(W.hd+44,C.tz));C.td=Math.max(LIM.min,Math.min(LIM.max,C.td));C.tpit=Math.max(.5,Math.min(1.3,C.tpit))}
 function goTo(x,z,d){C.tx=x;C.tz=z;if(d)C.td=d;camLimits()}
 let insetY=0,insetT=0,insetX=0,insetXT=0; // keep the focus clear of an open panel
 function stepCam(dt){const f=1-Math.exp(-dt*8);for(const k of['x','z','d','yaw','pit'])C[k]+=(C['t'+k]-C[k])*f;insetY+=(insetT-insetY)*f;insetX+=(insetXT-insetX)*f;const h=Math.sin(C.pit)*C.d,r=Math.cos(C.pit)*C.d;if(launchT>=0&&pad){const y=rocketY(),k=Math.min(1,launchT/3),far=1+Math.max(0,.8-cam.aspect);cam.position.set(10+48*far,22+y*.55,PADZ+(105-12*k)*far);cam.lookAt(10,14+y*.9,PADZ);cam.clearViewOffset();return}
@@ -279,3 +279,29 @@ function beautify(){if(W.deco)free(W.deco);W.deco=null;const n=beautyLevel();if(
    if(n>4){g.cyl(-16.1,0,8,.7,.55,1.3,'#efe7d8',{n:8}).cyl(-16.1,1.3,8,.3,.12,2.6,'#f2c14e',{n:8}).ball(-16.1,4.2,8,.45,'#ffd76a',{n:8})}
   })}));
  W.deco=g.mesh(false,true);W.g.add(W.deco);R.shadowMap.needsUpdate=true}
+
+/* mega projects stand on their own islets off the west coast of Starter City */
+const megaSpot=(k:string)=>({x:-W.hw-92,z:(Object.keys(MEGA).indexOf(k)-1)*84});
+function megaBuild(){if(W.mega)free(W.mega);W.mega=null;if(W.id!==1||!megaValue())return;const g=new Geo,T=THEME[1];
+ for(const k in MEGA){const n=megaStage(k);if(!n)continue;const{x,z}=megaSpot(k);
+  g.cyl(x,-4,z,40,37,3.45,T.s,{n:28}).cyl(x,-.6,z,36,36,.65,T.g,{n:28});g.box((x+36-W.hw-22)/2,-.5,z,-W.hw-22-x-36+4,.6,7,'#b7bdbb');
+  for(let i=0;i<10;i++){const a=i/10*6.283+.3;if(Math.abs(Math.sin(a))>.25||Math.cos(a)<0)P.tree(g,x+Math.cos(a)*32,z+Math.sin(a)*32,.9)}
+  g.at(x,.05,z,0,g=>MEGA_MODEL[k](g,n))}
+ W.mega=g.mesh();W.g.add(W.mega);R.shadowMap.needsUpdate=true}
+const MEGA_MODEL:Record<string,(g:Geo,n:number)=>void>={
+ stadium(g,n){g.cyl(0,0,0,27,27,.2,'#d9d3c6',{n:28});g.box(0,.2,0,26,.12,18,'#3f9c46').box(0,.33,0,.3,.01,18,'#fff').cyl(0,.32,0,3,3,.02,'#fff',{n:20}).cyl(0,.33,0,2.7,2.7,.02,'#3f9c46',{n:20});
+  for(const s of[-1,1])g.box(s*13,.3,0,.3,1.6,5,'#fff');
+  const ring=(r:number,h:number,y:number,col:string,w:number)=>{for(let i=0;i<28;i++){const a=i/28*6.283;g.at(Math.cos(a)*r,y,Math.sin(a)*r*.82,-a,g=>g.box(0,0,0,w,h,r*.23,col))}};
+  if(n>1)ring(19,2,0,'#e9e4d8',3);if(n>2)ring(22,5,0,'#e2542c',3);if(n>3){ring(25,8.5,0,'#eef3f4',2.6);ring(23.5,.6,8.5,'#1c6e8c',5.6)}
+  if(n>4)for(const[a,b]of[[-24,-20],[24,-20],[-24,20],[24,20]]){g.cyl(a,0,b,.6,.35,19,'#9aa5a6',{n:6}).box(a,19,b,4,2.4,.6,'#3a4448').box(a,19.3,b,3.4,1.8,.9,'#fff6dc',{m:'light'})}},
+ airport(g,n){g.box(0,0,13,64,.15,11,'#565c60');for(let i=-6;i<=6;i++)g.box(i*4.6,.16,13,2.4,.02,.4,'#fff');
+  const plane=(x:number,z:number,col:string)=>{g.box(x,1.1,z,9,1.4,1.5,'#f7f7f3').box(x+4.9,1.2,z,1,1.1,1.1,'#8fd0e6').box(x-.4,1.5,z,2,.25,10,'#dfe5e2').box(x-4.2,2.3,z,1.1,2,.25,col).box(x-4.2,1.9,z,1,.2,3.6,col);for(const s of[-.6,.6])g.box(x,0,z+s,.3,1.1,.3,'#3a4448')};
+  if(n>1){g.box(-4,0,-11,34,6,9,'#eef3f4').win(-4,1,-11,34,4.2,9,12,1,3).box(-4,6,-11,36,.6,11,'#1c6e8c')}
+  if(n>2){g.cyl(21,0,-10,1.8,1.4,17,'#e9e4d8',{n:10}).cyl(21,17,-10,3,3.6,3,'#8fd0e6',{n:10,m:'glass'}).cyl(21,20,-10,3.8,.4,1.4,'#e2542c',{n:10}).box(21,21.4,-10,.2,3,.2,'#9aa5a6')}
+  if(n>3){plane(-12,0,'#e2542c');plane(7,0,'#2f86d6')}
+  if(n>4){plane(-20,13,'#3fa765');g.box(-25,0,-9,10,5,12,'#9aa5a6').arch(-25,5,-9,10,3,12,'#b9c4c2',{n:6});for(let i=0;i<5;i++)g.box(-14+i*7,.2,-19,4.6,.9,2.2,['#f2b632','#2aa6a0','#d9447a','#e8e4da','#8a56c9'][i])}},
+ tower(g,n){g.cyl(0,0,0,20,20,.6,'#d9d3c6',{n:24});for(let i=0;i<8;i++){const a=i/8*6.283;P.tree(g,Math.cos(a)*16,Math.sin(a)*16,.8)}
+  g.cyl(0,.6,0,10,8,8,'#eef3f4',{n:12}).cyl(0,2,0,10.1,9.4,3,'#8fd0e6',{n:12,m:'glass'});
+  if(n>1)g.cyl(0,8.6,0,6,4.6,24,'#8fd0e6',{n:12,m:'glass'});if(n>2){g.cyl(0,32.6,0,4.6,3.2,24,'#8fd0e6',{n:12,m:'glass'});for(let y=14;y<56;y+=6)g.cyl(0,y,0,6.3-y*.052,6.3-y*.052,.5,'#f7f7f3',{n:12})}
+  if(n>3){g.cyl(0,56.6,0,3.2,8,3,'#f2c14e',{n:16}).cyl(0,59.6,0,8,8,3,'#8fd0e6',{n:16,m:'glass'}).cyl(0,62.6,0,8.4,3,2.4,'#f2c14e',{n:16})}
+  if(n>4){g.cyl(0,65,0,1.6,.8,14,'#eef3f4',{n:8}).cyl(0,79,0,.4,.1,12,'#f2c14e',{n:6}).ball(0,91.5,0,.9,'#ff5a4a',{n:8});for(let y=12;y<56;y+=11)g.cyl(0,y,0,6.5-y*.052,6.5-y*.052,.35,'#ffd76a',{n:12,m:'light'})}}};

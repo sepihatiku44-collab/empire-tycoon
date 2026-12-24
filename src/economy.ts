@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -143,7 +143,7 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02;
+const globalMul=()=>(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'));
 const incAt=(k,map,l)=>KINDS[k].inc*mul(k,map)*INC[l-1];
 const incOf=id=>{const b=S.b[id];return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()};
@@ -160,7 +160,7 @@ const logiAssets=()=>{let s=S.trains*TRAIN.cost;for(const k in VEH)s+=S.veh[k]*V
  return s+Object.values(S.b).filter(b=>isLogi(b.k)).reduce((a,b)=>a+b.v,0)};
 const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0);
 const landValue=()=>S.maps.reduce((a,m)=>a+MAPS[m].cost,0)+S.dist.reduce((a,d)=>a+DIST[d].cost,0);
-const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
+const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+(S.rdSpent||0)+megaValue()+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
 const score=()=>Math.floor((netWorth()+hqValue()+landValue()+bizValue()+logiAssets()+S.logi)/1e3)+Object.keys(S.b).length*50;
 const level=()=>Math.max(1,1+Math.floor(Math.log2(Math.max(1,netWorth()/25e3))*2));
 const table=():Standing[]=>[...RIVALS.filter(r=>!S.acq[r[0]]).map((r):Standing=>({n:r[0] as string,w:rivalWorth(r,S.t)})),{n:S.name,w:netWorth(),me:1}].sort((a,b)=>b.w-a.w);
@@ -250,3 +250,22 @@ const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return
 /* City Foundation: gifts add up, and each step makes every city prettier */
 const BEAUTY=[[5e4,'Flower beds'],[5e5,'Street trees'],[5e6,'Fountains'],[5e7,'Benches and banners'],[5e8,'Golden monuments']] as [number,string][];
 const beautyLevel=()=>BEAUTY.filter(b=>(S.donated||0)>=b[0]).length;
+
+/* Research: permanent bonuses, each level three times the price of the last */
+const RD:Record<string,{n:string;d:string;base:number;max:number;now:(l:number)=>string}>={
+ prod:{n:'Faster production',d:'Factories make 10% more per level.',base:25e4,max:10,now:l=>`+${l*10}% output`},
+ lean:{n:'Lean operations',d:'Running a factory costs 6% less per level.',base:5e5,max:5,now:l=>`-${l*6}% running cost`},
+ store:{n:'Smart storage',d:'20% more room for each good per level.',base:15e4,max:10,now:l=>`+${l*20}% storage`},
+ ship:{n:'Express routes',d:'Shipments arrive 10% sooner per level.',base:2e5,max:5,now:l=>`-${l*10}% travel time`},
+ slot:{n:'More shipments',d:'One more shipment on the road per level.',base:2e6,max:3,now:l=>`+${l} slot${l===1?'':'s'}`},
+ brand:{n:'Brand power',d:'All business income rises 3% per level.',base:1e6,max:10,now:l=>`+${l*3}% income`}};
+const rdLv=(k:string)=>(S.rd&&S.rd[k])||0;
+const rdCost=(k:string)=>RD[k].base*3**rdLv(k);
+/* Mega projects: five stages each, stage n costs n times the base. They count towards net worth. */
+const MEGA:Record<string,{n:string;d:string;base:number}>={
+ stadium:{n:'National Stadium',d:'A bowl of stands, floodlights and a green pitch.',base:4e6},
+ airport:{n:'International Airport',d:'Runway, terminal, control tower and aircraft.',base:2e7},
+ tower:{n:'Sky Landmark',d:'The tallest tower on the sea, lit at night.',base:1e8}};
+const megaStage=(k:string)=>(S.mega&&S.mega[k])||0;
+const megaCost=(k:string)=>MEGA[k].base*(megaStage(k)+1);
+const megaValue=()=>Object.keys(MEGA).reduce((a,k)=>a+MEGA[k].base*megaStage(k)*(megaStage(k)+1)/2,0);

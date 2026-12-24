@@ -17,6 +17,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  rd: Record<string, number>; rdSpent: number; mega: Record<string, number>;
   donated: number;
   v: number; t: number; cash: number; name: string; started: boolean; hq: number; map: number; maps: number[]; dist: string[];
   b: Record<string, Biz>;
@@ -50,6 +51,7 @@ interface Mover {
 }
 type Anim = ((t: number) => void) & { keep?: number };
 interface World {
+  mega?: any;
   deco?: any;
   id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;
   plots: Record<string, PlotView>; unit: Mover[]; cars: any[]; anim: Anim[];

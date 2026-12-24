@@ -167,3 +167,13 @@ function drawMini(c:HTMLCanvasElement){const edge=14,w=2*(W.hw+edge),h=2*(W.hd+e
  c.onclick=e=>{const r=c.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*w-w/2,Z=(e.clientY-r.top)/r.height*h-h/2;sfx.tap();close();goTo(X,Z,110)}}
 const mapWithMini=V.map;V.map=()=>{const r=mapWithMini();r.h=miniKey()+r.h;return r};
 let miniWait=0;HOOKS.push(dt=>{if(!ui||ui.v!=='map')return;const c=$('mini') as HTMLCanvasElement;if(!c)return;miniWait-=dt;if(c.onclick&&miniWait>0)return;miniWait=.5;drawMini(c)});
+
+/* ---------- Research and mega projects: places for spare cash ---------- */
+const menuMore=(V as any).menu;(V as any).menu=()=>{const r=menuMore(),row=(v,icon,name,hint)=>`<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span></button>`;
+ r.h=r.h.replace('<div class="menu">','<div class="menu">'+row('lab','flag','Research','Permanent bonuses')+row('mega','hq','Mega projects','Stadium, airport and landmark'));return r};
+(V as any).lab=()=>({t:'Research',s:`Invested ${fmt(S.rdSpent||0)}`,h:Object.keys(RD).map(k=>{const d=RD[k],l=rdLv(k);return`<div class="good"><div class="top"><h3>${d.n}</h3><b class="num">${l} <small>/ ${d.max}</small></b></div><i class="bar"><i style="width:${l/d.max*100}%"></i></i><p>${d.d}${l?` Now <b>${d.now(l)}</b>.`:''}</p>${l<d.max?btn('study|'+k,'Research',rdCost(k)):'<button class="b off" data-a="say|Fully researched">Fully researched</button>'}</div>`}).join('')});
+(V as any).mega=()=>({t:'Mega projects',s:'Built in five stages, off the west coast',h:Object.keys(MEGA).map(k=>{const d=MEGA[k],n=megaStage(k);return`<div class="good"><div class="top"><h3>${d.n}</h3><b class="num">${n} <small>/ 5</small></b></div><i class="bar"><i style="width:${n*20}%"></i></i><p>${d.d}</p>${n<5?btn('raise|'+k,n?'Build stage '+(n+1):'Start building',megaCost(k)):''}${n?`<button class="b alt" data-a="seemega|${k}">View</button>`:''}</div>`}).join('')+'<p class="note">Mega projects count towards your net worth and ranking.</p>'});
+Object.assign(ACT,{
+ study:k=>{const c=rdCost(k);if(rdLv(k)>=RD[k].max)return;spend(S.cash>=c,c,()=>{S.cash-=c;S.rdSpent=(S.rdSpent||0)+c;S.rd={...S.rd,[k]:rdLv(k)+1};sfx.up();toast(`${RD[k].n}: ${RD[k].now(rdLv(k))}`,'good')});hud()},
+ raise:k=>{const c=megaCost(k);if(megaStage(k)>=5)return;spend(S.cash>=c,c,()=>{S.cash-=c;S.mega={...S.mega,[k]:megaStage(k)+1};sfx.big();megaBuild();toast(megaStage(k)===5?`${MEGA[k].n} is complete!`:`${MEGA[k].n}: stage ${megaStage(k)} built`,'good')});hud()},
+ seemega:k=>{sfx.tap();if(S.map!==1)sail(1);close();const p=megaSpot(k);goTo(p.x,p.z,k==='tower'?230:150)}});

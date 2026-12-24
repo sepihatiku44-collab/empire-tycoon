@@ -10,16 +10,17 @@ const WANTS:Record<number,Record<string,number>>={
 const SHIP_SLOTS=3;
 const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
-const stockCap=()=>Math.round(200*bigM()*(1+lv('ware')*.5+lv('yard')));
+const stockCap=()=>Math.round(200*bigM()*(1+lv('ware')*.5+lv('yard'))*(1+.2*rdLv('store')));
 const have=g=>S.stock[g]||0;
 const pressKey=(m,g)=>m+':'+g;
 const priceAt=(m,g,press=S.press[pressKey(m,g)]||0)=>GOODS[g].p*(WANTS[m][g]||1)*(1+.15*Math.sin(S.t/47+m*1.7+Object.keys(GOODS).indexOf(g)*.9))*(1-press);
 const sellAt=(m,g)=>priceAt(m,g)*.95, buyAt=(m,g)=>priceAt(m,g)*1.1;
 /* a big deal moves the price against you; the market recovers over a couple of minutes */
 const shove=(m,g,q)=>{const k=pressKey(m,g);S.press[k]=Math.max(-.5,Math.min(.5,(S.press[k]||0)+q/(stockCap()*4)))};
-const tripTime=m=>20+Math.abs(m-S.map)*5;
+const tripTime=m=>(20+Math.abs(m-S.map)*5)*(1-.1*rdLv('ship'));
+const shipSlots=()=>SHIP_SLOTS+rdLv('slot');
 const sendable=(g,frac=1)=>Math.floor(Math.min(have(g),stockCap()/2)*frac);
-function sendGoods(m,g,frac=1){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=SHIP_SLOTS)return 0;
+function sendGoods(m,g,frac=1){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=shipSlots())return 0;
  const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
  S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m)});return q}
 const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));
@@ -29,12 +30,12 @@ function buyGoods(m,g,frac=1){const q=Math.floor(Math.min(lotSize()*frac,stockCa
 const tradeMoney=v=>{S.cash+=v;S.earned+=v;S.logi+=v};
 
 const isFactory=k=>KINDS[k].cat==='Industry';
-const factoryRate=(k,map,l)=>KINDS[k].rate*MAPS[map].m*INC[l-1];
+const factoryRate=(k,map,l)=>KINDS[k].rate*MAPS[map].m*INC[l-1]*(1+.1*rdLv('prod'));
 const num=n=>n>=1e4?fmt(n).slice(1):n>=10?String(Math.round(n)):String(Math.round(n*10)/10);
 const needText=k=>Object.entries(KINDS[k].in||{}).map(([g,q])=>`${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
 const makesText=(k,map,l)=>`${num(factoryRate(k,map,l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
 /* wages and power for each unit made: 30% of the value the factory adds */
-const unitCost=k=>{const K=KINDS[k];return .3*(GOODS[K.out].p-Object.entries(K.in||{}).reduce((a,[g,q])=>a+q*GOODS[g].p,0))};
+const unitCost=k=>{const K=KINDS[k];return .3*(1-.06*rdLv('lean'))*(GOODS[K.out].p-Object.entries(K.in||{}).reduce((a,[g,q])=>a+q*GOODS[g].p,0))};
 const costText=(k,map,l)=>`${fmt(factoryRate(k,map,l)*unitCost(k))}/s`;
 let factoryState:Record<string,string>={};
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
