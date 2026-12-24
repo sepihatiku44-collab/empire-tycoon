@@ -13,10 +13,13 @@ interface Haul { n: string; cost: number; load: number; t: number }
 interface Unit { key: string; mode: Mode; k: string; i: number; def: Haul; t: number }
 interface Offer { id: string; who: string; c: string; q: number; time: number; hard: number; pay: number; till: number; taken?: number }
 interface Contract { who: string; c: string; q: number; pay: number; time: number; end: number; got: number }
+/** Pirates alongside: a trade shipment, or one of the company's own ships */
+interface Raid { kind: 'order' | 'fleet'; key?: string; end: number; ransom: number; loss: number }
 interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number };
   up: { day: number; owed: number }; deep: { st: number; sb: number; moon: number; boost: number; trips: number; ast: { end: number; cost: number; i: number } | null };
   auc: { w: number; price: number; max: number; done: number }; trophies: string[];
   seen: number;
@@ -28,7 +31,7 @@ interface State {
   b: Record<string, Biz>;
   veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
   stock: Record<string, number>; press: Record<string, number>; autoSell: Record<string, boolean>; autoBuy: Record<string, boolean>;
-  orders: { g: string; m: number; q: number; pay: number; left: number; total?: number }[];
+  orders: { g: string; m: number; q: number; pay: number; left: number; total?: number; from?: number; at?: number; held?: number }[];
   stats: { up: number; sold: number; trips: number; cars: number; exp: number; built: number }; daily: { day: string; streak: number }; dm: { day: string; list: { id: string; target: number; from: number }[]; prize: number; done: string[] } | null; week: { k: string; earned: number; sold: number; up: number; target: number; prize: number; done: string[] } | null; ach: string[]; hist: number[][]; tutDone: boolean;
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;

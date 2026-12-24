@@ -58,11 +58,11 @@ Object.assign(V,{rewards(){const tab=ui.k||(ui.k='Daily'),tabs=`<div class="tabs
  if(tab==='Stats'){s='While you play';h+=`<div class="st"><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div><div>Goods shipped<b class="num">${num(S.stats.sold)}</b></div><div>Upgrades<b class="num">${S.stats.up}</b></div><div>Buildings<b class="num">${Object.keys(S.b).length}</b></div></div>`+chart('Income per second',0)+chart('Net worth',1)}
  return{t:'Rewards',s,h}}});
 
-/* camera shortcuts at the top of the map panel */
+/* camera shortcuts, shown on the map panel (globe.ts) for the island you are on */
 function jump(where){if(where==='port'){if(!W.quay)return;close();goTo(W.quay.cx,W.hd+20,200);return}
  if(S.map!==1)sail(1);close();
  if(where==='hq'){const p=PLOTS[1].find(p=>p.zone==='H');goTo(p.x,p.z,S.hq>1?190:110)}else{const l=PLOTS[1].filter(p=>p.d===(where==='factory'?'F':'A'));goTo(l.reduce((a,p)=>a+p.x,0)/l.length,l.reduce((a,p)=>a+p.z,0)/l.length,where==='factory'?230:170)}}
-const mapPanel=V.map;V.map=()=>{const r=mapPanel();r.h=`<h3 class="sec">Jump to</h3><div class="chips">${[['town','Starter Town'],['hq','HQ'],['factory','Factory Belt'],['port','Port']].map(([k,n])=>`<button data-a="jump|${k}">${n}</button>`).join('')}</div>`+r.h;return r};
+const jumpChips=()=>`<h3 class="sec">Jump to</h3><div class="chips">${[['town','Starter Town'],['hq','HQ'],['factory','Factory Belt'],['port','Port']].map(([k,n])=>`<button data-a="jump|${k}">${n}</button>`).join('')}</div>`;
 
 /* tutorial: a small card that waits for the player to do each thing */
 const TUTOR:[string,(()=>boolean)|null][]=[
@@ -199,7 +199,6 @@ function drawMini(c:HTMLCanvasElement){const edge=14,w=2*(W.hw+edge),h=2*(W.hd+e
  /* where the camera is looking */
  x.strokeStyle='#fff';x.lineWidth=7;x.beginPath();x.arc(C.tx,C.tz,13,0,7);x.stroke();x.strokeStyle='#d1431b';x.lineWidth=3.5;x.stroke();
  c.onclick=e=>{const r=c.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*w-w/2,Z=(e.clientY-r.top)/r.height*h-h/2;sfx.tap();close();goTo(X,Z,110)}}
-const mapWithMini=V.map;V.map=()=>{const r=mapWithMini();r.h=miniKey()+r.h;return r};
 let miniWait=0;HOOKS.push(dt=>{if(!ui||ui.v!=='map')return;const c=$('mini') as HTMLCanvasElement;if(!c)return;miniWait-=dt;if(c.onclick&&miniWait>0)return;miniWait=.5;drawMini(c)});
 
 /* ---------- Research and mega projects: places for spare cash ---------- */

@@ -20,9 +20,9 @@ const shove=(m,g,q)=>{const k=pressKey(m,g);S.press[k]=Math.max(-.5,Math.min(.5,
 const tripTime=m=>(20+Math.abs(m-S.map)*5)*(1-.1*rdLv('ship'));
 const shipSlots=()=>SHIP_SLOTS+rdLv('slot');
 const sendable=(g,frac=1)=>Math.floor(Math.min(have(g),stockCap()/2)*frac);
-function sendGoods(m,g,frac=1){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=shipSlots())return 0;
+function sendGoods(m,g,frac=1,luck=Math.random()){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=shipSlots())return 0;
  const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
- S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m)});return q}
+ S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m),from:S.map,...(raidRisk(luck)?{at:.35+luck*.9}:{})});return q}
 const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));
 const buyable=(g,frac=1)=>Math.max(0,Math.floor(Math.min(lotSize()*frac,stockCap()-have(g))));
 function buyGoods(m,g,frac=1){const q=Math.floor(Math.min(lotSize()*frac,stockCap()-have(g),S.cash/buyAt(m,g)));if(q<1||!S.maps.includes(m)||!pay(q*buyAt(m,g)))return 0;
@@ -56,5 +56,27 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
    /* the local dealer takes anything above half the storage, at a lower price */
    for(const g of [out,...Object.keys(K.in||{})])if(S.autoSell[g]&&have(g)>cap/2){soldGoods(g,have(g)-cap/2,(have(g)-cap/2)*GOODS[g].p*.75);S.stock[g]=cap/2}}}
  const keep=Math.exp(-dt/900);for(const k in S.press)S.press[k]*=keep}
+/* ---------- pirates: they stop ships that sail unwatched. A satellite scanner sees them coming ---------- */
+const SCANS=[{n:'No scanner',cost:0,risk:.3},{n:'Satellite scanner',cost:1e5,risk:.14},{n:'Twin satellite scanners',cost:5e6,risk:.05},{n:'Full ocean watch',cost:5e8,risk:0}];
+const RAID_TIME=60;
+/* the first two shipments of a new company always get through */
+const raidRisk=(luck:number)=>S.sea.safe<2?(S.sea.safe++,false):luck<SCANS[S.sea.scan].risk;
+const raidOrder=()=>S.orders.find(o=>o.held);
+const fightOdds=()=>.35+.15*S.sea.scan;
+/* 'pay' the ransom, 'fight', or 'ignore' them: half the cargo goes */
+function endRaid(how:string,luck=Math.random()){const r=S.sea.raid;if(!r)return null;const o=raidOrder();
+ if(how==='pay'&&!pay(r.ransom))return null;
+ S.sea.raid=null;let won=how==='pay',lost=how==='pay'?r.ransom:0;
+ if(how==='fight'){won=luck<fightOdds();if(won)S.sea.beat++}
+ if(!won){lost=how==='fight'?r.loss*2:r.loss;
+  if(r.kind==='fleet'){lost=Math.min(S.cash,lost);S.cash-=lost}
+  else if(o){if(how==='fight')S.orders=S.orders.filter(q=>q!==o);else{o.pay-=lost;o.q=Math.floor(o.q/2)}}}
+ if(o)delete o.held;S.sea.lost+=lost;return{how,won,lost,kind:r.kind}}
+/* the company's own cargo ships are watched too: now and then one is stopped on the open sea */
+function stepSea(luck=Math.random()){const s=S.sea,fleet=units.filter(u=>u.mode==='ship');if(s.raid){return S.t>s.raid.end?endRaid('ignore'):null}
+ if(!fleet.length||S.t<s.next)return null;const first=!s.next;s.next=S.t+240+luck*180;if(first||luck>=SCANS[s.scan].risk*1.6)return null;
+ const u=fleet[Math.floor(luck*997)%fleet.length],v=payOf(SHIPS[u.k],'ship');s.raid={kind:'fleet',key:u.key,end:S.t+RAID_TIME,ransom:Math.ceil(v),loss:Math.ceil(v*2.5)};return null}
+function buyScan(){const n=SCANS[S.sea.scan+1];if(!n||!pay(n.cost))return false;S.sea.scan++;return true}
 /* shipments on their way; returns the ones that have just been paid */
-function stepOrders(dt){const done=[];for(const o of S.orders){o.left-=dt;if(o.left<=0){soldGoods(o.g,o.q,o.pay);S.stats.sold+=o.q;done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}
+function stepOrders(dt){const done=[];if(dt>5){endRaid('ignore');for(const o of S.orders)delete o.at}
+ for(const o of S.orders){if(o.held)continue;if(o.at&&!S.sea.raid&&1-o.left/o.total>=o.at){delete o.at;o.held=1;S.sea.raid={kind:'order',end:S.t+RAID_TIME,ransom:Math.ceil(o.pay*.25),loss:Math.ceil(o.pay*.5)};continue}o.left-=dt;if(o.left<=0){soldGoods(o.g,o.q,o.pay);S.stats.sold+=o.q;done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}

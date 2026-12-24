@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -290,4 +290,17 @@ test('deep space: station adds income, moon gives a day of bonus, the probe pays
   assert.strictEqual(g.probeBack(), null); t += 2 * 36e5; assert.strictEqual(g.probeBack().got, cost * 4); assert.strictEqual(S.cash, had + cost * 3);
   const back = g.ROCKS.reduce((a, r) => a + r[0] * r[1], 0); assert.ok(back < 1, 'the probe is not a money printer');
   assert.ok(Math.abs(g.ROCKS.reduce((a, r) => a + r[0], 0) - 1) < 1e-9);
+});
+
+test('pirates stop unwatched shipments; ransom, fight, ignoring and scanners each do what they say', () => {
+  const g = game(), S = g.S; S.cash = 1e9; S.maps = [1, 2]; S.t = 10;
+  const ship = luck => { S.stock.grain = 40; assert.ok(g.sendGoods(2, 'grain', 1, luck) > 0); return S.orders[S.orders.length - 1] };
+  assert.ok(!ship(0).at && !ship(0).at, 'the first two always get through'); S.orders = [];
+  const go = () => { S.orders = []; const o = ship(.01); assert.ok(o.at); for (let i = 0; i < 40 && !S.sea.raid; i++) g.stepOrders(1); assert.ok(o.held && S.sea.raid); return o };
+  let o = go(); const left = o.left; g.stepOrders(1); assert.strictEqual(o.left, left, 'a stopped ship does not move');
+  let p = o.pay, c = S.cash, r = S.sea.raid; g.endRaid('pay'); assert.strictEqual(S.cash, c - r.ransom); assert.strictEqual(o.pay, p); assert.ok(!o.held);
+  o = go(); p = o.pay; g.endRaid('ignore'); assert.ok(Math.abs(o.pay - p / 2) <= 1);
+  o = go(); g.endRaid('fight', 0); assert.ok(S.orders.includes(o)); o = go(); g.endRaid('fight', .99); assert.strictEqual(S.orders.length, 0);
+  o = go(); g.stepOrders(600); assert.strictEqual(S.sea.raid, null, 'time away settles it');
+  while (g.buyScan()); assert.strictEqual(S.sea.scan, 3); S.orders = []; assert.ok(!ship(0).at, 'full watch stops every raid');
 });

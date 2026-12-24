@@ -98,6 +98,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
+@media(max-width:760px){body.globe #panel:not(.full){height:46%}}#nav .alarm{position:relative}#nav .alarm::after{content:'';position:absolute;top:6px;right:calc(50% - 22px);width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.25}}
 </style>
 <div id="start"><div><h2>Empire Tycoon</h2><p>Global business</p></div>
 <form id="sf"><p id="sm">Loading the city…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Start company</button></form></div>

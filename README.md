@@ -110,3 +110,12 @@ Stesen 5 modul (+3% setiap satu, kekal). Misi Bulan 4 jam (+15% pendapatan 24 ja
 
 ## Bangunan (src/buildings.ts)
 Dinding dibina dengan bukaan sebenar: kaca duduk ke dalam, jadi matahari membentuk bayang pada setiap tingkap. Shader kaca (src/materials.ts) melukis bilik, langsir dan pantulan langit di belakang setiap cermin; mod jimat bateri mematikan bilik. `Geo.pane` menyimpan koordinat cermin, `win()` melekat pada dinding supaya tingkap tak tertanam.
+
+## Fizik (src/physics.ts)
+Hanya paparan, tak sentuh duit. Badan tegar (serpihan, syiling), habuk dan asap ikut angin, bangunan runtuh bila dijual, spring bila siap dibina, bandul pada kren, ampaian lori, keapungan kapal. Tutup di Settings; mod jimat bateri menutupnya juga.
+
+## ASTRA dan jet
+`src/astra.ts`: tapak pelancaran, roket dengan dua penggalak yang tertanggal, wap dan asap. `src/smooth.ts`: bentuk licin (lathe, loft, sayap). Jet di `src/flyers.ts` terbang pada litar kelajuan tetap; condong dikira daripada jejari pusingan.
+
+## Glob dan lanun (src/globe.ts, src/trade.ts)
+Butang Map membuka glob: 8 pulau, laluan kapal, penghantaran sebenar. Lanun menahan 30% penghantaran tanpa pengimbas (dua yang pertama selamat); 14% / 5% / 0% dengan pengimbas tahap 1-3. Pilihan: tebusan 25%, lawan (35% + 15% setiap tahap), atau biar (hilang separuh).
