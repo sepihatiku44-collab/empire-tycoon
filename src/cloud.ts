@@ -1,33 +1,29 @@
-/* ---------- CLOUD SAVE: Google sign-in and Firestore, only on the hosted web version ---------- */
-/* The web config is meant to be public. The data is protected by firestore.rules. */
-const FIREBASE = {
-  apiKey: 'AIzaSyDb3Doysn1tU8vv5qWDf9gTtAyjfN17y6c',
-  authDomain: 'sincere-site-3drm3.firebaseapp.com',
-  projectId: 'sincere-site-3drm3',
-  storageBucket: 'sincere-site-3drm3.firebasestorage.app',
-  messagingSenderId: '655578285134',
-  appId: '1:655578285134:web:a251deea974fde1204ef1f'
-};
+/* ---------- CLOUD SAVE: Google sign-in and Supabase, only on the hosted web version ---------- */
+/* The publishable key is meant to be public. Row level security (supabase/saves.sql) protects the data. */
+const SUPA_URL = 'https://iiyzjmcytjpfivcppmle.supabase.co';
+const SUPA_KEY = 'sb_publishable_KdsQrcrQdlEHDBTOc00YeA_uYN11_Mc';
 
 const CLOUD = (() => {
   const MARK = 'empire-tycoon-cloud';
-  let auth: any = null, db: any = null, user: any = null;
+  let sb: any = null, user: any = null;
   let ready = false, clash: any = null, busy = false, last = 0, status = '';
 
-  const mark = () => { try { const m = JSON.parse(localStorage.getItem(MARK)); return m && user && m.uid === user.uid ? m : null } catch { return null } };
-  const setMark = (saved: number) => { try { localStorage.setItem(MARK, JSON.stringify({ uid: user.uid, saved })) } catch {} };
+  const mark = () => { try { const m = JSON.parse(localStorage.getItem(MARK)); return m && user && m.uid === user.id ? m : null } catch { return null } };
+  const setMark = (saved: number) => { try { localStorage.setItem(MARK, JSON.stringify({ uid: user.id, saved })) } catch {} };
   const clearMark = () => { try { localStorage.removeItem(MARK) } catch {} };
-  const doc = () => db.collection('saves').doc(user.uid);
+  const table = () => sb.from('saves');
+  const must = (r: any) => { if (r.error) throw r.error; return r.data };
+  const fetchRow = async (): Promise<any> => must(await table().select('saved,data').eq('user_id', user.id).maybeSingle());
   const local = () => playing ? S : readSave(null);
   const parse = (c: any) => { try { const d = JSON.parse(c.data); return d && d.v === 1 && isFinite(d.cash) ? d : null } catch { return null } };
 
   function show() {
     const b = document.getElementById('csb');
-    if (b) b.hidden = !auth || !!user;
+    if (b) b.hidden = !sb || !!user;
     if (ui && ui.v === 'set') redraw();
   }
   const say = (s: string) => { status = s; show() };
-  const fail = (e: any) => say(e && e.code === 'permission-denied' ? 'The cloud refused. Check the Firestore rules.' : 'Not synced yet. It will try again.');
+  const fail = (e: any) => say(e && (e.code === '42501' || e.code === '42P01' || e.code === 'PGRST205') ? 'The cloud refused. Check the saves table and its policy.' : 'Not synced yet. It will try again.');
 
   function ask() {
     let el = document.getElementById('cloudask');
@@ -54,9 +50,9 @@ const CLOUD = (() => {
   async function sync() {
     const who = user;
     try {
-      const snap = await doc().get();
+      const c = await fetchRow();
       if (user !== who) return;
-      const c = snap.exists ? snap.data() : null, mine = local(), has = !!(mine && mine.started);
+      const mine = local(), has = !!(mine && mine.started);
       if (c && parse(c)) {
         const m = mark();
         if (!has) return apply(c);
@@ -72,53 +68,58 @@ const CLOUD = (() => {
     const d = local();
     if (!user || !ready || clash || busy || !d || !d.started) return;
     busy = true; last = Date.now();
-    const next = { saved: d.saved, data: JSON.stringify(d) }, m = mark(), ref = doc();
+    const next = { user_id: user.id, saved: d.saved, data: JSON.stringify(d) }, m = mark();
     try {
       let other: any = null;
-      await db.runTransaction(async (t: any) => {
-        other = null;
-        const snap = await t.get(ref), c = snap.exists ? snap.data() : null;
-        /* someone else wrote since we last looked: ask instead of overwriting */
-        if (!force && c && parse(c) && c.saved !== next.saved && (!m || m.saved !== c.saved)) { other = c; return }
-        t.set(ref, next);
-      });
+      if (force) must(await table().upsert(next));
+      else {
+        /* only replace the row we last saw, so another device is never overwritten */
+        const hit = m ? must(await table().update(next).eq('user_id', user.id).eq('saved', m.saved).select('saved')) : [];
+        if (!hit.length) {
+          const c = await fetchRow();
+          if (c && parse(c) && c.saved !== next.saved) other = c;
+          else must(await table().upsert(next));
+        }
+      }
       if (other) { clash = other; ready = false; ask() }
       else { setMark(next.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
   }
 
-  function signIn() {
-    if (!auth) return;
-    auth.signInWithPopup(new (window as any).firebase.auth.GoogleAuthProvider()).catch((e: any) => {
-      const code = e && e.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      const why = code === 'auth/unauthorized-domain' ? 'This web address is not in Firebase authorized domains.'
-        : code === 'auth/operation-not-allowed' ? 'Google sign-in is not turned on in Firebase.'
-        : code === 'auth/popup-blocked' ? 'Your browser blocked the sign-in window. Allow pop-ups and try again.'
-        : 'Sign-in failed. Open the game in Chrome or Safari and try again.';
-      toast(why, 'bad'); say(why);
-    });
+  async function signIn() {
+    if (!sb) return;
+    if (playing) save();
+    /* the page leaves for Google and comes back to this same address */
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+    if (error) { toast('Sign-in failed. Try again.', 'bad'); say('Sign-in failed. Try again.') }
   }
 
   const script = (src: string) => new Promise<void>((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(); s.onerror = no; document.head.append(s) });
   async function start() {
-    if (!/(\.github\.io|\.web\.app|\.firebaseapp\.com|^localhost)$/.test(location.hostname)) return;
+    if (!/(\.github\.io|^localhost)$/.test(location.hostname)) return;
+    const back = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1)).get('error_description');
     try {
-      for (const p of ['app', 'auth', 'firestore']) await script(`https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-${p}-compat.js`);
-      const fb = (window as any).firebase;
-      fb.initializeApp(FIREBASE); auth = fb.auth(); db = fb.firestore();
-    } catch (e) { auth = null; return }
+      await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
+      sb = (window as any).supabase.createClient(SUPA_URL, SUPA_KEY);
+    } catch (e) { sb = null; return }
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'csb'; b.className = 'b alt'; b.dataset.a = 'csign'; b.textContent = 'Sign in with Google (cloud save)';
     document.getElementById('sf').append(b);
-    auth.onAuthStateChanged((u: any) => { user = u; ready = false; clash = null; status = u ? 'Checking the cloud…' : ''; closeAsk(); show(); if (u) sync() });
+    if (back) toast('Sign-in failed: ' + back, 'bad');
+    sb.auth.onAuthStateChange((_: string, session: any) => {
+      const u = session ? session.user : null;
+      if ((u && u.id) === (user && user.id)) return show();
+      user = u; ready = false; clash = null; status = u ? 'Checking the cloud…' : ''; closeAsk(); show();
+      /* Supabase must not be called from inside its own auth callback */
+      if (u) setTimeout(sync, 0);
+    });
   }
   start();
 
   return {
     signIn,
-    signOut() { clearMark(); auth && auth.signOut() },
+    signOut() { clearMark(); sb && sb.auth.signOut() },
     use(which: string) {
       if (!clash) return;
       const c = clash; clash = null; closeAsk();
@@ -127,10 +128,10 @@ const CLOUD = (() => {
     },
     /* called after every local save; writes at most once a minute unless asked to now */
     push(now?: boolean) { if (clash) return; if (now || Date.now() - last > 60000) write() },
-    wipe() { if (user && ready) { doc().delete().catch(fail); clearMark() } },
+    wipe() { if (user && ready) { table().delete().eq('user_id', user.id).then(must).catch(fail); clearMark() } },
     signedIn: () => !!user && ready,
     panel() {
-      if (!auth) return '';
+      if (!sb) return '';
       return `<h3 class="sec">Cloud save</h3>` + (user
         ? `<p class="note">${esc(user.email || 'Signed in')}<br>${esc(status)}</p><button type="button" class="b alt" data-a="csignout">Sign out</button>`
         : `<p class="note">Sign in to keep your company on any device.</p><button type="button" class="b alt" data-a="csign">Sign in with Google</button>`);

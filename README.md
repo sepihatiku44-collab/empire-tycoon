@@ -30,8 +30,10 @@ npm install
 - `gen/meshes.js` dijana oleh Python. Jangan ubah dengan tangan.
 - Kunci simpanan `empire-tycoon-v1` tidak berubah.
 
-## Simpanan cloud (Firebase)
+## Simpanan cloud (Supabase)
 
-Versi web (GitHub Pages) boleh log masuk dengan Google dan menyimpan syarikat di Firestore (`saves/{uid}`).
-Perlu di Firebase console: hidupkan Google sign-in, tambah `sepihatiku44-collab.github.io` pada Authorized domains,
-cipta Firestore dan terbitkan peraturan dalam `firestore.rules`. Kod ada di `src/cloud.ts`.
+Versi web (GitHub Pages) boleh log masuk dengan Google dan menyimpan syarikat dalam jadual `public.saves`
+(satu baris setiap pemain, dilindungi Row Level Security). Skema ada di `supabase/saves.sql`, kod di `src/cloud.ts`.
+
+Perlu di Supabase dashboard: hidupkan Google provider, dan tambah
+`https://sepihatiku44-collab.github.io/empire-tycoon/` pada Authentication → URL Configuration.
