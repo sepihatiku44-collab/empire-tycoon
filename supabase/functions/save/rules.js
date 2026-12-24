@@ -163,7 +163,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0, drop: null, junk: [] }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -1221,6 +1221,10 @@ function stepOrders(dt) {
 }
 /* the market's three shelves, worked out from the goods themselves so a new one can never be left off */
 const goodsGroups = () => { const maker = (g) => Object.values(KINDS).find((k) => k.out === g), all = Object.keys(GOODS), raw = all.filter(g => !maker(g) || !maker(g).in); return [['Raw', raw], ['Processed', all.filter(g => !raw.includes(g) && GOODS[g].p < 2000)], ['Finished', all.filter(g => !raw.includes(g) && GOODS[g].p >= 2000)]]; };
+/* where each island lies: latitude, longitude in degrees */
+const WHERE = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22], 12: [18, 104], 13: [-22, 122], 14: [10, 152], 15: [-20, -150], 16: [46, -112] };
+/* how far land can reach from the middle of an island, and how far off a ship keeps, in radians */
+const LAND = (m) => m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, shoreOf = (m) => LAND(m) * .122 + .012;
 /* ---------- RISK AND RESOURCES: surveyed deposits, orbital research, and disasters with insurance (rules only) ---------- */
 /* ---- digging: a mine works a deposit until it is empty, then the ground must be surveyed again ---- */
 const GRADES = [[.4, .6, 'Poor'], [.35, 1, 'Fair'], [.2, 1.8, 'Rich'], [.05, 3.5, 'Mother lode']];
@@ -1492,23 +1496,84 @@ function loseSat(k, i) {
 const dodgeCost = () => { const r = S.space.rock; return r ? 3e8 * SATS[r.k].x * (S.space.big[r.k] ? 2 : 1) : 0; };
 function dodge() { if (!S.space.rock || !pay(dodgeCost()))
     return false; S.space.rock = null; return true; }
+/* ---- where it comes down ---- */
+const CITY_ODDS = .1, DROP_TIME = 45, DROP_FALL = 8, SALVAGE_TIME = 180, JUNK_LIFE = 1800;
+const isleDir = (m) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return [Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)]; };
+/* open water near one of your islands, with a clear run for a ship from its shore */
+function seaSpot(luck = Math.random) {
+    const all = Object.keys(WHERE).map(Number), off = (p, m) => { const q = isleDir(m); return Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) - shoreOf(m); };
+    let last = null, lm = 1;
+    for (let t = 0; t < 120; t++) {
+        const m = S.maps[Math.floor((luck() + t * .31) % 1 * S.maps.length)], u = isleDir(m), l = Math.hypot(u[0], u[2]), e = [u[2] / l, 0, -u[0] / l], n = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]], a = (luck() + t * .137) % 1 * 6.2832, far = shoreOf(m) + .09 + .12 * luck();
+        const at = (r) => u.map((v, i) => v * Math.cos(r) + (e[i] * Math.cos(a) + n[i] * Math.sin(a)) * Math.sin(r));
+        last = at(far);
+        lm = m;
+        if (all.every(q => off(last, q) > .06) && [.3, .6].every(k => all.every(q => q === m || off(at(shoreOf(m) + (far - shoreOf(m)) * k), q) > .02)))
+            break;
+    }
+    return { m: lm, u: last, id: '' };
+}
+function dropSpot(luck = Math.random) { const maps = S.maps.filter(m => standingOn(m).length >= 4); if (maps.length && luck() < CITY_ODDS) {
+    const m = maps[Math.floor(luck() * maps.length)], l = standingOn(m);
+    return { m, u: isleDir(m), id: l[Math.floor(luck() * l.length)] };
+} return seaSpot(luck); }
+/* while there is still time, a tug can push it out to sea */
+const aimed = () => { const s = S.space; return s.drop && s.drop.to.id && s.drop.left > DROP_FALL ? s.drop : s.fall && s.fall.to && s.fall.to.id ? s.fall : null; };
+const divertCost = () => { const a = aimed(); return a ? 25e7 * SATS[a.k].x : 0; };
+function divert(luck = Math.random) { const a = aimed(); if (!a || !pay(divertCost()))
+    return false; a.to = seaSpot(luck); return true; }
+function salvage(i) { const q = S.space.junk[i]; if (!q || q.trip !== undefined || !shipCount())
+    return false; q.trip = SALVAGE_TIME; return true; }
 /* runs while the player is here: nothing is lost behind their back. Returns what just happened */
 function stepSats(dt, luck = Math.random) {
-    const s = S.space;
+    const s = S.space, away = dt > 5;
     fuelSync();
+    for (const q of s.junk) {
+        if (q.trip !== undefined) {
+            q.trip -= dt;
+            if (q.trip <= 0) {
+                s.junk = s.junk.filter(j => j !== q);
+                S.cash += q.val;
+                return { t: 'salvage', k: q.k, i: 0, val: q.val };
+            }
+        }
+        else if (!away)
+            q.left -= dt;
+    }
+    s.junk = s.junk.filter(q => q.trip !== undefined || q.left > 0);
+    if (s.drop && !away) {
+        s.drop.left -= dt;
+        if (s.drop.left <= 0) {
+            const { k, to } = s.drop;
+            s.drop = null;
+            const b = to.id && S.b[to.id];
+            if (b) {
+                const saved = insured();
+                b.wear = Math.max(b.wear || 0, saved ? 15 : 50);
+                return { t: 'city', k, i: 0, id: to.id, saved };
+            }
+            if (!to.id) {
+                if (s.junk.length > 2)
+                    s.junk.shift();
+                s.junk.push({ k, u: to.u, m: to.m, val: 5e8 * SATS[k].x, left: JUNK_LIFE });
+                return { t: 'sea', k, i: 0 };
+            }
+        }
+    }
     if (!satCount()) {
         s.rock = s.fall = null;
         return null;
     }
-    if (dt > 5) {
+    if (away) {
         s.rock = null;
         return null;
     }
     if (s.fall) {
         s.fall.left -= dt;
         if (s.fall.left <= 0) {
-            const { k, i } = s.fall;
+            const { k, i, to } = s.fall;
             loseSat(k, i);
+            s.drop = { k, to: to || dropSpot(luck), left: DROP_FALL };
             return { t: 'burn', k, i };
         }
     }
@@ -1516,7 +1581,7 @@ function stepSats(dt, luck = Math.random) {
         for (const k in SATS)
             for (let i = 0; i < birdCount(k); i++)
                 if (fuelLeft(k, i) <= 0) {
-                    s.fall = { k, i, left: FALL_TIME };
+                    s.fall = { k, i, left: FALL_TIME, to: dropSpot(luck) };
                     return { t: 'fall', k, i };
                 }
     if (s.rock) {
@@ -1526,6 +1591,7 @@ function stepSats(dt, luck = Math.random) {
             s.rock = null;
             if (luck() < ROCK_HIT) {
                 loseSat(k, i);
+                s.drop = { k, to: dropSpot(luck), left: DROP_TIME };
                 return { t: 'hit', k, i };
             }
             return { t: 'miss', k, i };

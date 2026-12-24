@@ -18,6 +18,8 @@ interface Raid { kind: 'order' | 'fleet'; key?: string; end: number; ransom: num
 interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
+/** Where a satellite comes down: a point on the globe, the nearest open island, and the building it hits, if any */
+interface Spot { m: number; u: number[]; id: string }
 interface State {
   dock: number; tower: { lv: number; end: number }; mars: { st: number; end: number; got: Record<string, number> };
   exp: { known: number[]; trip: { m: number; from: number; at: number; end: number } | null };
@@ -39,7 +41,7 @@ interface State {
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };
-  space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; re?: number; big: Record<string, number>; fuel: Record<string, number[]>; fall: { k: string; i: number; left: number } | null; rock: { k: string; i: number; left: number; total: number } | null; next: number; m: { k: SatKey; ready: number; cost: number; land?: boolean[] } | null; spent: number };
+  space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; re?: number; big: Record<string, number>; fuel: Record<string, number[]>; fall: { k: string; i: number; left: number; to?: Spot } | null; drop: { k: string; left: number; to: Spot } | null; junk: { k: string; u: number[]; m: number; val: number; left: number; trip?: number }[]; rock: { k: string; i: number; left: number; total: number } | null; next: number; m: { k: SatKey; ready: number; cost: number; land?: boolean[] } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
   set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; shareCity?: boolean };

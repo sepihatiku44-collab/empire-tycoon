@@ -1,6 +1,4 @@
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
-/* where each island lies: latitude, longitude in degrees */
-const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22], 12: [18, 104], 13: [-22, 122], 14: [10, 152], 15: [-20, -150], 16: [46, -112] };
 const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -43,8 +41,6 @@ function islandMesh(m: number) {
   return o;
 }
 
-/* how far land can reach from the middle of an island, and how far off a ship keeps, in radians */
-const LAND = (m: number) => m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, shoreOf = (m: number) => LAND(m) * .122 + .012;
 const _lanes = new Map<string, any[]>;
 /** A shipping lane from one island's shore to the other's. It starts as the shortest way and is pushed out round every island in between. */
 function lanePoints(a: number, b: number, n = 64) {
@@ -216,5 +212,5 @@ HOOKS.push(dt => {
   globeSwitch();
   const land = exploreStep(); if (land) { sfx.big(); toast(`Discovered: ${MAPS[land].n}! Open Map`, 'good'); save(); if (ui && ui.v === 'map') redraw() }
   seaWait += dt; if (seaWait > .5) { seaWait = 0; raidNews(stepSea()); if (GL.on && ui && ui.v === 'map') { if (S.orders.length && !held) redraw() } }
-  const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall; if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on && S.sea.raid) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
+  const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall || !!(S.space.drop && S.space.drop.to.id); if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on && S.sea.raid) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
 });

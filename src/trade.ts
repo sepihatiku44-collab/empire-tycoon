@@ -114,3 +114,7 @@ function stepOrders(dt){const done=[];if(dt>5){endRaid('ignore');for(const o of 
  for(const o of S.orders){if(o.held)continue;if(o.at&&!S.sea.raid&&1-o.left/o.total>=o.at){delete o.at;o.held=1;S.sea.raid={kind:'order',end:S.t+RAID_TIME,ransom:Math.ceil(o.pay*.25),loss:Math.ceil(o.pay*.5)};continue}o.left-=dt;if(o.left<=0){soldGoods(o.g,o.q,o.pay);S.stats.sold+=o.q;done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}
 /* the market's three shelves, worked out from the goods themselves so a new one can never be left off */
 const goodsGroups=():[string,string[]][]=>{const maker=(g:string)=>Object.values(KINDS).find((k:any)=>k.out===g) as any,all=Object.keys(GOODS),raw=all.filter(g=>!maker(g)||!maker(g).in);return[['Raw',raw],['Processed',all.filter(g=>!raw.includes(g)&&GOODS[g].p<2000)],['Finished',all.filter(g=>!raw.includes(g)&&GOODS[g].p>=2000)]]};
+/* where each island lies: latitude, longitude in degrees */
+const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22], 12: [18, 104], 13: [-22, 122], 14: [10, 152], 15: [-20, -150], 16: [46, -112] };
+/* how far land can reach from the middle of an island, and how far off a ship keeps, in radians */
+const LAND = (m: number) => m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, shoreOf = (m: number) => LAND(m) * .122 + .012;

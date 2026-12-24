@@ -127,12 +127,30 @@ function loseSat(k:string,i:number){const s=S.space,f=s.fuel[k]||[];if(s.big[k])
  for(const q of['fall','rock']as const){const e=s[q];if(e&&e.k===k){if(e.i===i)s[q]=null;else if(e.i>i)e.i--}}fuelSync()}
 const dodgeCost=()=>{const r=S.space.rock;return r?3e8*SATS[r.k].x*(S.space.big[r.k]?2:1):0};
 function dodge(){if(!S.space.rock||!pay(dodgeCost()))return false;S.space.rock=null;return true}
+/* ---- where it comes down ---- */
+const CITY_ODDS=.1,DROP_TIME=45,DROP_FALL=8,SALVAGE_TIME=180,JUNK_LIFE=1800;
+const isleDir=(m:number)=>{const[a,o]=WHERE[m].map(v=>v*Math.PI/180);return[Math.cos(a)*Math.sin(o),Math.sin(a),Math.cos(a)*Math.cos(o)]};
+/* open water near one of your islands, with a clear run for a ship from its shore */
+function seaSpot(luck=Math.random):Spot{const all=Object.keys(WHERE).map(Number),off=(p:number[],m:number)=>{const q=isleDir(m);return Math.acos(Math.max(-1,Math.min(1,p[0]*q[0]+p[1]*q[1]+p[2]*q[2])))-shoreOf(m)};let last:number[]=null,lm=1;
+ for(let t=0;t<120;t++){const m=S.maps[Math.floor((luck()+t*.31)%1*S.maps.length)],u=isleDir(m),l=Math.hypot(u[0],u[2]),e=[u[2]/l,0,-u[0]/l],n=[u[1]*e[2]-u[2]*e[1],u[2]*e[0]-u[0]*e[2],u[0]*e[1]-u[1]*e[0]],a=(luck()+t*.137)%1*6.2832,far=shoreOf(m)+.09+.12*luck();
+  const at=(r:number)=>u.map((v,i)=>v*Math.cos(r)+(e[i]*Math.cos(a)+n[i]*Math.sin(a))*Math.sin(r));last=at(far);lm=m;if(all.every(q=>off(last,q)>.06)&&[.3,.6].every(k=>all.every(q=>q===m||off(at(shoreOf(m)+(far-shoreOf(m))*k),q)>.02)))break}
+ return{m:lm,u:last,id:''}}
+function dropSpot(luck=Math.random):Spot{const maps=S.maps.filter(m=>standingOn(m).length>=4);if(maps.length&&luck()<CITY_ODDS){const m=maps[Math.floor(luck()*maps.length)],l=standingOn(m);return{m,u:isleDir(m),id:l[Math.floor(luck()*l.length)]}}return seaSpot(luck)}
+/* while there is still time, a tug can push it out to sea */
+const aimed=()=>{const s=S.space;return s.drop&&s.drop.to.id&&s.drop.left>DROP_FALL?s.drop:s.fall&&s.fall.to&&s.fall.to.id?s.fall:null};
+const divertCost=()=>{const a=aimed();return a?25e7*SATS[a.k].x:0};
+function divert(luck=Math.random){const a=aimed();if(!a||!pay(divertCost()))return false;a.to=seaSpot(luck);return true}
+function salvage(i:number){const q=S.space.junk[i];if(!q||q.trip!==undefined||!shipCount())return false;q.trip=SALVAGE_TIME;return true}
+interface SkyNews{t:'fall'|'burn'|'rock'|'hit'|'miss'|'sea'|'city'|'salvage';k:string;i:number;id?:string;saved?:boolean;val?:number}
 /* runs while the player is here: nothing is lost behind their back. Returns what just happened */
-function stepSats(dt:number,luck=Math.random):{t:'fall'|'burn'|'rock'|'hit'|'miss';k:string;i:number}|null{
- const s=S.space;fuelSync();if(!satCount()){s.rock=s.fall=null;return null}if(dt>5){s.rock=null;return null}
- if(s.fall){s.fall.left-=dt;if(s.fall.left<=0){const{k,i}=s.fall;loseSat(k,i);return{t:'burn',k,i}}}
- else if(CLOCK.ready)for(const k in SATS)for(let i=0;i<birdCount(k);i++)if(fuelLeft(k,i)<=0){s.fall={k,i,left:FALL_TIME};return{t:'fall',k,i}}
- if(s.rock){s.rock.left-=dt;if(s.rock.left<=0){const{k,i}=s.rock;s.rock=null;if(luck()<ROCK_HIT){loseSat(k,i);return{t:'hit',k,i}}return{t:'miss',k,i}}}
+function stepSats(dt:number,luck=Math.random):SkyNews|null{
+ const s=S.space,away=dt>5;fuelSync();
+ for(const q of s.junk){if(q.trip!==undefined){q.trip-=dt;if(q.trip<=0){s.junk=s.junk.filter(j=>j!==q);S.cash+=q.val;return{t:'salvage',k:q.k,i:0,val:q.val}}}else if(!away)q.left-=dt}s.junk=s.junk.filter(q=>q.trip!==undefined||q.left>0);
+ if(s.drop&&!away){s.drop.left-=dt;if(s.drop.left<=0){const{k,to}=s.drop;s.drop=null;const b=to.id&&S.b[to.id];if(b){const saved=insured();b.wear=Math.max(b.wear||0,saved?15:50);return{t:'city',k,i:0,id:to.id,saved}}if(!to.id){if(s.junk.length>2)s.junk.shift();s.junk.push({k,u:to.u,m:to.m,val:5e8*SATS[k].x,left:JUNK_LIFE});return{t:'sea',k,i:0}}}}
+ if(!satCount()){s.rock=s.fall=null;return null}if(away){s.rock=null;return null}
+ if(s.fall){s.fall.left-=dt;if(s.fall.left<=0){const{k,i,to}=s.fall;loseSat(k,i);s.drop={k,to:to||dropSpot(luck),left:DROP_FALL};return{t:'burn',k,i}}}
+ else if(CLOCK.ready)for(const k in SATS)for(let i=0;i<birdCount(k);i++)if(fuelLeft(k,i)<=0){s.fall={k,i,left:FALL_TIME,to:dropSpot(luck)};return{t:'fall',k,i}}
+ if(s.rock){s.rock.left-=dt;if(s.rock.left<=0){const{k,i}=s.rock;s.rock=null;if(luck()<ROCK_HIT){loseSat(k,i);s.drop={k,to:dropSpot(luck),left:DROP_TIME};return{t:'hit',k,i}}return{t:'miss',k,i}}}
  else if(!s.next)s.next=S.t+1500+luck()*1500;
  else if(S.t>=s.next){s.next=S.t+2400+luck()*1800;const l=Object.keys(SATS).flatMap(k=>Array.from({length:birdCount(k)},(_,i)=>[k,i] as [string,number])),[k,i]=l[Math.floor(luck()*l.length)%l.length],total=ROCK_TIME+10*(s.sats.met||0);s.rock={k,i,left:total,total};return{t:'rock',k,i}}
  return null}

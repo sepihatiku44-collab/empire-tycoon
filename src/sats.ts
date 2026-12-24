@@ -92,19 +92,38 @@ function birdsStep(t: number, dt: number) {
   lurkStep(t, dt); skyStep(t, dt);
 }
 /* ---------- meteors on their way, and satellites burning up ---------- */
-const FALLS: { p: any; v: any; t: number; o: any; bits: any[]; done: boolean }[] = [];
+const FALLS: { p: any; to: any; t: number; o: any; bits: any[]; done: boolean }[] = [];
 const ember = (c: string, s: number) => { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); l.scale.setScalar(s); return l };
 /** A satellite comes down: a fireball that sheds pieces along a curved path and dies out low over the sea. */
-function burnUp(from: any) {
-  if (!GL.sc) return; const up = from.clone().normalize(), v = new THREE.Vector3(up.z, .15, -up.x).normalize(), o = new THREE.Group, bits = Array.from({ length: 26 }, (_, i) => { const s = ember(i < 3 ? '#fff2d0' : i < 12 ? '#ffb04a' : '#ff6a2a', i < 3 ? .9 : .5); o.add(s); return s }); GL.sc.add(o); FALLS.push({ p: from.clone(), v, t: 0, o, bits, done: false });
+function burnUp(from: any, to: any) {
+  if (!GL.sc) return; const o = new THREE.Group, bits = Array.from({ length: 26 }, (_, i) => { const s = ember(i < 3 ? '#fff2d0' : i < 12 ? '#ffb04a' : '#ff6a2a', i < 3 ? .9 : .5); o.add(s); return s }); GL.sc.add(o); FALLS.push({ p: from.clone(), to: to.clone().normalize(), t: 0, o, bits, done: false });
 }
-const fallAt = (f: any, t: number, out: any) => { const k = Math.min(1, Math.max(0, t / 7)), r0 = f.p.length(), up = _b2.copy(f.p).normalize(), a = k * .95; return out.copy(up).multiplyScalar(Math.cos(a)).addScaledVector(_b1.copy(f.v).addScaledVector(up, -f.v.dot(up)).normalize(), Math.sin(a)).setLength(r0 + (GR + .25 - r0) * k * k) };
+const fallAt = (f: any, t: number, out: any) => { const k = Math.min(1, Math.max(0, t / 7)), r0 = f.p.length(), up = _b2.copy(f.p).normalize(), w = Math.max(.01, up.angleTo(f.to)), s = Math.sin(w), j = 1 - (1 - k) ** 1.6; return out.copy(up).multiplyScalar(Math.sin((1 - j) * w) / s).addScaledVector(f.to, Math.sin(j * w) / s).setLength(r0 + (GR + .1 - r0) * k * k) };
 function skyStep(t: number, dt: number) {
-  for (const f of FALLS) { f.t += dt; const end = Math.max(0, 1 - Math.max(0, f.t - 6.4) / 1.6); f.bits.forEach((s, i) => { const lag = i * .075 * (1 + f.t * .05); fallAt(f, Math.min(7, f.t) - lag, s.position); const k = f.t < lag ? 0 : end * (1 - i / f.bits.length * .75); s.material.opacity = k * (.7 + .3 * Math.sin(t * 31 + i * 2)); if (i > 11) s.position.addScaledVector(f.v, 0).add(_b5.set(Math.sin(i * 7), Math.cos(i * 5), Math.sin(i * 3)).multiplyScalar(.02 * f.t * (i % 4))) }); if (f.t > 8) { GL.sc.remove(f.o); f.done = true } }
+  for (const f of FALLS) { f.t += dt; const end = Math.max(0, 1 - Math.max(0, f.t - 6.4) / 1.6); f.bits.forEach((s, i) => { const lag = i * .075 * (1 + f.t * .05); fallAt(f, Math.min(7, f.t) - lag, s.position); const k = f.t < lag ? 0 : end * (1 - i / f.bits.length * .75); s.material.opacity = k * (.7 + .3 * Math.sin(t * 31 + i * 2)); if (i > 11) s.position.add(_b5.set(Math.sin(i * 7), Math.cos(i * 5), Math.sin(i * 3)).multiplyScalar(.02 * f.t * (i % 4))) }); if (f.t > 8) { GL.sc.remove(f.o); f.done = true } }
   for (let i = FALLS.length - 1; i >= 0; i--) if (FALLS[i].done) FALLS.splice(i, 1);
+  zoneStep(t); junkStep(t);
   const r = S.space.rock, b = r && BIRDS.find(q => q.id === r.k + r.i);
   if (b && !GL.rock) { const g = new Geo; g.at(0, 0, 0, .4, q => q.ball(0, 0, 0, .5, '#6f6257', { n: 7 }).ball(.22, .12, .1, .34, '#574c44', { n: 6 }).ball(-.2, -.1, -.14, .32, '#7d7064', { n: 6 })); const o = new THREE.Group, m = g.mesh(false, false); m.scale.setScalar(.75); const tail = Array.from({ length: 8 }, (_, i) => { const s = ember('#ff9a4a', .9 - i * .08); o.add(s); return s }); o.add(m); o.userData = { m, tail }; GL.sc.add(o); GL.rock = o }
   if (GL.rock) { if (!b) { GL.sc.remove(GL.rock); GL.rock = null } else { const k = r.left / r.total, far = _b2.copy(b.p).normalize().addScaledVector(_b3.set(.5, .55, .3), 1).normalize(), o = GL.rock; o.position.copy(b.p).addScaledVector(far, .55 + k * 7); o.userData.m.rotation.set(t * .9, t * 1.3, 0); o.userData.tail.forEach((s: any, i: number) => { s.position.copy(far).multiplyScalar(.2 + i * .28); s.material.opacity = .5 * (1 - i / 8) * (1 - k * .5) }) } }
+}
+/** The red circle where something is about to come down. */
+function zoneStep(t: number) {
+  const s = S.space, to = s.drop ? s.drop.to : s.fall && s.fall.to; if (!to) { if (GL.zone) GL.zone.visible = false; return }
+  if (!GL.zone) { const g = new THREE.Group, m = () => new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }); g.add(new THREE.Mesh(new THREE.RingGeometry(1.02, 1.12, 56), m()), new THREE.Mesh(new THREE.CircleGeometry(1.02, 48), m()), new THREE.Mesh(new THREE.RingGeometry(.94, 1, 56), m())); (g.children[1] as any).material.opacity = .16; GL.zone = g; GL.sc.add(g) }
+  const u = _b5.set(to.u[0], to.u[1], to.u[2]), z = GL.zone; z.visible = true; z.position.copy(u).multiplyScalar(GR + (to.id ? .55 : .1)); z.lookAt(u.multiplyScalar(40)); const f = t * .7 % 1; z.children[2].scale.setScalar(1 - f * .9); z.children[2].material.opacity = f * .9; z.scale.setScalar(to.id ? 1.5 : .85);
+}
+/** Wreckage afloat, and the ship that fetches it. */
+const JUNK: { q: any; o: any; ship: any; pts: any[]; ring: any }[] = [];
+function junkStep(t: number) {
+  for (let i = JUNK.length - 1; i >= 0; i--) if (!S.space.junk.includes(JUNK[i].q)) { GL.sc.remove(JUNK[i].o); if (JUNK[i].ship) GL.sc.remove(JUNK[i].ship); JUNK.splice(i, 1) }
+  for (const q of S.space.junk) if (!JUNK.some(j => j.q === q)) {
+    const o = new THREE.Group, g = new Geo, u = new THREE.Vector3(q.u[0], q.u[1], q.u[2]); g.at(0, 0, 0, .4, w => w.box(0, -.05, 0, .16, .14, .16, '#d9a43c', { bot: 1 }).box(.24, -.02, .06, .34, .03, .16, '#2b4f8c', { bot: 1 }).box(-.2, -.02, -.16, .26, .03, .14, '#2b4f8c', { bot: 1 }).box(-.08, -.03, .22, .1, .06, .1, '#dfe2df', { bot: 1 }).box(.1, -.03, -.24, .14, .04, .06, '#4c555a', { bot: 1 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(.44, .5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5cc8ff', transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); ring.position.y = .06; o.add(g.mesh(false, false), ring); o.position.copy(u).multiplyScalar(GR + .04); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), u); GL.sc.add(o);
+    const a = onGlobe(q.m), w = a.angleTo(u), s = Math.sin(w), k0 = shoreOf(q.m) / w; JUNK.push({ q, o, ring, ship: null, pts: Array.from({ length: 25 }, (_, i) => { const k = k0 + (.985 - k0) * i / 24; return a.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(u, Math.sin(k * w) / s).setLength(GR + .02) }) });
+  }
+  for (const j of JUNK) { j.o.children[0].rotation.set(Math.sin(t * 1.1) * .09, 0, Math.cos(t * .9) * .09); const f = t * .6 % 1; j.ring.scale.setScalar(.8 + f * .6); j.ring.material.opacity = 1 - f;
+    const T = j.q.trip; if (T !== undefined) { if (!j.ship) { j.ship = smallShip('#e8902e', false, 'bulk'); GL.sc.add(j.ship) } const k = 1 - T / SALVAGE_TIME; j.o.visible = k < .5; if (k < .5) sailOn(j.ship, j.pts, k * 2, t); else sailOn(j.ship, j.pts.slice().reverse(), k * 2 - 1, t) } }
 }
 /** Keep the followed satellite in view, seen a little from the side. */
 function followStep() {
@@ -123,12 +142,16 @@ const birdOver = (b: Bird) => { const u = b.p.clone().normalize(); let m = 0, d 
 const dotOf = (k: string) => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ORBITS[k].c};box-shadow:0 0 0 1px rgba(0,0,0,.35);margin-right:6px"></i>`;
 const fuelBar = (k: string, i: number) => { const f = fuelLeft(k, i); return `<i class="bar"><i style="width:${Math.round(f * 100)}%;${f < .2 ? 'background:#d8432e' : ''}"></i></i>` };
 const fuelWords = (k: string, i: number) => { const e = (S.space.fuel[k] || [])[i], fl = S.space.fall; return fl && fl.k === k && fl.i === i ? `Falling, ${clock(fl.left)} left to save it` : !CLOCK.ready || !e ? 'Fuel is read when you are online' : `Fuel for ${dur((e - CLOCK.now()) / 1000)}` };
-(LIVE as any).fuel = (id: string) => fuelWords(id.slice(0, -1), +id.slice(-1)); (LIVE as any).rock = () => S.space.rock ? clock(S.space.rock.left) : ''; (LIVE as any).fall = () => S.space.fall ? clock(S.space.fall.left) : '';
+(LIVE as any).fuel = (id: string) => fuelWords(id.slice(0, -1), +id.slice(-1)); (LIVE as any).rock = () => S.space.rock ? clock(S.space.rock.left) : ''; (LIVE as any).fall = () => S.space.fall ? clock(S.space.fall.left) : ''; (LIVE as any).drop = () => S.space.drop ? clock(S.space.drop.left) : ''; (LIVE as any).junk = (i: string) => { const q = S.space.junk[+i]; return !q ? '' : q.trip !== undefined ? clock(q.trip) : clock(q.left) };
+const zoneText = (to: Spot) => to.id && S.b[to.id] ? `It will hit <b>${KINDS[S.b[to.id].k].n.toLowerCase()}</b> on <b>${MAPS[to.m].n}</b>, ${pName(PLOT[to.id])}. The building survives, badly damaged${insured() ? ', and your insurance repairs most of it' : ''}.` : `It will come down in the sea near ${MAPS[to.m].n}, clear of everyone.`;
+const divertBtn = () => aimed() ? btn('divert', 'Push it out to sea', divertCost()) : '';
 /** What is wrong up there right now, with the buttons to deal with it. */
 function skyCard() {
   const r = S.space.rock, f = S.space.fall;
   return (r ? `<div class="box bad"><div class="top"><h3>☄️ Meteor!</h3><b>${live('rock')}</b></div><p>It is heading for <b>${birdName(r.k, r.i)}</b>. ${Math.round(ROCK_HIT * 100)}% chance that it hits${isBig(r.k) ? ', and a third of the satellite is lost' : ' and the satellite is lost'}.</p><div class="act" style="display:grid;gap:8px">${btn('dodge', 'Move it out of the way', dodgeCost())}<button class="b alt" data-a="sat|${r.k}${r.i}">Watch it</button></div></div>` : '')
-    + (f ? `<div class="box bad"><div class="top"><h3>🔥 Out of fuel</h3><b>${live('fall')}</b></div><p><b>${birdName(f.k, f.i)}</b> is falling. Refuel it now or it burns up.</p><div class="act" style="display:grid;gap:8px">${btn(`refuel|${f.k}|${f.i}`, 'Send a tanker', refuelCost(f.k, f.i))}<button class="b alt" data-a="sat|${f.k}${f.i}">Watch it</button></div></div>` : '');
+    + (f ? `<div class="box bad"><div class="top"><h3>🔥 Out of fuel</h3><b>${live('fall')}</b></div><p><b>${birdName(f.k, f.i)}</b> is falling. Refuel it now or it burns up. ${f.to ? zoneText(f.to) : ''}</p><div class="act" style="display:grid;gap:8px">${btn(`refuel|${f.k}|${f.i}`, 'Send a tanker', refuelCost(f.k, f.i))}${divertBtn()}<button class="b alt" data-a="sat|${f.k}${f.i}">Watch it</button></div></div>` : '')
+    + (S.space.drop ? `<div class="box bad"><div class="top"><h3>💥 Coming down</h3><b>${live('drop')}</b></div><p>What is left of a ${SATS[S.space.drop.k].n.toLowerCase()} is falling. ${zoneText(S.space.drop.to)}</p><div class="act" style="display:grid;gap:8px">${divertBtn()}<button class="b alt" data-a="seezone">Show me where</button></div></div>` : '')
+    + S.space.junk.map((q, i) => `<div class="box"><div class="top"><h3>🛟 Wreckage at sea</h3><b>${live('junk', String(i))}</b></div><p>${q.trip !== undefined ? `A ship is fetching it, for <b>${fmt(q.val)}</b>.` : `Near ${MAPS[q.m].n}. Bring it in for <b>${fmt(q.val)}</b> before it sinks.`}</p><div class="act" style="display:grid;gap:8px">${q.trip !== undefined ? '' : shipCount() ? `<button class="b" data-a="salvage|${i}">Send a ship<small>back in ${clock(SALVAGE_TIME)}</small></button>` : '<button class="b off" data-a="say|You need a cargo ship">Needs a cargo ship</button>'}<button class="b alt" data-a="seejunk|${i}">Show me where</button></div></div>`).join('');
 }
 const birdChips = () => { const ids = birdIds(); return `<h3 class="sec">Satellites</h3>${ids.length ? `<div class="cities">${ids.map(id => { const k = id.slice(0, -1); return `<button data-a="sat|${id}" aria-pressed="${GL.follow === id}">${dotOf(k)}${birdName(k, +id.slice(-1))}</button>` }).join('')}</div>` : '<p class="note">None in orbit yet. Buy a scanner above, or launch satellites from Rocket HQ.</p>'}` };
 function birdPage(id: string) {
@@ -145,17 +168,31 @@ Object.assign(ACT, {
   refuel: (k: string, i: string) => { const c = refuelCost(k, +i); spend(refuel(k, +i), c, () => { sfx.big(); toast(birdName(k, +i) + ' is full again', 'good') }) },
   fuelall: () => { const c = refuelAllCost(); const n = refuelAll(); spend(!!n, c, () => { sfx.big(); toast(`${n} satellite${n > 1 ? 's' : ''} refuelled`, 'good') }) },
   joinsat: (k: string) => spend(joinSats(k), JOIN_COST, () => { sfx.big(); toast(`Three became one: ${birdName(k, 0)}`, 'good') }),
+  divert: () => { const c = divertCost(); spend(divert(), c, () => { sfx.big(); toast('A tug is pushing it out to sea', 'good'); seeSpot((S.space.drop || S.space.fall).to.u) }) },
+  salvage: (i: string) => { if (!salvage(+i)) return sfx.no(); sfx.big(); toast('A ship is on its way to the wreckage', 'good'); save(); render(); seeSpot(S.space.junk[+i].u) },
+  seezone: () => { sfx.tap(); const d = S.space.drop || S.space.fall; if (d && d.to) seeSpot(d.to.u) }, seejunk: (i: string) => { sfx.tap(); const q = S.space.junk[+i]; if (q) seeSpot(q.u) },
   dodge: () => { const c = dodgeCost(); spend(dodge(), c, () => { sfx.coin(); toast('It moved aside. The meteor flies on', 'good') }) },
   steer: (id: string, m: string) => { const c = +m ? steerCost() : 0; spend(steer(id, +m), c, () => { sfx.big(); GL.loose = false; toast(+m ? `${birdName(id.slice(0, -1), +id.slice(-1))} is moving over ${MAPS[+m].n}` : 'Back on its own orbit', 'good') }) },
 });
+/** Turn the globe to a point, opening the map first if need be. */
+function seeSpot(u: number[]) { if (!GL.on) open('map'); GL.follow = ''; GL.td = innerWidth > 760 ? .8 : .68; aimAt(_b5.set(u[0], u[1], u[2]).clone()) }
 /* what happens to the satellites while you play */
-let skyWait = 0;
+let skyWait = 0, dropShown: any = null, lastBird: any = null, scorch: { id: string; t: number } | null = null;
 HOOKS.push(dt => {
-  if (!playing || launchT >= 0) return; skyWait += dt; if (skyWait < .25) return; const e = stepSats(skyWait); skyWait = 0; if (!e) return;
-  const b = BIRDS.find(q => q.id === e.k + e.i), n = SATS[e.k].n;
-  if (e.t === 'rock') { sfx.no(); toast(`Meteor heading for a ${n.toLowerCase()}! Open Map`, 'bad') }
+  if (!playing || launchT >= 0) return; const d = S.space.drop;
+  // the last seconds: a fireball over the globe, or right over the city if that is where you are looking
+  if (d && d !== dropShown && d.left <= 7.2) { dropShown = d; if (GL.on) { const to = new THREE.Vector3(...d.to.u), from = lastBird || new THREE.Vector3(to.z, .3, -to.x).normalize().multiplyScalar(.8).add(to).setLength(GR + 2.6); burnUp(from, to) } }
+  if (d && d.to.id && d.left < 3.2 && !GL.on && PLOT[d.to.id].map === W.id && physOn()) { const p = PLOT[d.to.id], k = d.left / 3.2; for (let i = 0; i < 3; i++) puff(p.x + 70 * k + Math.random() * 2, 6 + 95 * k + Math.random() * 2, p.z - 50 * k + Math.random() * 2, { r: 1.6, grow: 1.4, life: 1.1, a: .9, c: i ? FLAME : SOOT }) }
+  if (scorch) { scorch.t -= dt; const p = PLOT[scorch.id], e: any = W.plots[scorch.id]; if (scorch.t < 0 || !e || !S.b[scorch.id]) scorch = null; else if (physOn() && Math.random() < dt * 14) puff(p.x + (Math.random() - .5) * 6, e.top * .8 + 1, p.z + (Math.random() - .5) * 6, { vy: 4, lift: 3, r: 1.4, grow: 2, life: 3, a: .5, c: SOOT }) }
+  skyWait += dt; if (skyWait < .2) return; const watched = S.space.fall || S.space.rock, w0 = watched && BIRDS.find(q => q.id === watched.k + watched.i); if (w0) lastBird = w0.p.clone(); const e = stepSats(skyWait); skyWait = 0; if (!e) return;
+  const n = SATS[e.k].n, name = n.toLowerCase(), city = S.space.drop && S.space.drop.to.id ? ` It is heading for ${MAPS[S.space.drop.to.m].n}!` : '';
+  if (e.t === 'rock') { sfx.no(); toast(`Meteor heading for a ${name}! Open Map`, 'bad') }
   if (e.t === 'fall') { sfx.no(); toast(`${n} is out of fuel and falling! Open Map`, 'bad') }
   if (e.t === 'miss') { sfx.coin(); toast('The meteor missed', 'good') }
-  if (e.t === 'burn' || e.t === 'hit') { sfx.no(); const at = b && GL.on ? birdOver(b) : ''; if (b && GL.on) burnUp(b.p); toast(`${e.t === 'hit' ? 'Hit! ' : ''}${n} burned up${at ? ' over ' + at.replace('Sea, ', 'the sea, ') : ''}`, 'bad'); hud() }
-  save(); if (ui && (ui.v === 'map' || ui.v === 'space')) redraw();
+  if (e.t === 'burn' || e.t === 'hit') { sfx.no(); toast(e.t === 'hit' ? `Hit! The ${name} is coming down.${city}` : `${n} burns up in the atmosphere.${city}`, 'bad'); hud(); if (GL.on) seeSpot(S.space.drop.to.u) }
+  if (e.t === 'sea') { toast('Wreckage is afloat. Send a ship to bring it in: open Map') }
+  if (e.t === 'salvage') { sfx.big(); toast(`Wreckage brought in: +${fmt(e.val)}`, 'good'); hud() }
+  if (e.t === 'city') { const p = PLOT[e.id], here = p.map === W.id && !GL.on; sfx.no(); toast(`Wreckage hit your ${KINDS[S.b[e.id].k].n.toLowerCase()} on ${MAPS[p.map].n}. ${e.saved ? 'Insurance repaired most of it' : 'Tap it to repair'}`, 'bad'); hud();
+    if (here) { thud(.5); bump(.5); const q: any = W.plots[e.id]; dustRing(p.x, p.z, p.size === 2 ? 15 : 7, 9); if (physOn()) for (let i = 0; i < 40; i++) puff(p.x + (Math.random() - .5) * 8, q.top * .8 + Math.random() * 3, p.z + (Math.random() - .5) * 8, { vx: (Math.random() - .5) * 14, vz: (Math.random() - .5) * 14, vy: 5 + Math.random() * 9, r: 1.8, grow: 2, life: 1.4, a: .9, c: i % 3 ? FLAME : SOOT }); scorch = { id: e.id, t: 14 }; if (!ui && !placing) goTo(p.x, p.z, Math.min(C.td, 120)) } }
+  save(); if (ui && (ui.v === 'map' || ui.v === 'space' || ui.v === 'bld')) redraw();
 });
