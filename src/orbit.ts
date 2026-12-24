@@ -46,7 +46,7 @@ function stationBuild() {
     if (n > 3) for (let i = 0; i < 20; i++) g.at(0, 0, 0, i * .31416, q => q.box(0, 2.2, 10, 3.2, .8, .8, '#e2542c', { bot: 1 }));
     if (n > 4) g.dome(0, 12, 0, 2.2, 2.2, '#f2c14e', { n: 12 });
   }
-  const m = g.mesh(false, false); o.add(m); o.position.set(24, 46, PADZ); o.rotation.z = .2; W.g.add(o);
+  const m = g.mesh(false, false); o.add(m); o.position.set(-105, 62, PADZ - 70); o.rotation.z = .2; W.g.add(o);
   station = { o, w: W.g, n };
 }
 let deepSeen = '', deepTold = '';

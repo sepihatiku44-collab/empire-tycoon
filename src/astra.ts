@@ -126,6 +126,7 @@ function glowTex() { if (_glow) return _glow; const c = document.createElement('
 const climb = (t: number) => t <= 0 ? 0 : .9 * t * t + .16 * t * t * t;
 const rocketY = () => climb(launchT - 10), rocketX = () => { const t = Math.max(0, launchT - 12); return .16 * t * t * t };
 let shake = 0;
+const ORBIT_AT = 21;
 function animPad(t: number) {
   if (!pad) return; const dt = Math.min(.1, Math.max(0, t - pad.last)), T = launchT, y = rocketY(), k = pad.r; pad.last = t;
   pad.rk.visible = S.space.built > 1 && (!!S.space.m || T >= 0); if (!pad.rk.visible) { shake = 0; return }
@@ -144,6 +145,52 @@ function animPad(t: number) {
   // the deluge turns to steam and leaves by both ends of the trench, then the smoke trail follows it up
   const near = Math.exp(-y / 26); pad.owed += dt * (HI() ? 62 : 30);
   while (pad.owed > 1) { pad.owed--; const s = Math.random() < .5 ? -1 : 1, q = Math.random();
-    if (q < near) puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9, vz: s * (16 + Math.random() * 16), vy: 1.5 + Math.random() * 4, lift: 3.5, r: 3 + Math.random() * 2.5, grow: 4.6, life: 4.4 + Math.random() * 2.6, a: .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
+    if (q < near) puff(PADX + (Math.random() - .5) * 4, 1.2 + Math.random() * 1.6, PADZ + s * (11 + Math.random() * 4), { vx: (Math.random() - .5) * 9 + (s > 0 ? (Math.random() < .5 ? -14 : 14) : 0), vz: s * (s > 0 ? 5 + Math.random() * 7 : 18 + Math.random() * 16), vy: 1.5 + Math.random() * 4, lift: 3.5, r: 3 + Math.random() * 2.5, grow: 4.6, life: 4.4 + Math.random() * 2.6, a: .7, c: Math.random() < .3 ? [.84, .74, .6] : [.88, .87, .85] });
     else puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ + (Math.random() - .5) * 7, { vx: (Math.random() - .5) * 3, vy: -7, vz: (Math.random() - .5) * 3, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] }) }
 }
+
+/** The ground camera stands on the clear side, between mission control and the tanks; from the tower's top on it flies with the rocket. */
+function launchCam(far: number) {
+  const T = launchT, x = PADX + rocketX(), y = rocketY() + DECK, k = Math.max(0, Math.min(1, (T - 13) / 3.5)), e = k * k * (3 - 2 * k);
+  const g = new THREE.Vector3(PADX + 7, 15 + y * .3, PADZ + 108 * far), c = new THREE.Vector3(x + 26 * far, y - 6, PADZ + 58 * far);
+  cam.position.copy(g).lerp(c, e); const lean = -pad.rk.rotation.z; cam.lookAt(x + Math.sin(lean) * 17 * e, y + 15 + 2 * e * Math.cos(lean), PADZ); cam.clearViewOffset();
+}
+
+/* ---------- in orbit: the last stage over the globe, the fairing opens and the satellite is let go ---------- */
+let orb: any = null;
+/** One of the six satellites; each kind carries its own instrument. */
+function makeSatellite(kind: string) {
+  const o = new THREE.Group, g = new Geo, gold = '#c99a3c', s = new Soft;
+  g.box(0, -1, 0, 1.7, 2.2, 1.7, gold, { bot: 1 }).box(0, 1.2, 0, 1.8, .15, 1.8, '#dfe2df', { bot: 1 }).box(0, -1.15, 0, 1.8, .15, 1.8, '#dfe2df', { bot: 1 }); for (const q of [-.87, .87]) g.box(q, -.7, 0, .06, 1.6, 1.2, '#3a4043', { bot: 1 });
+  const dish = (x: number, y: number, z: number, r: number) => s.lathe(x, y, z, Array.from({ length: 8 }, (_, i) => [r * i / 7, r * .45 * (i / 7) ** 2]), '#eceeec', 28);
+  if (kind === 'com') { dish(0, 1.4, 0, 1.5); for (const q of [-1.2, 1.2]) dish(q, 1.3, 0, .5) } else if (kind === 'met' || kind === 'geo') { s.lathe(0, 1.3, 0, [[.55, 0], [.55, 1.3], [.7, 1.5]], '#30373a', 24); s.disc(0, 2.6, 0, .54, kind === 'met' ? '#3f79b0' : '#4f9a6a') } else if (kind === 'sea') g.box(0, 1.35, 0, 4.6, .12, 1, '#dfe2df', { bot: 1 }); else for (let i = 0; i < 7; i++) g.cyl(Math.cos(i * .9) * .6, 1.35, Math.sin(i * .9) * .6, .12, .08, 1, '#dfe2df', { n: 8 });
+  o.add(g.mesh(false, false)); if (s.p.length) { const m = s.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .1, side: THREE.DoubleSide })); o.add(m) }
+  const wings = [-1, 1].map(q => { const w = new Geo; w.box(q * .5, 0, 0, 1, .1, .12, '#aab0b2', { bot: 1 }); for (let i = 0; i < 4; i++) w.box(q * (2 + i * 1.75), -.03, 0, 1.66, .07, 1.9, '#1d3566', { m: 'metal', bot: 1 }).box(q * (2 + i * 1.75), .045, 0, 1.66, .01, .05, '#9fb4d8'); const m = w.mesh(false, false); m.position.x = q * .85; o.add(m); return m });
+  return { o, wings };
+}
+function orbitStart() {
+  if (!GL.sc) globeBuild();
+  const o = new THREE.Group, col = HQ_TINT(), white = '#eceeec', stage = new Soft; // the last stage lies along +z
+  stage.lathe(0, 0, 0, [[1.9, -7.4], [2, -7.2], [2, 0], [2.1, .3]], (_, __, p) => p[2] > -.6 ? col : p[2] < -6.6 ? '#25292c' : white, 40, 'z'); stage.disc(0, 0, -7.4, 1.9, '#33302d', -1, 'z'); stage.disc(0, 0, .3, 2.1, '#59636a', 1, 'z'); stage.lathe(0, 0, 0, [[.4, -7.4], [.6, -8.2], [1.1, -9.3], [1.35, -10.2]], '#6b6460', 28, 'z'); stage.lathe(0, 0, 0, [[1.33, -10.18], [1, -9.3], [.4, -7.6]], '#1a1715', 28, 'z');
+  o.add(stage.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .08, side: THREE.DoubleSide })));
+  const shell = [0, 1].map(h => { const s = new Soft, rings: P3[][] = []; for (let i = 0; i <= 18; i++) { const z = i < 6 ? .3 + i * .9 : 4.8 + (i - 5) / 13 * 5.4, t = Math.max(0, (z - 4.8) / 5.4), r = 2.45 * Math.sqrt(Math.max(0, 1 - t * t * .985)); const a: P3[] = []; for (let j = 0; j <= 16; j++) { const b = h * Math.PI + j / 16 * Math.PI; a.push([Math.cos(b) * r, Math.sin(b) * r, z]) } for (let j = 16; j >= 0; j--) { const b = h * Math.PI + j / 16 * Math.PI; a.push([Math.cos(b) * r * .97, Math.sin(b) * r * .97, z]) } rings.push(a) } s.loft(rings, (_, j) => j > 16 ? '#b9a57a' : white); const m = s.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .05, side: THREE.DoubleSide })); o.add(m); return m });
+  const sat = makeSatellite(S.space.m ? S.space.m.k : 'com'); sat.o.rotation.x = Math.PI / 2; sat.o.position.z = 2.4; o.add(sat.o);
+  const fire = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.6, 13, 22, 14, true).rotateX(Math.PI / 2).translate(0, 0, -16.6), plumeMat(0)); fire.renderOrder = 3; o.add(fire);
+  o.scale.setScalar(.05); GL.sc.add(o); const cam_ = new THREE.PerspectiveCamera(38, 1, .02, 400);
+  orb = { o, shell, sat, fire, cam: cam_, hid: [GL.tags, GL.ring, GL.lane, GL.fleet, GL.sats, GL.alarm, ...Object.values(GL.isle), ...Object.values(GL.fog)].map((x: any) => { const v = x.visible; x.visible = false; return [x, v] }) };
+}
+function orbitStep(dt: number) {
+  if (!orb) orbitStart(); const T = launchT - ORBIT_AT, q = orb, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (T - a) / (b - a))); return k * k * (3 - 2 * k) };
+  // flying east round the globe, nose along the track, a gentle roll before release
+  const a = -.9 + T * .028, R_ = GR + 2.1, up = new THREE.Vector3(Math.sin(a), .42, Math.cos(a)).normalize(), fwd = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), side = new THREE.Vector3().crossVectors(up, fwd).normalize(); fwd.crossVectors(side, up);
+  q.o.position.copy(up).multiplyScalar(R_); q.o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, fwd)); q.o.rotateZ(.6 + T * .02);
+  const burn = 1 - ease(2.6, 3.4); q.fire.visible = burn > .01; q.fire.scale.set(burn, burn, burn); if (plumeMats[0]) plumeMats[0].uniforms.power.value = burn;
+  const open_ = Math.max(0, T - 4.2); q.shell.forEach((m: any, i: number) => { const s = i ? -1 : 1; m.position.set(0, s * (open_ * .9 + open_ * open_ * .22), -open_ * .5); m.rotation.x = -s * Math.min(1.9, open_ * .32); m.visible = open_ < 9 });
+  const go = Math.max(0, T - 8.2); q.sat.o.position.z = 2.4 + go * .85 + ease(8.2, 10) * 1.2; q.sat.o.rotation.z = go * .1; const wing = ease(9.6, 13); q.sat.wings.forEach((w: any) => { w.scale.set(.06 + .94 * wing, 1, .5 + .5 * Math.min(1, wing * 3)); w.visible = T > 5 });
+  // the camera circles slowly, then moves in on the satellite
+  const c = q.cam, focus = new THREE.Vector3(0, 0, -2 + ease(7, 12) * (4.5 + go * .85)).applyMatrix4(q.o.matrixWorld.compose(q.o.position, q.o.quaternion, q.o.scale)), narrow = innerWidth < innerHeight ? 1.5 : 1, d = (1.75 - .55 * ease(9, 14)) * narrow, w = 1.05 - T * .035;
+  c.position.copy(focus).addScaledVector(side, Math.cos(w) * d).addScaledVector(fwd, Math.sin(w) * d * .75).addScaledVector(up, d * .42); c.up.copy(up); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.lookAt(focus);
+  GL.sunDir.value.copy(up).multiplyScalar(.75).addScaledVector(side, .55).addScaledVector(fwd, -.35).normalize(); GL.sun.position.copy(GL.sunDir.value).multiplyScalar(60);
+  const keep = GL.cam; GL.cam = c; globeRender(); GL.cam = keep;
+}
+function orbitEnd() { if (!orb) return; for (const [x, v] of orb.hid) x.visible = v; GL.sc.remove(orb.o); orb.o.traverse((m: any) => { if (m.geometry) m.geometry.dispose() }); orb = null }
