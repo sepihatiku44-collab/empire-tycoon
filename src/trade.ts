@@ -18,11 +18,13 @@ const sellAt=(m,g)=>priceAt(m,g)*.95, buyAt=(m,g)=>priceAt(m,g)*1.1;
 /* a big deal moves the price against you; the market recovers over a couple of minutes */
 const shove=(m,g,q)=>{const k=pressKey(m,g);S.press[k]=Math.max(-.5,Math.min(.5,(S.press[k]||0)+q/(stockCap()*4)))};
 const tripTime=m=>20+Math.abs(m-S.map)*5;
-function sendGoods(m,g){const q=Math.floor(Math.min(have(g),stockCap()/2));if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=SHIP_SLOTS)return 0;
+const sendable=(g,frac=1)=>Math.floor(Math.min(have(g),stockCap()/2)*frac);
+function sendGoods(m,g,frac=1){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=SHIP_SLOTS)return 0;
  const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
- S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m)});return q}
+ S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m)});return q}
 const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));
-function buyGoods(m,g){const q=Math.floor(Math.min(lotSize(),stockCap()-have(g),S.cash/buyAt(m,g)));if(q<1||!S.maps.includes(m)||!pay(q*buyAt(m,g)))return 0;
+const buyable=(g,frac=1)=>Math.max(0,Math.floor(Math.min(lotSize()*frac,stockCap()-have(g))));
+function buyGoods(m,g,frac=1){const q=Math.floor(Math.min(lotSize()*frac,stockCap()-have(g),S.cash/buyAt(m,g)));if(q<1||!S.maps.includes(m)||!pay(q*buyAt(m,g)))return 0;
  S.stock[g]=have(g)+q;shove(m,g,-q);return q}
 const tradeMoney=v=>{S.cash+=v;S.earned+=v;S.logi+=v};
 

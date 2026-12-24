@@ -73,6 +73,13 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 .st{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:14px;overflow:hidden;margin:12px 0}.st div{background:var(--tint);padding:9px 12px;font-size:14px;color:var(--soft)}.st b{display:block;font-size:19px;color:var(--ink);line-height:1.2}
 .hero{width:100%;aspect-ratio:16/8;object-fit:cover;border-radius:14px;display:block}
 .pips{display:flex;gap:5px;margin:10px 0 0}.pips i{flex:1;height:9px;border-radius:5px;background:var(--line)}.pips i.f{background:var(--go)}
+.gdot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.good{background:var(--tint);border-radius:14px;padding:12px;margin-bottom:10px;display:grid;gap:8px}.good.empty{background:none;border:2px dashed var(--line);color:var(--soft);text-align:center;padding:18px}
+.good .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.good h3{font-size:16px;font-weight:800}.good .top b{font-size:17px}.good .top small{font-weight:400;font-size:13px;color:var(--soft)}.good .bar{margin:0;background:var(--line)}.good .bar i{background:var(--go)}.good p{font-size:14px;color:var(--soft)}.good p:empty{display:none}
+.sws{display:flex;gap:14px}.sws:empty{display:none}.sw{display:flex;align-items:center;gap:8px;background:none;padding:0;font-size:14px}.sw i{width:38px;height:22px;border-radius:11px;background:#b9c9c6;position:relative;transition:background-color .2s}.sw i::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}.sw[aria-pressed=true] i{background:var(--go)}.sw[aria-pressed=true] i::after{left:19px}
+.qty{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:14px;color:var(--soft)}.qty span{margin-right:auto}.qty button{min-height:36px;height:36px;min-width:52px;background:var(--tint);color:var(--ink)}.qty button[aria-pressed=true]{background:var(--pine);color:#fff}
+.cities{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}.cities button{flex:none;background:var(--tint);font-size:14px;padding:0 14px}.cities button[aria-pressed=true]{background:var(--pine);color:#fff}.cities .more{background:none;border:1px dashed var(--line)}
+.deal{display:grid;grid-template-columns:1fr 68px 68px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.deal h4{margin:0;font-size:15px}.deal p{font-size:13px;color:var(--soft)}.deal .up{color:var(--go)}.deal .down{color:var(--red)}.deal .b{padding:4px;font-size:14px}
 .sec{font-size:17px;font-weight:800;margin:18px 0 6px}.note{font-size:14px;color:var(--soft);margin-top:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{background:var(--tint);padding:4px 12px;font-size:14px;line-height:1.2;text-align:left}.chips button[aria-pressed=true]{background:var(--pine);color:#fff}.chips .lk{opacity:.72}.chips small{display:block;font-size:13px;font-weight:400}
 .row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px}.row:nth-child(odd){background:var(--tint)}.row span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}.row .n{width:34px;font-weight:800}.row{width:100%;text-align:left;font-weight:400}button.row{background:none}button.row:nth-child(odd){background:var(--tint)}button.row:hover{background:#d5e8e4}.row.me{background:var(--gold);font-weight:800}
@@ -638,19 +645,21 @@ const sellAt = (m, g) => priceAt(m, g) * .95, buyAt = (m, g) => priceAt(m, g) * 
 /* a big deal moves the price against you; the market recovers over a couple of minutes */
 const shove = (m, g, q) => { const k = pressKey(m, g); S.press[k] = Math.max(-.5, Math.min(.5, (S.press[k] || 0) + q / (stockCap() * 4))); };
 const tripTime = m => 20 + Math.abs(m - S.map) * 5;
-function sendGoods(m, g) {
-    const q = Math.floor(Math.min(have(g), stockCap() / 2));
+const sendable = (g, frac = 1) => Math.floor(Math.min(have(g), stockCap() / 2) * frac);
+function sendGoods(m, g, frac = 1) {
+    const q = sendable(g, frac);
     if (q < 1 || !(S.maps.includes(m) || GOODS[g].export) || S.orders.length >= SHIP_SLOTS)
         return 0;
     const press = (S.press[pressKey(m, g)] || 0) + q / (stockCap() * 8), pay = q * priceAt(m, g, Math.min(.5, press)) * .95;
     S.stock[g] = have(g) - q;
     shove(m, g, q);
-    S.orders.push({ g, m, q, pay, left: tripTime(m) });
+    S.orders.push({ g, m, q, pay, left: tripTime(m), total: tripTime(m) });
     return q;
 }
 const lotSize = () => Math.max(1, Math.floor(stockCap() / 4));
-function buyGoods(m, g) {
-    const q = Math.floor(Math.min(lotSize(), stockCap() - have(g), S.cash / buyAt(m, g)));
+const buyable = (g, frac = 1) => Math.max(0, Math.floor(Math.min(lotSize() * frac, stockCap() - have(g))));
+function buyGoods(m, g, frac = 1) {
+    const q = Math.floor(Math.min(lotSize() * frac, stockCap() - have(g), S.cash / buyAt(m, g)));
     if (q < 1 || !S.maps.includes(m) || !pay(q * buyAt(m, g)))
         return 0;
     S.stock[g] = have(g) + q;
@@ -3343,22 +3352,38 @@ const V = {
     ev() { const e = S.ev, E = e && EVENTS[e.k]; if (!E)
         return { t: 'Economy', s: 'All quiet', h: '<p>No event is running. A new one comes along every few minutes.</p>' }; return { t: E.n, s: 'Economic event', h: `<div class="box ${E.good ? 'good' : 'bad'}"><p style="margin:0">${E.d}</p><div class="st" style="margin-bottom:0"><div style="background:#fff">Time left${live('evt')}</div><div style="background:#fff">Total income now<b class="num" data-l="tot|"></b></div></div></div><p class="note">${E.good ? E.tip : 'Wait it out, or pay once to end it now. The price stays the same, so acting early is worth more.'}</p>`, f: (E.fix ? btn('fix', E.fix, e.cost) : `<button class="b" data-a="open|${E.on === 'ship' ? 'logi' : 'biz'}">${E.on === 'ship' ? 'Go to logistics' : 'Go to business'}</button>`) + '<button class="b alt" data-a="close">Close</button>' }; },
     trade() {
-        const tab = ui.k || (ui.k = 'Market'), c = ui.a && S.maps.includes(+ui.a) ? +ui.a : S.map, ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k)), cap = stockCap();
-        const tabs = `<div class="tabs">${['Market', 'Storage'].map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
-        const dot = g => `<i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${GOODS[g].c};margin-right:6px"></i>`;
-        const going = S.orders.map(o => `<p class="note" style="margin:4px 0">${num(o.q)} ${GOODS[o.g].n.toLowerCase()} to ${MAPS[o.m].n}: <b class="num">${fmt(o.pay)}</b> in ${Math.ceil(o.left)}s</p>`).join('');
-        let h = tabs + (ids.length ? '' : `<div class="box"><h3>Start an industry</h3><p>Open the Factory Belt in Starter City, then build a grain farm or timber camp. You can also buy goods in one city and sell them in another.</p><div class="act">${btn('open|build|Industry', 'Open industry buildings', null, 'alt')}</div></div>`);
-        if (tab === 'Market') {
-            h += `<h3 class="sec">City</h3><div class="chips">${S.maps.slice().sort((x, y) => x - y).map(m => `<button data-a="city|${m}" aria-pressed="${m === c}">${MAPS[m].n}</button>`).join('')}${S.maps.length < Object.keys(MAPS).length ? '<button class="lk" data-a="open|map">More cities<small>Open the map</small></button>' : ''}</div>${going}<p class="note">A green price is above normal: sell here. A red price is below normal: buy here. Big deals move the price.</p>` +
-                Object.keys(GOODS).map(g => { const r = priceAt(c, g) / GOODS[g].p, cls = r > 1.1 ? 'g' : '', red = r < .9 ? 'color:var(--red)' : ''; return `<div class="it"><div style="grid-column:1/-1"><h3>${dot(g)}${GOODS[g].n}</h3><p>Sell <b class="num ${cls}" style="${red}">${fmt(sellAt(c, g))}</b> · Buy <b class="num">${fmt(buyAt(c, g))}</b> · You have <b class="num">${num(Math.floor(have(g)))}</b></p></div><div class="act" style="grid-column:1/-1;display:flex;gap:8px"><button class="b ${have(g) >= 1 && S.orders.length < SHIP_SLOTS ? '' : 'off'}" data-a="sellg|${c}|${g}">Sell ${num(Math.floor(Math.min(have(g), cap / 2)))}</button><button class="b alt" data-a="buyg|${c}|${g}">Buy ${num(lotSize())}</button></div></div>`; }).join('');
+        const ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k)), cap = stockCap(), c = ui.a && S.maps.includes(+ui.a) ? +ui.a : S.map, frac = tradeQty, free = SHIP_SLOTS - S.orders.length;
+        const made = g => ids.filter(i => KINDS[S.b[i].k].out === g).reduce((a, i) => a + factoryRate(S.b[i].k, PLOT[i].map, S.b[i].l), 0);
+        const used = g => ids.reduce((a, i) => a + ((KINDS[S.b[i].k].in || {})[g] || 0) * factoryRate(S.b[i].k, PLOT[i].map, S.b[i].l), 0);
+        const mine = Object.keys(GOODS).filter(g => have(g) >= 1 || made(g) || used(g) || S.autoSell[g] || S.autoBuy[g]);
+        const tab = ['My goods', 'Market', 'Shipments'].includes(ui.k) ? ui.k : (ui.k = mine.length ? 'My goods' : 'Market');
+        const tabs = `<div class="tabs">${['My goods', 'Market', 'Shipments'].map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}${x === 'Shipments' && S.orders.length ? ` (${S.orders.length})` : ''}</button>`).join('')}</div>`;
+        const dot = g => `<i class="gdot" style="background:${GOODS[g].c}"></i>`;
+        const amount = `<div class="qty"><span>Amount</span>${[[.25, '¼'], [.5, '½'], [1, 'All']].map(([v, l]) => `<button data-a="qty|${v}" aria-pressed="${v === frac}">${l}</button>`).join('')}</div>`;
+        let h = tabs;
+        if (!ids.length && !mine.length && tab !== 'Shipments')
+            h += `<div class="box"><p style="margin:0">No goods yet. Buy cheap in one city and sell dear in another, or build a farm or timber camp.</p><div class="act">${btn('open|build|Industry', 'Open industry buildings', null, 'alt')}</div></div>`;
+        if (tab === 'My goods') {
+            h += mine.length ? amount + mine.map(g => {
+                const q = sendable(g, frac), m = made(g), u = used(g), best = Object.keys(MAPS).map(Number).filter(x => S.maps.includes(x) || GOODS[g].export).sort((x, y) => sellAt(y, g) - sellAt(x, g))[0], tog = (key, on, label) => `<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
+                return `<div class="good"><div class="top"><h3>${dot(g)}${GOODS[g].n}</h3><b class="num">${num(Math.floor(have(g)))} <small>/ ${num(cap)}</small></b></div><i class="bar"><i style="width:${Math.min(100, have(g) / cap * 100)}%"></i></i>
+      <p>${m ? `Made <b class="num">${num(m)}/s</b>` : ''}${m && u ? ' · ' : ''}${u ? `Used <b class="num">${num(u)}/s</b>` : ''}</p>
+      <button class="b ${q && free ? '' : 'off'}" data-a="sellg|${best}|${g}|${frac}">${q ? `Sell ${num(q)} to ${MAPS[best].n}<small class="num">about ${fmt(q * sellAt(best, g))}</small>` : 'Nothing to sell yet'}</button>
+      <div class="sws">${tog('asell', S.autoSell[g], 'Auto-sell')}${u ? tog('abuy', S.autoBuy[g], 'Auto-buy') : ''}</div></div>`;
+            }).join('') + '<p class="note">Auto-sell sends anything above half to a local dealer at 75% of the normal price. Auto-buy gets factory inputs at 125%. Warehouses and container yards add room.</p>' : (ids.length ? '<p class="note">Your factories have not made anything yet.</p>' : '');
         }
-        else
-            h += `<div class="st"><div>Room for each good<b class="num">${num(cap)}</b></div><div>Factories<b class="num">${ids.length}</b></div></div><p class="note">Warehouses and container yards add room. Auto-sell sends anything above half to a local dealer at 75% of the normal price. Auto-buy gets factory inputs at 125%.</p>` +
-                Object.keys(GOODS).map(g => {
-                    const made = ids.filter(i => KINDS[S.b[i].k].out === g).reduce((a, i) => a + factoryRate(S.b[i].k, PLOT[i].map, S.b[i].l), 0), used = ids.some(i => (KINDS[S.b[i].k].in || {})[g]), tog = (key, on, label) => `<button class="b ${on ? '' : 'alt'}" aria-pressed="${!!on}" data-a="${key}|${g}">${label}: ${on ? 'on' : 'off'}</button>`;
-                    return `<div class="it"><div style="grid-column:1/-1"><h3>${dot(g)}${GOODS[g].n}</h3><p><b class="num">${num(Math.floor(have(g)))}</b> in storage${made ? ` · made <b class="num">${num(made)}/s</b>` : ''}</p></div><div class="act" style="grid-column:1/-1;display:flex;gap:8px">${tog('asell', S.autoSell[g], 'Auto-sell')}${used ? tog('abuy', S.autoBuy[g], 'Auto-buy') : ''}</div></div>`;
-                }).join('');
-        return { t: 'Trade', s: `${S.orders.length} of ${SHIP_SLOTS} shipments on the way`, h };
+        else if (tab === 'Market') {
+            h += `<div class="cities">${S.maps.slice().sort((x, y) => x - y).map(m => `<button data-a="city|${m}" aria-pressed="${m === c}">${MAPS[m].n}</button>`).join('')}${S.maps.length < Object.keys(MAPS).length ? '<button class="more" data-a="open|map">+ More cities</button>' : ''}</div>` + amount +
+                [['Raw', ['grain', 'wood', 'sand', 'iron', 'oil']], ['Processed', ['food', 'furn', 'glass', 'steel', 'plastic', 'fuel']], ['Finished', ['mach', 'elec', 'car', 'drone']]].map(([title, list]) => `<h3 class="sec">${title}</h3>` + list.map(g => {
+                    const r = priceAt(c, g) / GOODS[g].p, q = sendable(g, frac), n = buyable(g, frac);
+                    return `<div class="deal"><div><h4>${dot(g)}${GOODS[g].n}</h4><p><b class="num ${r > 1.1 ? 'up' : r < .9 ? 'down' : ''}">${r > 1.1 ? '▲ ' : r < .9 ? '▼ ' : ''}${fmt(sellAt(c, g))}</b> · have <span class="num">${num(Math.floor(have(g)))}</span></p></div><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${c}|${g}|${frac}">Sell<small class="num">${num(q)}</small></button><button class="b alt" data-a="buyg|${c}|${g}|${frac}">Buy<small class="num">${num(n)}</small></button></div>`;
+                }).join('')).join('') +
+                '<p class="note">▲ above normal: a good place to sell. ▼ below normal: a good place to buy. The price shown is what you get for selling; buying costs a little more. Big deals move the price.</p>';
+        }
+        else {
+            h += Array.from({ length: SHIP_SLOTS }, (_, i) => { const o = S.orders[i]; return o ? `<div class="good"><div class="top"><h3>${dot(o.g)}${num(o.q)} ${GOODS[o.g].n.toLowerCase()}</h3><b class="num">${fmt(o.pay)}</b></div><i class="bar"><i style="width:${Math.max(0, Math.min(100, (1 - o.left / (o.total || o.left || 1)) * 100))}%"></i></i><p>To ${MAPS[o.m].n} · arrives in <b class="num">${Math.ceil(o.left)}s</b></p></div>` : `<div class="good empty">Slot ${i + 1} is free</div>`; }).join('');
+        }
+        return { t: 'Trade', s: `Storage ${num(cap)} each · ${free} of ${SHIP_SLOTS} shipments free`, h };
     },
     map() { return { t: 'Map', s: 'Ferries and cargo ships link the islands', h: Object.keys(MAPS).map(id => { const m = +id, M = MAPS[m], o = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length; return `<div class="row" style="flex-wrap:wrap"><span class="n">${m}</span><span><b>${M.n}</b><br><small style="font-size:14px">${o ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned · prices and income ×${M.m}` : M.d}</small></span>${o ? (S.map === m ? '<span class="note" style="margin:0">You are here</span>' : btn('sail|' + m, 'Sail')) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}</button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost)}</div>`; }).join('') + (S.map === 1 ? `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>`; }).join('') : '') }; },
     dist(d) { const D = DIST[d], w = hqWhy(D.hq); return { t: D.n, s: 'District not open yet', h: `<p>${{ B: 'Twelve standard lots and one large plot, with room for bigger shops.', C: 'Premium land with room for malls and corporate towers.', D: 'Garages, warehouses, a container yard and the train terminal go here.', E: 'The quay, the cranes and the cargo ships. Port facilities go here.', F: 'Plots for farms, timber camps, quarries and factories.', G: 'Seaside plots for oil and gas terminals.' }[d]}</p><div class="st"><div>Plots inside<b>${PLOTS[1].filter(p => p.d === d && p.zone !== 'H').length}</b></div><div>Price<b class="num">${fmt(D.cost)}</b></div></div>`, f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : btn('undist|' + d, 'Open', D.cost)) + '<button class="b alt" data-a="close">Cancel</button>' }; },
@@ -3385,6 +3410,7 @@ function exportList(g) {
         Object.keys(MAPS).map(Number).filter(m => m !== S.map).map(m => `<div class="row"><span><b>${MAPS[m].n}</b><br><small class="num">${fmt(sellAt(m, g))} each</small></span><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${m}|${g}">Ship</button></div>`).join('');
 }
 const LEV = ['Easy', 'Standard', 'Tough'];
+let tradeQty = 1;
 function contracts() {
     if (!fleetRate())
         return `<p style="margin-bottom:12px">Clients only sign with companies that can deliver. Buy a vehicle, train or ship and offers will arrive.</p><button class="b" data-a="pick|Trucks">See vehicles</button>`;
@@ -3400,7 +3426,8 @@ function render(keep = true) { document.body.classList.toggle('paneled', !!ui); 
     return; if ((ui.v === 'bld' || ui.v === 'man') && !S.b[ui.a])
     return close(); if (ui.v === 'riv' && !S.rv[ui.a])
     return S.b[ui.a] ? open('bld', ui.a) : close(); if (ui.v === 'plot' && !vacant(PLOT[ui.a]))
-    return close(); const r = V[ui.v](ui.a), b = $('body'), y = keep ? b.scrollTop : 0; $('ph').textContent = r.t; $('ps').innerHTML = r.s; b.innerHTML = r.h; $('foot').innerHTML = r.f || ''; b.scrollTop = y; $('panel').hidden = false; $('panel').classList.toggle('short', ['bld', 'man', 'dist', 'riv', 'ev', 'co', 'away', 'menu'].includes(ui.v)); for (const n of Array.from($('nav').children))
+    return close(); const r = V[ui.v](ui.a), b = $('body'), y = keep ? b.scrollTop : 0, cx = keep ? b.querySelector('.cities')?.scrollLeft || 0 : 0; $('ph').textContent = r.t; $('ps').innerHTML = r.s; b.innerHTML = r.h; $('foot').innerHTML = r.f || ''; b.scrollTop = y; $('panel').hidden = false; const strip = b.querySelector('.cities'); if (strip)
+    strip.scrollLeft = cx; $('panel').classList.toggle('short', ['bld', 'man', 'dist', 'riv', 'ev', 'co', 'away', 'menu'].includes(ui.v)); for (const n of Array.from($('nav').children))
     n.setAttribute('aria-pressed', String(n.dataset.a === 'open|' + (ui.v === 'logi' ? 'biz' : ui.v))); $('goal').hidden = true; refreshLive(); frameInset(); }
 function refreshLive() { for (const e of document.querySelectorAll('#panel [data-fill]')) {
     const m = S.space.m;
@@ -3555,8 +3582,13 @@ const ACT = {
         save();
         open('bld', id);
     }
-    else
-        short(c); },
+    else if (c > S.cash)
+        short(c);
+    else {
+        toast('That lot is not available', 'bad');
+        sfx.no();
+        render();
+    } },
     up: id => { const c = upCost(id); spend(A.up(id), c, () => { sfx.up(); if (PLOT[id].map === S.map)
         celebrate(id, 'Level ' + S.b[id].l); if (S.b[id].k === 'port')
         cranes(); }); },
@@ -3678,7 +3710,7 @@ const ACT = {
     }
     else
         short(c); },
-    city: m => { sfx.tap(); ui.a = m; render(); }, sellg: (m, g) => { const q = sendGoods(+m, g); if (q) {
+    city: m => { sfx.tap(); ui.a = m; render(); }, qty: v => { sfx.tap(); tradeQty = +v; render(); }, sellg: (m, g, f) => { const q = sendGoods(+m, g, +f || 1); if (q) {
         sfx.coin();
         toast(`${num(q)} ${GOODS[g].n.toLowerCase()} sent to ${MAPS[m].n}`, 'good');
         save();
@@ -3687,7 +3719,7 @@ const ACT = {
         toast(S.orders.length >= SHIP_SLOTS ? 'All shipments are busy' : 'Nothing to sell yet', 'bad');
         sfx.no();
     } render(); },
-    buyg: (m, g) => { const q = buyGoods(+m, g); if (q) {
+    buyg: (m, g, f) => { const q = buyGoods(+m, g, +f || 1); if (q) {
         sfx.tap();
         toast(`Bought ${num(q)} ${GOODS[g].n.toLowerCase()}`, 'good');
         save();
