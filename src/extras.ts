@@ -135,8 +135,8 @@ Object.assign(ACT,{
 if('serviceWorker' in navigator&&(location.hostname.endsWith('.github.io')||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- one menu for the extras, and Logistics as a second page of Business ---------- */
-const bizSwitch=(on:string)=>`<div class="tabs">${[['biz','Buildings'],['logi','Logistics']].map(([v,l])=>`<button data-a="go|${v}" aria-pressed="${v===on}">${l}</button>`).join('')}</div>`;
-for(const v of['biz','logi']){const page=V[v];V[v]=(a?:any)=>{const r=page(a);r.h=bizSwitch(v)+r.h;return r}}
+const bizSwitch=(on:string)=>`<div class="tabs">${[['go|biz','Buildings',on==='biz'],['lg|Fleet','Fleet',on==='Fleet'],['lg|Contracts','Contracts',on==='Contracts']].map(([a,l,p])=>`<button data-a="${a}" aria-pressed="${p}">${l}${l==='Contracts'&&newOffers()?'<i class="newdot" aria-label="new offers"></i>':''}</button>`).join('')}</div>`;
+for(const v of['biz','logi']){const page=V[v];V[v]=(a?:any)=>{const r=page(a);r.h=bizSwitch(v==='logi'?ui.k:v)+r.h;return r}}
 (V as any).menu=()=>{const row=(v,icon,name,hint,dot?)=>`<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span>${dot?'<i class="dot"></i>':''}</button>`;
  return{t:'Menu',s:esc(S.name),h:`<div class="menu">${row('rewards','gift','Rewards',giftReady()?'Your daily gift is ready':'Gifts, missions, awards and stats',giftReady())}${row('board','cup','Leaderboard','Rivals and real players')}${row('set','gear','Settings','Name, graphics, sound and account')}</div>`}};
 Object.assign(ACT,{go:v=>{sfx.tap();open(v)}});
