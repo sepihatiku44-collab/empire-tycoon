@@ -186,11 +186,16 @@ const builders=()=>BUILDERS+(WALLET.builder?1:0);
 const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.max(0,builders()-jobs().length);
 /* Gems: added by the developer only, spent on time and looks. They never turn into cash. */
 const GEM_SECONDS=300, BUILDER_GEMS=600;
-const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done?Math.max(1,Math.ceil((b.done-Date.now())/1000/GEM_SECONDS)):0};
-const finishNow=(id:string)=>{if(S.b[id]&&S.b[id].done)S.b[id].done=Date.now()};
-const startWork=(b:Biz,cost:number)=>{b.done=Date.now()+buildTime(cost)*(calBoost('fast')?500:1000)};
+const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done&&workLeft(id)>=0?Math.max(1,Math.ceil(workLeft(id)/1000/GEM_SECONDS)):0};
+const finishNow=(id:string)=>{if(S.b[id]&&S.b[id].done>0)S.b[id].done=CLOCK.now()};
+/* Work ends at a time on CLOCK (the server's on the web), so changing the phone's clock skips nothing.
+   Started while the server cannot be reached, it is kept as minus its length and begins when the clock is back. */
+const startWork=(b:Biz,cost:number)=>{const ms=buildTime(cost)*(calBoost('fast')?500:1000);b.dur=ms;b.done=CLOCK.ready?CLOCK.now()+ms:-ms};
+/* milliseconds left, or -1 while waiting for the clock */
+const workLeft=(id:string)=>{const d=S.b[id]&&S.b[id].done;return!d?0:!CLOCK.ready||d<0?-1:Math.max(0,d-CLOCK.now())};
 /* finished work takes effect; returns the lots that just completed */
-function finishBuilds(){const out=jobs().filter(i=>S.b[i].done<=Date.now());for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.done}S.stats.built=(S.stats.built||0)+out.length;return out}
+function finishBuilds(){if(!CLOCK.ready)return[];const now=CLOCK.now();for(const i of jobs()){const b=S.b[i];if(b.done<0)b.done=now-b.done;else if(b.done>now+288e5)b.done=now+288e5/* no job is longer than 8 hours */}
+ const out=jobs().filter(i=>S.b[i].done<=now);for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.dur;delete b.done}S.stats.built=(S.stats.built||0)+out.length;return out}
 const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*(KINDS[b.k].cat==='Commercial'&&calBoost('rush')?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);

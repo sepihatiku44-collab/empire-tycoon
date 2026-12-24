@@ -97,3 +97,6 @@ Untuk pemain yang sign in, bil disimpan dan dikira oleh server (supabase/tax.sql
 ## Kalendar event
 10 event harian bergilir ikut tarikh dan 5 event mingguan (Isnin-Ahad). ☰ → Events menunjukkan jadual gaya Gantt. Ganjaran duit dan bonus, tiada gem.
 Masa event diambil dari server (public.server_now), bukan jam telefon; hari bertukar jam 12 malam waktu Malaysia. Tanpa internet, event dijeda.
+
+## Naik taraf bangunan
+Setiap level menambah hiasan di map. Panel bangunan menunjukkan pratonton level seterusnya; Business → Upgrade list menyusun yang paling berbaloi; bar masa di atas bangunan. Masa binaan ikut jam server di versi web; tanpa internet, binaan menunggu.

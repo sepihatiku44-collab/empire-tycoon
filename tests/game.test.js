@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -199,4 +199,24 @@ test('events follow the calendar clock, not the device, and pause without it', (
   assert.strictEqual(g.CAL.day(Date.UTC(2026, 11, 24, 16)), S.cal.d + 1, 'a new day starts at midnight in Malaysia');
   g.CLOCK.ready = false;
   assert.ok(!g.calOn(g.CAL.daily(S.cal.d)));
+});
+
+test('construction follows the calendar clock and waits when there is none', () => {
+  const g = game(), S = g.S, server = 1.8e12;
+  g.CLOCK.now = () => server;
+  S.cash = 1e6;
+  const lot = g.PLOTS[1].find(p => g.vacant(p) && g.plotOpen(p) && g.fits('shop1', p));
+  assert.ok(g.A.buy(lot.id, 'shop1'));
+  const b = S.b[lot.id];
+  assert.strictEqual(b.done, server + b.dur, 'ends on the server clock, whatever the device says');
+  b.done = server + 1e12;
+  g.finishBuilds();
+  assert.strictEqual(b.done, server + 8 * 3600e3, 'never more than 8 hours away');
+  g.CLOCK.ready = false;
+  b.done = -5000;
+  assert.strictEqual(g.finishBuilds().length, 0);
+  assert.strictEqual(g.workLeft(lot.id), -1);
+  g.CLOCK.ready = true;
+  g.finishBuilds();
+  assert.strictEqual(b.done, server + 5000, 'starts once the clock is back');
 });

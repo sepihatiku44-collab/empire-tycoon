@@ -10,7 +10,7 @@ async function clockSync() {
     if (!r.ok || !(at > 0)) return;
     const base = at + (got - sent) / 2;
     CLOCK.now = () => Math.round(base + performance.now() - got); CLOCK.ready = true;
-    if (ui && ui.v === 'cal') redraw();
+    if (ui && ['cal', 'bld', 'upg'].includes(ui.v)) redraw();
   } catch (e) { /* offline: events stay paused until the server answers */ }
 }
 /* the same hosts as cloud save; anywhere else (a preview, a local file) has no server and uses the device */
