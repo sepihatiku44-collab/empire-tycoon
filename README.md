@@ -92,3 +92,4 @@ npm test            # lot lama tidak berpindah, kilang berfungsi, jual beli
 
 ## Datuk Bandar (cukai)
 Bil setiap 7 hari sebenar ikut kekayaan (percuma bawah $1J, 2% / 4% / 7% / 10% ikut julat). 3 hari untuk bayar; lewat = pendapatan -25%; bayar tepat masa = +5%. Bil tak bertindih.
+Untuk pemain yang sign in, bil disimpan dan dikira oleh server (supabase/tax.sql). Lonjakan kekayaan yang mustahil ditanda dan disembunyikan dari leaderboard; dev boleh benarkan semula di Developer panel.

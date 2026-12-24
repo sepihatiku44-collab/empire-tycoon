@@ -92,7 +92,7 @@ const CLOUD = (() => {
     if (!user || !playing) return;
     if (!S.set.share) { must(await sb.from('players').delete().eq('user_id', user.id)); return }
     const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, taxpayer: S.tax.good > Date.now(), updated_at: new Date().toISOString() }));
+    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
   }
 
   function newPassword() {

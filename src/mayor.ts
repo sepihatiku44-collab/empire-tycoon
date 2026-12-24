@@ -9,12 +9,47 @@
     <div class="good"><div class="top"><h3>Built with your tax</h3><b class="num">${level} <small>/ ${CIVIC.length}</small></b></div><p>You have paid ${fmt(t.paid)}.${next ? ` ${next[1]} at ${fmt(next[0])}.` : ' The city is complete.'}</p></div>
     <h3 class="sec">Rates on your net worth</h3>${bands}<p class="note">Each rate applies only to the part inside its band. Gifts to the City Foundation since the last bill come off the next one, up to half. Gems cannot pay tax.</p>` };
 };
+/* ---------- signed in: the server keeps the bill, by its own clock (supabase/tax.sql) ---------- */
+let taxBusy = false, taxAsked = 0;
+/* the server's times, moved onto this device's clock, so changing the clock does not move them */
+function taxFrom(j: any) {
+  const off = Date.now() - j.now, at = (v: any) => +v ? +v + off : 0;
+  S.tax = { ...S.tax, next: at(j.next), due: +j.due, issued: at(j.issued), good: at(j.good), paid: +j.paid, srv: 1 };
+}
+const builtNote = (before: number) => { if (civicLevel() <= before) return false; beautify(); toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good'); return true };
+async function taxSync() {
+  if (taxBusy || !CLOUD.signedIn()) return;
+  taxBusy = true; taxAsked = Date.now();
+  try {
+    const had = S.tax.due, before = civicLevel();
+    const { data, error } = await CLOUD.db().rpc('tax_sync', { worth: Math.round(netWorth()), donated: Math.round(S.donated || 0), local_due: Math.round(S.tax.due), local_next: Math.round(S.tax.next), local_paid: Math.round(S.tax.paid) });
+    if (error) throw error;
+    taxFrom(data); builtNote(before);
+    if (S.tax.due > had) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(S.tax.due)}. See ☰ → Mayor`) }
+    save(); if (ui && ui.v === 'tax') redraw();
+  } catch (e) { /* no connection: it asks again in a minute */ }
+  taxBusy = false;
+}
+const paidNote = (before: number) => { sfx.coin(); if (!builtNote(before)) toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good'); save(); hud(); if (ui) render() };
+async function payOnline(before: number) {
+  const sum = Math.floor(Math.min(S.cash, Math.ceil(S.tax.due)));
+  if (taxBusy || sum < 1) return;
+  taxBusy = true; S.cash -= sum;/* set aside first, so it cannot be spent twice */
+  try {
+    const { data, error } = await CLOUD.db().rpc('tax_pay', { amount: sum });
+    if (error) throw error;
+    taxFrom(data); paidNote(before);
+  } catch (e) { S.cash += sum; sfx.no(); toast('Could not reach the city office. Try again', 'bad') }
+  taxBusy = false;
+}
 Object.assign(ACT, {
   paytax: () => {
-    const before = civicLevel(), sent = payTax(Date.now());
-    if (!sent) { sfx.no(); return toast('You have no cash to pay with', 'bad') }
-    sfx.coin(); if (civicLevel() > before) { sfx.big(); beautify(); toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good') } else toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good');
-    save(); hud(); render();
+    const before = civicLevel();
+    if (S.cash < 1) { sfx.no(); return toast('You have no cash to pay with', 'bad') }
+    if (CLOUD.signedIn()) return payOnline(before);
+    /* a bill from the server can only be paid there */
+    if (CLOUD.db() || S.tax.srv) { sfx.no(); return toast('Sign in and wait for the cloud to pay this bill', 'bad') }
+    if (payTax(Date.now())) paidNote(before);
   }
 });
 const menuMayor = (V as any).menu;
@@ -23,7 +58,11 @@ const menuMayor = (V as any).menu;
 let taxWait = 0, wasLate = false;
 HOOKS.push(dt => {
   taxWait += dt; if (taxWait < 1) return; taxWait = 0;
-  const now = Date.now(), bill = taxStep(now), late = taxLate(now);
+  const now = Date.now();
+  if (CLOUD.signedIn() && now - taxAsked > (now >= S.tax.next ? 1e4 : 6e4)) taxSync();
+  /* while signed in only the server sends bills */
+  const bill = CLOUD.db() ? 0 : taxStep(now), late = taxLate(now);
+  if (bill) S.tax.srv = 0;
   if (bill) { sfx.up(); toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`); save() }
   else if (late && !wasLate) toast('Your tax is overdue: income is 25% lower', 'bad');
   wasLate = late; if (bill && ui && ui.v === 'tax') redraw();

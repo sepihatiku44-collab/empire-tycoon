@@ -3502,7 +3502,7 @@ const CLOUD = (() => {
             return;
         }
         const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, taxpayer: S.tax.good > Date.now(), updated_at: new Date().toISOString() }));
+        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
     }
     function newPassword() {
         if (document.getElementById('cloudpw'))
@@ -5318,7 +5318,7 @@ HOOKS.push(dt => {
 /* ---------- GEM SHOP: pay by QR, the developer checks the money and adds the gems (supabase/gems.sql) ---------- */
 const SHOP = (() => {
     const PAY = { bank: 'Bank QR', paypal: 'PayPal QR' };
-    const data = { packs: [], mine: [], pending: [], qr: {}, loaded: false, error: '' };
+    const data = { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false, error: '' };
     const draft = { ref: '', method: 'bank', gems: '', price: '', email: '', amount: '' };
     let busy = false, armed = 0;
     const must = (r) => { if (r.error)
@@ -5328,7 +5328,7 @@ const SHOP = (() => {
     const redrawShop = () => { if (on('gems', 'pay', 'dev', 'menu', 'life'))
         render(); };
     const bad = (e) => { sfx.no(); toast(e && e.message && e.code === 'P0001' ? e.message : 'That did not work. Check your connection.', 'bad'); };
-    function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], qr: {}, loaded: false }); }
+    function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false }); }
     async function wallet() {
         const c = db();
         if (!c)
@@ -5357,6 +5357,7 @@ const SHOP = (() => {
             data.packs = must(await c.from('gem_packs').select('id,gems,price').order('gems'));
             data.mine = must(await c.from('topups').select('id,gems,price,method,status').eq('user_id', me).order('id', { ascending: false }).limit(5));
             data.pending = WALLET.admin ? must(await c.rpc('admin_pending')) : [];
+            data.flags = WALLET.admin ? must(await c.rpc('admin_flags')) : [];
             await Promise.all(Object.keys(PAY).map(picture));
             data.loaded = true;
             data.error = '';
@@ -5436,6 +5437,7 @@ const SHOP = (() => {
         const waiting = data.pending.map((t) => `<div class="good"><div class="top"><h3>💎 ${t.gems}</h3><b class="num">${esc(t.price)}</b></div><p>${esc(t.email)}<br>${PAY[t.method]} · ref <b>${esc(t.ref)}</b><br>${new Date(t.created_at).toLocaleString()}</p><button class="b" data-a="review|${t.id}|1">${armed === t.id ? 'Tap again to add the gems' : 'Money received'}</button> <button class="b alt" data-a="review|${t.id}|0">Reject</button></div>`).join('') || '<p class="note">Nothing waiting.</p>';
         const packs = data.packs.map((p) => `<div class="row"><span class="n">💎</span><span>${p.gems} for ${esc(p.price)}</span><button class="b alt" data-a="packdel|${p.id}">Remove</button></div>`).join('');
         return { t: 'Developer', s: 'Only your account sees this', h: `<h3 class="sec" style="margin-top:0">Payments to check</h3><p class="note">Check your bank or PayPal first. A reference number alone proves nothing.</p>${waiting}
+      <h3 class="sec">Flagged companies</h3>${data.flags.map((f) => `<div class="row"><span class="n">⚠️</span><span>${esc(f.email)}<br><small>Net worth ${fmt(+f.worth)}</small></span><button class="b alt" data-a="unflag|${f.user_id}">Allow back</button></div>`).join('') || '<p class="note">None. A company is flagged when its worth jumps further than play can explain.</p>'}
       <h3 class="sec">Payment QR</h3>${qr}
       <h3 class="sec">Gem packs</h3>${packs}<div class="good">${field('gems', 'Gems', 'type="text" inputmode="numeric" maxlength="6"')}${field('price', 'Price, as players see it (for example RM 5)', 'type="text" maxlength="40"')}<p><button class="b" data-a="packadd">Add pack</button></p></div>
       <h3 class="sec">Give gems</h3><div class="good">${field('email', 'Player email', 'type="email" autocomplete="off"')}${field('amount', 'Gems (a minus number takes back)', 'type="text" maxlength="7"')}<p><button class="b" data-a="give">Give gems</button></p></div>` };
@@ -5463,6 +5465,7 @@ const SHOP = (() => {
             armed = 0;
             once(async () => { must(await db().rpc('admin_review', { topup: +id, approve: ok === '1' })); toast(ok === '1' ? 'Gems added' : 'Rejected', 'good'); await load(); });
         },
+        unflag: id => once(async () => { must(await db().rpc('admin_unflag', { who: id })); toast('Back on the leaderboard', 'good'); await load(); }),
         packadd: () => {
             const gems = Math.floor(+draft.gems), price = draft.price.trim();
             if (!(gems > 0 && gems <= 100000) || !price) {
@@ -5516,24 +5519,77 @@ V.tax = () => {
     <div class="good"><div class="top"><h3>Built with your tax</h3><b class="num">${level} <small>/ ${CIVIC.length}</small></b></div><p>You have paid ${fmt(t.paid)}.${next ? ` ${next[1]} at ${fmt(next[0])}.` : ' The city is complete.'}</p></div>
     <h3 class="sec">Rates on your net worth</h3>${bands}<p class="note">Each rate applies only to the part inside its band. Gifts to the City Foundation since the last bill come off the next one, up to half. Gems cannot pay tax.</p>` };
 };
+/* ---------- signed in: the server keeps the bill, by its own clock (supabase/tax.sql) ---------- */
+let taxBusy = false, taxAsked = 0;
+/* the server's times, moved onto this device's clock, so changing the clock does not move them */
+function taxFrom(j) {
+    const off = Date.now() - j.now, at = (v) => +v ? +v + off : 0;
+    S.tax = { ...S.tax, next: at(j.next), due: +j.due, issued: at(j.issued), good: at(j.good), paid: +j.paid, srv: 1 };
+}
+const builtNote = (before) => { if (civicLevel() <= before)
+    return false; beautify(); toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good'); return true; };
+async function taxSync() {
+    if (taxBusy || !CLOUD.signedIn())
+        return;
+    taxBusy = true;
+    taxAsked = Date.now();
+    try {
+        const had = S.tax.due, before = civicLevel();
+        const { data, error } = await CLOUD.db().rpc('tax_sync', { worth: Math.round(netWorth()), donated: Math.round(S.donated || 0), local_due: Math.round(S.tax.due), local_next: Math.round(S.tax.next), local_paid: Math.round(S.tax.paid) });
+        if (error)
+            throw error;
+        taxFrom(data);
+        builtNote(before);
+        if (S.tax.due > had) {
+            sfx.up();
+            toast(`The Mayor sent a tax bill: ${fmt(S.tax.due)}. See ☰ → Mayor`);
+        }
+        save();
+        if (ui && ui.v === 'tax')
+            redraw();
+    }
+    catch (e) { /* no connection: it asks again in a minute */ }
+    taxBusy = false;
+}
+const paidNote = (before) => { sfx.coin(); if (!builtNote(before))
+    toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good'); save(); hud(); if (ui)
+    render(); };
+async function payOnline(before) {
+    const sum = Math.floor(Math.min(S.cash, Math.ceil(S.tax.due)));
+    if (taxBusy || sum < 1)
+        return;
+    taxBusy = true;
+    S.cash -= sum; /* set aside first, so it cannot be spent twice */
+    try {
+        const { data, error } = await CLOUD.db().rpc('tax_pay', { amount: sum });
+        if (error)
+            throw error;
+        taxFrom(data);
+        paidNote(before);
+    }
+    catch (e) {
+        S.cash += sum;
+        sfx.no();
+        toast('Could not reach the city office. Try again', 'bad');
+    }
+    taxBusy = false;
+}
 Object.assign(ACT, {
     paytax: () => {
-        const before = civicLevel(), sent = payTax(Date.now());
-        if (!sent) {
+        const before = civicLevel();
+        if (S.cash < 1) {
             sfx.no();
             return toast('You have no cash to pay with', 'bad');
         }
-        sfx.coin();
-        if (civicLevel() > before) {
-            sfx.big();
-            beautify();
-            toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good');
+        if (CLOUD.signedIn())
+            return payOnline(before);
+        /* a bill from the server can only be paid there */
+        if (CLOUD.db() || S.tax.srv) {
+            sfx.no();
+            return toast('Sign in and wait for the cloud to pay this bill', 'bad');
         }
-        else
-            toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good');
-        save();
-        hud();
-        render();
+        if (payTax(Date.now()))
+            paidNote(before);
     }
 });
 const menuMayor = V.menu;
@@ -5544,7 +5600,13 @@ HOOKS.push(dt => {
     if (taxWait < 1)
         return;
     taxWait = 0;
-    const now = Date.now(), bill = taxStep(now), late = taxLate(now);
+    const now = Date.now();
+    if (CLOUD.signedIn() && now - taxAsked > (now >= S.tax.next ? 1e4 : 6e4))
+        taxSync();
+    /* while signed in only the server sends bills */
+    const bill = CLOUD.db() ? 0 : taxStep(now), late = taxLate(now);
+    if (bill)
+        S.tax.srv = 0;
     if (bill) {
         sfx.up();
         toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`);

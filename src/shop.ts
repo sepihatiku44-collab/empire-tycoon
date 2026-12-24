@@ -1,7 +1,7 @@
 /* ---------- GEM SHOP: pay by QR, the developer checks the money and adds the gems (supabase/gems.sql) ---------- */
 const SHOP = (() => {
   const PAY = { bank: 'Bank QR', paypal: 'PayPal QR' };
-  const data: any = { packs: [], mine: [], pending: [], qr: {}, loaded: false, error: '' };
+  const data: any = { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false, error: '' };
   const draft: Record<string, string> = { ref: '', method: 'bank', gems: '', price: '', email: '', amount: '' };
   let busy = false, armed = 0;
   const must = (r: any) => { if (r.error) throw r.error; return r.data };
@@ -10,7 +10,7 @@ const SHOP = (() => {
   const redrawShop = () => { if (on('gems', 'pay', 'dev', 'menu', 'life')) render() };
   const bad = (e: any) => { sfx.no(); toast(e && e.message && e.code === 'P0001' ? e.message : 'That did not work. Check your connection.', 'bad') };
 
-  function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], qr: {}, loaded: false }) }
+  function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false }) }
 
   async function wallet() {
     const c = db(); if (!c) return clear();
@@ -32,6 +32,7 @@ const SHOP = (() => {
       data.packs = must(await c.from('gem_packs').select('id,gems,price').order('gems'));
       data.mine = must(await c.from('topups').select('id,gems,price,method,status').eq('user_id', me).order('id', { ascending: false }).limit(5));
       data.pending = WALLET.admin ? must(await c.rpc('admin_pending')) : [];
+      data.flags = WALLET.admin ? must(await c.rpc('admin_flags')) : [];
       await Promise.all(Object.keys(PAY).map(picture));
       data.loaded = true; data.error = '';
     } catch (e) { data.error = 'Could not reach the shop. Close this and try again.' }
@@ -89,6 +90,7 @@ const SHOP = (() => {
     const waiting = data.pending.map((t: any) => `<div class="good"><div class="top"><h3>💎 ${t.gems}</h3><b class="num">${esc(t.price)}</b></div><p>${esc(t.email)}<br>${PAY[t.method]} · ref <b>${esc(t.ref)}</b><br>${new Date(t.created_at).toLocaleString()}</p><button class="b" data-a="review|${t.id}|1">${armed === t.id ? 'Tap again to add the gems' : 'Money received'}</button> <button class="b alt" data-a="review|${t.id}|0">Reject</button></div>`).join('') || '<p class="note">Nothing waiting.</p>';
     const packs = data.packs.map((p: any) => `<div class="row"><span class="n">💎</span><span>${p.gems} for ${esc(p.price)}</span><button class="b alt" data-a="packdel|${p.id}">Remove</button></div>`).join('');
     return { t: 'Developer', s: 'Only your account sees this', h: `<h3 class="sec" style="margin-top:0">Payments to check</h3><p class="note">Check your bank or PayPal first. A reference number alone proves nothing.</p>${waiting}
+      <h3 class="sec">Flagged companies</h3>${data.flags.map((f: any) => `<div class="row"><span class="n">⚠️</span><span>${esc(f.email)}<br><small>Net worth ${fmt(+f.worth)}</small></span><button class="b alt" data-a="unflag|${f.user_id}">Allow back</button></div>`).join('') || '<p class="note">None. A company is flagged when its worth jumps further than play can explain.</p>'}
       <h3 class="sec">Payment QR</h3>${qr}
       <h3 class="sec">Gem packs</h3>${packs}<div class="good">${field('gems', 'Gems', 'type="text" inputmode="numeric" maxlength="6"')}${field('price', 'Price, as players see it (for example RM 5)', 'type="text" maxlength="40"')}<p><button class="b" data-a="packadd">Add pack</button></p></div>
       <h3 class="sec">Give gems</h3><div class="good">${field('email', 'Player email', 'type="email" autocomplete="off"')}${field('amount', 'Gems (a minus number takes back)', 'type="text" maxlength="7"')}<p><button class="b" data-a="give">Give gems</button></p></div>` };
@@ -112,6 +114,7 @@ const SHOP = (() => {
       armed = 0;
       once(async () => { must(await db().rpc('admin_review', { topup: +id, approve: ok === '1' })); toast(ok === '1' ? 'Gems added' : 'Rejected', 'good'); await load() });
     },
+    unflag: id => once(async () => { must(await db().rpc('admin_unflag', { who: id })); toast('Back on the leaderboard', 'good'); await load() }),
     packadd: () => {
       const gems = Math.floor(+draft.gems), price = draft.price.trim();
       if (!(gems > 0 && gems <= 100000) || !price) { sfx.no(); return toast('Type the gems and the price', 'bad') }
