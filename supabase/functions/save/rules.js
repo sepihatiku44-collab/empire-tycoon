@@ -972,6 +972,52 @@ const makesText = (k, map, l) => `${num(factoryRate(k, map, l))} ${GOODS[KINDS[k
 const unitCost = k => { const K = KINDS[k]; return .3 * (1 - .06 * rdLv('lean')) * (GOODS[K.out].p - Object.entries(K.in || {}).reduce((a, [g, q]) => a + q * GOODS[g].p, 0)); };
 const costText = (k, map, l) => `${fmt(factoryRate(k, map, l) * unitCost(k))}/s`;
 let factoryState = {};
+/* the two standing orders, for every good whether or not a factory of that kind is running. The dealer pays 75% and leaves half the
+   storage of anything your own factories use; auto-buy pays 125% and keeps half a minute of supply on the shelf */
+const autoFlow = {}, flowOf = g => autoFlow[g] || (autoFlow[g] = { sell: 0, buy: 0, s: 0, b: 0 });
+const bought = (g, q) => { S.cash -= q * GOODS[g].p * 1.25; S.stock[g] = have(g) + q; flowOf(g).b += q * GOODS[g].p * 1.25; };
+function useRates() { const u = {}; for (const id in S.b) {
+    const b = S.b[id], K = KINDS[b.k];
+    if (isFactory(b.k) && !b.fresh)
+        for (const g in K.in || {})
+            u[g] = (u[g] || 0) + K.in[g] * factoryRate(b.k, PLOT[id].map, b.l);
+} return u; }
+const autoKeep = (g, u) => u[g] ? stockCap() / 2 : 0, autoShelf = (g, u) => Math.min(stockCap() * .1, (u[g] || 0) * 30);
+function stepAuto(dt) {
+    const u = useRates();
+    for (const g in S.autoSell)
+        if (S.autoSell[g] && GOODS[g]) {
+            const q = have(g) - autoKeep(g, u);
+            if (q > 0) {
+                const v = q * GOODS[g].p * .75;
+                soldGoods(g, q, v);
+                S.stock[g] = have(g) - q;
+                flowOf(g).s += v;
+            }
+        }
+    for (const g in S.autoBuy)
+        if (S.autoBuy[g] && u[g]) {
+            const q = Math.min(autoShelf(g, u) - have(g), S.cash * .2 / (GOODS[g].p * 1.25));
+            if (q > 0)
+                bought(g, q);
+        }
+    const e = 1 - Math.exp(-dt / 3);
+    for (const g in autoFlow) {
+        const f = autoFlow[g];
+        f.sell += (f.s / dt - f.sell) * e;
+        f.buy += (f.b / dt - f.buy) * e;
+        f.s = f.b = 0;
+    }
+}
+/* what each standing order is doing right now, in words */
+function autoText(g) {
+    const u = useRates(), f = flowOf(g), t = [];
+    if (S.autoSell[g])
+        t.push(f.sell > .5 ? `Auto-sell: +${fmt(f.sell)}/s` : u[g] ? `Auto-sell: waiting until storage is half full, your factories need this` : 'Auto-sell: on, nothing in stock yet');
+    if (S.autoBuy[g] && u[g])
+        t.push(f.buy > .5 ? `Auto-buy: −${fmt(f.buy)}/s` : have(g) < autoShelf(g, u) * .5 ? 'Auto-buy: not enough cash' : 'Auto-buy: on, shelf is stocked');
+    return t.join(' · ');
+}
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
 function stepIndustry(dt) {
     const ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k) && !S.b[i].fresh);
@@ -1000,8 +1046,7 @@ function stepIndustry(dt) {
                 if (S.autoBuy[g] && have(g) < need) {
                     const extra = Math.min(need - have(g), S.cash / (GOODS[g].p * 1.25));
                     if (extra > 0) {
-                        S.cash -= extra * GOODS[g].p * 1.25;
-                        S.stock[g] = have(g) + extra;
+                        bought(g, extra);
                     }
                 }
                 if (have(g) < need - 1e-9) {
@@ -1021,14 +1066,9 @@ function stepIndustry(dt) {
             factoryState[id] = state;
             if (K.dig && b.dep)
                 b.dep.left = Math.max(0, b.dep.left - q);
-            /* the local dealer takes anything above half the storage, at a lower price */
-            for (const g of [out, ...Object.keys(K.in || {})])
-                if (S.autoSell[g] && have(g) > cap / 2) {
-                    soldGoods(g, have(g) - cap / 2, (have(g) - cap / 2) * GOODS[g].p * .75);
-                    S.stock[g] = cap / 2;
-                }
         }
     }
+    stepAuto(dt);
     const keep = Math.exp(-dt / 900);
     for (const k in S.press)
         S.press[k] *= keep;
@@ -1142,6 +1182,8 @@ function stepOrders(dt) {
         S.orders = S.orders.filter(o => o.left > 0);
     return done;
 }
+/* the market's three shelves, worked out from the goods themselves so a new one can never be left off */
+const goodsGroups = () => { const maker = (g) => Object.values(KINDS).find((k) => k.out === g), all = Object.keys(GOODS), raw = all.filter(g => !maker(g) || !maker(g).in); return [['Raw', raw], ['Processed', all.filter(g => !raw.includes(g) && GOODS[g].p < 2000)], ['Finished', all.filter(g => !raw.includes(g) && GOODS[g].p >= 2000)]]; };
 /* ---------- RISK AND RESOURCES: surveyed deposits, orbital research, and disasters with insurance (rules only) ---------- */
 /* ---- digging: a mine works a deposit until it is empty, then the ground must be surveyed again ---- */
 const GRADES = [[.4, .6, 'Poor'], [.35, 1, 'Fair'], [.2, 1.8, 'Rich'], [.05, 3.5, 'Mother lode']];

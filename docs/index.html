@@ -1089,6 +1089,52 @@ const makesText = (k, map, l) => `${num(factoryRate(k, map, l))} ${GOODS[KINDS[k
 const unitCost = k => { const K = KINDS[k]; return .3 * (1 - .06 * rdLv('lean')) * (GOODS[K.out].p - Object.entries(K.in || {}).reduce((a, [g, q]) => a + q * GOODS[g].p, 0)); };
 const costText = (k, map, l) => `${fmt(factoryRate(k, map, l) * unitCost(k))}/s`;
 let factoryState = {};
+/* the two standing orders, for every good whether or not a factory of that kind is running. The dealer pays 75% and leaves half the
+   storage of anything your own factories use; auto-buy pays 125% and keeps half a minute of supply on the shelf */
+const autoFlow = {}, flowOf = g => autoFlow[g] || (autoFlow[g] = { sell: 0, buy: 0, s: 0, b: 0 });
+const bought = (g, q) => { S.cash -= q * GOODS[g].p * 1.25; S.stock[g] = have(g) + q; flowOf(g).b += q * GOODS[g].p * 1.25; };
+function useRates() { const u = {}; for (const id in S.b) {
+    const b = S.b[id], K = KINDS[b.k];
+    if (isFactory(b.k) && !b.fresh)
+        for (const g in K.in || {})
+            u[g] = (u[g] || 0) + K.in[g] * factoryRate(b.k, PLOT[id].map, b.l);
+} return u; }
+const autoKeep = (g, u) => u[g] ? stockCap() / 2 : 0, autoShelf = (g, u) => Math.min(stockCap() * .1, (u[g] || 0) * 30);
+function stepAuto(dt) {
+    const u = useRates();
+    for (const g in S.autoSell)
+        if (S.autoSell[g] && GOODS[g]) {
+            const q = have(g) - autoKeep(g, u);
+            if (q > 0) {
+                const v = q * GOODS[g].p * .75;
+                soldGoods(g, q, v);
+                S.stock[g] = have(g) - q;
+                flowOf(g).s += v;
+            }
+        }
+    for (const g in S.autoBuy)
+        if (S.autoBuy[g] && u[g]) {
+            const q = Math.min(autoShelf(g, u) - have(g), S.cash * .2 / (GOODS[g].p * 1.25));
+            if (q > 0)
+                bought(g, q);
+        }
+    const e = 1 - Math.exp(-dt / 3);
+    for (const g in autoFlow) {
+        const f = autoFlow[g];
+        f.sell += (f.s / dt - f.sell) * e;
+        f.buy += (f.b / dt - f.buy) * e;
+        f.s = f.b = 0;
+    }
+}
+/* what each standing order is doing right now, in words */
+function autoText(g) {
+    const u = useRates(), f = flowOf(g), t = [];
+    if (S.autoSell[g])
+        t.push(f.sell > .5 ? `Auto-sell: +${fmt(f.sell)}/s` : u[g] ? `Auto-sell: waiting until storage is half full, your factories need this` : 'Auto-sell: on, nothing in stock yet');
+    if (S.autoBuy[g] && u[g])
+        t.push(f.buy > .5 ? `Auto-buy: −${fmt(f.buy)}/s` : have(g) < autoShelf(g, u) * .5 ? 'Auto-buy: not enough cash' : 'Auto-buy: on, shelf is stocked');
+    return t.join(' · ');
+}
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
 function stepIndustry(dt) {
     const ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k) && !S.b[i].fresh);
@@ -1117,8 +1163,7 @@ function stepIndustry(dt) {
                 if (S.autoBuy[g] && have(g) < need) {
                     const extra = Math.min(need - have(g), S.cash / (GOODS[g].p * 1.25));
                     if (extra > 0) {
-                        S.cash -= extra * GOODS[g].p * 1.25;
-                        S.stock[g] = have(g) + extra;
+                        bought(g, extra);
                     }
                 }
                 if (have(g) < need - 1e-9) {
@@ -1138,14 +1183,9 @@ function stepIndustry(dt) {
             factoryState[id] = state;
             if (K.dig && b.dep)
                 b.dep.left = Math.max(0, b.dep.left - q);
-            /* the local dealer takes anything above half the storage, at a lower price */
-            for (const g of [out, ...Object.keys(K.in || {})])
-                if (S.autoSell[g] && have(g) > cap / 2) {
-                    soldGoods(g, have(g) - cap / 2, (have(g) - cap / 2) * GOODS[g].p * .75);
-                    S.stock[g] = cap / 2;
-                }
         }
     }
+    stepAuto(dt);
     const keep = Math.exp(-dt / 900);
     for (const k in S.press)
         S.press[k] *= keep;
@@ -1259,6 +1299,8 @@ function stepOrders(dt) {
         S.orders = S.orders.filter(o => o.left > 0);
     return done;
 }
+/* the market's three shelves, worked out from the goods themselves so a new one can never be left off */
+const goodsGroups = () => { const maker = (g) => Object.values(KINDS).find((k) => k.out === g), all = Object.keys(GOODS), raw = all.filter(g => !maker(g) || !maker(g).in); return [['Raw', raw], ['Processed', all.filter(g => !raw.includes(g) && GOODS[g].p < 2000)], ['Finished', all.filter(g => !raw.includes(g) && GOODS[g].p >= 2000)]]; };
 </script>
 <script>
 /* ---------- RISK AND RESOURCES: surveyed deposits, orbital research, and disasters with insurance (rules only) ---------- */
@@ -6335,7 +6377,7 @@ const span = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Ma
 /* panels. Each returns {t:title, s:subtitle, h:body, f:footer} */
 const btn = (a, label, cost, cls = '', sub = '') => `<button class="b ${cls}" data-a="${a}"${cost != null ? ` data-c="${cost}"` : ''}>${label}${cost != null ? ` <span class="num">${fmt(cost)}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
 const live = (k, a = '') => `<b class="num" data-l="${k}|${a}"></b>`;
-const LIVE = { gemcost: id => String(skipCost(id)), gems: () => String(WALLET.gems), job: id => { const l = workLeft(id); return l < 0 ? 'waiting for server' : S.b[id] && S.b[id].done ? dur(l / 1000) : 'done'; }, fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4} of ${S.con.q}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
+const LIVE = { stk: g => num(Math.floor(have(g))), auto: g => autoText(g), gemcost: id => String(skipCost(id)), gems: () => String(WALLET.gems), job: id => { const l = workLeft(id); return l < 0 ? 'waiting for server' : S.b[id] && S.b[id].done ? dur(l / 1000) : 'done'; }, fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4} of ${S.con.q}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
     bulk: () => { const p = bulkPlan(); return !freeBuilders() ? 'Upgrade all: builders busy' : p.steps.length ? `Upgrade all: ${p.steps.length} for ${fmt(p.cost)}` : 'Upgrade all: none affordable yet'; }, hire: () => { const p = hirePlan(); return p.ids.length ? `Hire ${p.ids.length} manager${p.ids.length > 1 ? 's' : ''} for ${fmt(p.cost)}` : managed().length === Object.keys(S.b).length ? 'Every building has a manager' : 'No manager affordable yet'; },
     score: () => score().toLocaleString('en-US'), rank: () => '#' + rank(),
     promo: id => { const b = S.b[id]; if (!b)
@@ -6461,15 +6503,15 @@ const V = {
         if (tab === 'My goods') {
             h += mine.length ? amount + mine.map(g => {
                 const q = sendable(g, frac), m = made(g), u = used(g), best = knownMaps().filter(x => S.maps.includes(x) || GOODS[g].export).sort((x, y) => sellAt(y, g) - sellAt(x, g))[0], tog = (key, on, label) => `<button class="sw" aria-pressed="${!!on}" data-a="${key}|${g}"><i></i>${label}</button>`;
-                return `<div class="good"><div class="top"><h3>${dot(g)}${GOODS[g].n}</h3><b class="num">${num(Math.floor(have(g)))} <small>/ ${num(cap)}</small></b></div><i class="bar"><i style="width:${Math.min(100, have(g) / cap * 100)}%"></i></i>
+                return `<div class="good"><div class="top"><h3>${dot(g)}${GOODS[g].n}</h3><b class="num">${live('stk', g)} <small>/ ${num(cap)}</small></b></div><i class="bar"><i data-stk="${g}" style="width:${Math.min(100, have(g) / cap * 100)}%"></i></i>
       <p>${m ? `Made <b class="num">${num(m)}/s</b>` : ''}${m && u ? ' · ' : ''}${u ? `Used <b class="num">${num(u)}/s</b>` : ''}</p>
-      <button class="b ${q && free ? '' : 'off'}" data-a="sellg|${best}|${g}|${frac}">${q ? `Sell ${num(q)} to ${MAPS[best].n}<small class="num">about ${fmt(q * sellAt(best, g))}</small>` : 'Nothing to sell yet'}</button>
-      <div class="sws">${tog('asell', S.autoSell[g], 'Auto-sell')}${u ? tog('abuy', S.autoBuy[g], 'Auto-buy') : ''}</div></div>`;
-            }).join('') + '<p class="note">Auto-sell sends anything above half to a local dealer at 75% of the normal price. Auto-buy gets factory inputs at 125%. Warehouses and container yards add room.</p>' : (ids.length ? '<p class="note">Your factories have not made anything yet.</p>' : '');
+      <button class="b ${q && free ? '' : 'off'}" data-a="sellg|${best}|${g}|${frac}">${q ? `Sell ${num(q)} to ${MAPS[best].n}<small class="num">about ${fmt(q * sellAt(best, g))}</small>` : S.autoSell[g] ? 'Auto-sell is taking it all' : 'Nothing to sell yet'}</button>
+      <div class="sws">${tog('asell', S.autoSell[g], 'Auto-sell')}${u ? tog('abuy', S.autoBuy[g], 'Auto-buy') : ''}</div>${S.autoSell[g] || S.autoBuy[g] && u ? `<p class="note" style="margin:6px 0 0">${live('auto', g)}</p>` : ''}</div>`;
+            }).join('') + '<p class="note">Auto-sell gives all of a product to a local dealer at 75% of the normal price. If your factories use it, half the storage is kept for them. Turn it off to save goods for shipments or Mars. Auto-buy keeps factory inputs on the shelf at 125%.</p>' : (ids.length ? '<p class="note">Your factories have not made anything yet.</p>' : '');
         }
         else if (tab === 'Market') {
             h += `<div class="cities">${S.maps.slice().sort((x, y) => x - y).map(m => `<button data-a="city|${m}" aria-pressed="${m === c}">${MAPS[m].n}</button>`).join('')}${S.maps.length < Object.keys(MAPS).length ? '<button class="more" data-a="open|map">+ More cities</button>' : ''}</div>` + amount +
-                [['Raw', ['grain', 'wood', 'sand', 'iron', 'oil']], ['Processed', ['food', 'furn', 'glass', 'steel', 'plastic', 'fuel']], ['Finished', ['mach', 'elec', 'car', 'drone']]].map(([title, list]) => `<h3 class="sec">${title}</h3>` + list.map(g => {
+                goodsGroups().map(([title, list]) => `<h3 class="sec">${title}</h3>` + list.map(g => {
                     const r = priceAt(c, g) / GOODS[g].p, q = sendable(g, frac), n = buyable(g, frac);
                     return `<div class="deal"><div><h4>${dot(g)}${GOODS[g].n}</h4><p><b class="num ${r > 1.1 ? 'up' : r < .9 ? 'down' : ''}">${r > 1.1 ? '▲ ' : r < .9 ? '▼ ' : ''}${fmt(sellAt(c, g))}</b> · have <span class="num">${num(Math.floor(have(g)))}</span></p></div><button class="b ${q && free ? '' : 'off'}" data-a="sellg|${c}|${g}|${frac}">Sell<small class="num">${num(q)}</small></button><button class="b alt" data-a="buyg|${c}|${g}|${frac}">Buy<small class="num">${num(n)}</small></button></div>`;
                 }).join('')).join('') +
@@ -6523,7 +6565,8 @@ function render(keep = true) { document.body.classList.toggle('paneled', !!ui); 
     return close(); const r = V[ui.v](ui.a), b = $('body'), y = keep ? b.scrollTop : 0, cx = keep ? b.querySelector('.cities,.gantt')?.scrollLeft || 0 : 0; $('ph').textContent = r.t; $('ps').innerHTML = r.s; b.innerHTML = r.h; $('foot').innerHTML = r.f || ''; b.scrollTop = y; $('panel').hidden = false; const strip = b.querySelector('.cities,.gantt'); if (strip)
     strip.scrollLeft = cx; $('panel').classList.toggle('short', ['bld', 'man', 'dist', 'riv', 'ev', 'co', 'away', 'menu'].includes(ui.v)); for (const n of Array.from($('nav').children))
     n.setAttribute('aria-pressed', String(n.dataset.a === 'open|' + (ui.v === 'logi' ? 'biz' : ui.v))); $('goal').hidden = true; refreshLive(); frameInset(); }
-function refreshLive() { for (const e of document.querySelectorAll('#panel [data-fill]')) {
+function refreshLive() { for (const e of document.querySelectorAll('#panel [data-stk]'))
+    e.style.width = Math.min(100, have(e.dataset.stk) / stockCap() * 100) + '%'; for (const e of document.querySelectorAll('#panel [data-fill]')) {
     const m = S.space.m;
     e.style.width = m ? Math.min(100, 100 - (m.ready - S.t) / LOADING * 100) + '%' : '0';
 } const lb = $('golaunch'); if (lb)
@@ -8707,7 +8750,7 @@ const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v 
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m) {
     const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, digK = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
+    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = LAND(m), digK = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
     const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
     for (let i = 0; i <= N; i++)
         for (let j = 0; j <= K; j++) {
@@ -8835,10 +8878,38 @@ function islandMesh(m) {
     o.add(s);
     return o;
 }
-/** Points along the great circle from one island's shore to the other's, a little above the sea. */
-function lanePoints(a, b, n = 48) {
-    const u = onGlobe(a), v = onGlobe(b), w = u.angleTo(v), s = Math.sin(w), side = new THREE.Vector3().crossVectors(u, v).normalize(), cut = Math.min(.16, w * .2);
-    return Array.from({ length: n + 1 }, (_, i) => { const k = cut / w + (1 - 2 * cut / w) * i / n, p = u.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(v, Math.sin(k * w) / s); return p.addScaledVector(side, Math.sin(i / n * Math.PI) * .09).setLength(GR + .02); });
+/* how far land can reach from the middle of an island, and how far off a ship keeps, in radians */
+const LAND = (m) => m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, shoreOf = (m) => LAND(m) * .122 + .012;
+const _lanes = new Map;
+/** A shipping lane from one island's shore to the other's. It starts as the shortest way and is pushed out round every island in between. */
+function lanePoints(a, b, n = 64) {
+    const key = Math.min(a, b) + '-' + Math.max(a, b), have_ = _lanes.get(key);
+    if (have_)
+        return a < b ? have_ : have_.slice().reverse();
+    if (a > b)
+        return lanePoints(b, a, n), _lanes.get(key).slice().reverse();
+    const u = onGlobe(a), v = onGlobe(b), w = u.angleTo(v), s = Math.sin(w), side = new THREE.Vector3().crossVectors(u, v).normalize(), ca = shoreOf(a) / w, cb = shoreOf(b) / w;
+    const isl = Object.keys(WHERE).map(Number).map(m => [onGlobe(m), shoreOf(m) + .012]);
+    const p = Array.from({ length: n + 1 }, (_, i) => { const k = ca + (1 - ca - cb) * i / n; return u.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(v, Math.sin(k * w) / s).addScaledVector(side, Math.sin(i / n * Math.PI) * .012).normalize(); });
+    const clear_ = () => { for (let i = 1; i < n; i++)
+        for (const [o, r] of isl) {
+            const d = p[i].angleTo(o);
+            if (d < r) {
+                const t = p[i].clone().addScaledVector(o, -p[i].dot(o)).normalize();
+                p[i].copy(o).multiplyScalar(Math.cos(r)).addScaledVector(t, Math.sin(r));
+            }
+        } };
+    for (let k = 0; k < 160; k++) {
+        clear_();
+        const q = p.map(x => x.clone());
+        for (let i = 1; i < n; i++)
+            p[i].copy(q[i - 1]).add(q[i + 1]).addScaledVector(q[i], .5).normalize();
+    }
+    clear_();
+    for (const q of p)
+        q.setLength(GR + .02);
+    _lanes.set(key, p);
+    return p;
 }
 const laneMat = (col, busy) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: U.time, col: { value: new THREE.Color(col) }, busy: { value: busy } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

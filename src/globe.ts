@@ -13,7 +13,7 @@ const n2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m: number) {
   const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, digK: Record<number, string> = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
+  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = LAND(m), digK: Record<number, string> = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
   const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) {
     const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
@@ -43,10 +43,18 @@ function islandMesh(m: number) {
   return o;
 }
 
-/** Points along the great circle from one island's shore to the other's, a little above the sea. */
-function lanePoints(a: number, b: number, n = 48) {
-  const u = onGlobe(a), v = onGlobe(b), w = u.angleTo(v), s = Math.sin(w), side = new THREE.Vector3().crossVectors(u, v).normalize(), cut = Math.min(.16, w * .2);
-  return Array.from({ length: n + 1 }, (_, i) => { const k = cut / w + (1 - 2 * cut / w) * i / n, p = u.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(v, Math.sin(k * w) / s); return p.addScaledVector(side, Math.sin(i / n * Math.PI) * .09).setLength(GR + .02) });
+/* how far land can reach from the middle of an island, and how far off a ship keeps, in radians */
+const LAND = (m: number) => m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25, shoreOf = (m: number) => LAND(m) * .122 + .012;
+const _lanes = new Map<string, any[]>;
+/** A shipping lane from one island's shore to the other's. It starts as the shortest way and is pushed out round every island in between. */
+function lanePoints(a: number, b: number, n = 64) {
+  const key = Math.min(a, b) + '-' + Math.max(a, b), have_ = _lanes.get(key); if (have_) return a < b ? have_ : have_.slice().reverse(); if (a > b) return lanePoints(b, a, n), _lanes.get(key).slice().reverse();
+  const u = onGlobe(a), v = onGlobe(b), w = u.angleTo(v), s = Math.sin(w), side = new THREE.Vector3().crossVectors(u, v).normalize(), ca = shoreOf(a) / w, cb = shoreOf(b) / w;
+  const isl = Object.keys(WHERE).map(Number).map(m => [onGlobe(m), shoreOf(m) + .012] as [any, number]);
+  const p = Array.from({ length: n + 1 }, (_, i) => { const k = ca + (1 - ca - cb) * i / n; return u.clone().multiplyScalar(Math.sin((1 - k) * w) / s).addScaledVector(v, Math.sin(k * w) / s).addScaledVector(side, Math.sin(i / n * Math.PI) * .012).normalize() });
+  const clear_ = () => { for (let i = 1; i < n; i++) for (const [o, r] of isl) { const d = p[i].angleTo(o); if (d < r) { const t = p[i].clone().addScaledVector(o, -p[i].dot(o)).normalize(); p[i].copy(o).multiplyScalar(Math.cos(r)).addScaledVector(t, Math.sin(r)) } } };
+  for (let k = 0; k < 160; k++) { clear_(); const q = p.map(x => x.clone()); for (let i = 1; i < n; i++) p[i].copy(q[i - 1]).add(q[i + 1]).addScaledVector(q[i], .5).normalize() }
+  clear_(); for (const q of p) q.setLength(GR + .02); _lanes.set(key, p); return p;
 }
 const laneMat = (col: string, busy: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: U.time, col: { value: new THREE.Color(col) }, busy: { value: busy } },
   vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
