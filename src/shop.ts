@@ -61,6 +61,20 @@ const SHOP = (() => {
     });
   }
 
+  /* the server works out this price itself, from the save it holds (supabase/gems_skip.sql) */
+  function skipJob(id: string) {
+    const quote = skipCost(id), done = quote && S.b[id].done; if (!quote) return;
+    if (!db()) { sfx.no(); return toast('Sign in to use gems', 'bad') }
+    if (WALLET.gems < quote) { sfx.no(); return toast(`You need 💎${quote - WALLET.gems} more. See ☰ → Gems`, 'bad') }
+    once(async () => {
+      if (!await CLOUD.flush()) { sfx.no(); return toast('Not saved to the cloud yet. Try again in a moment', 'bad') }
+      if (!S.b[id] || S.b[id].done !== done || !skipCost(id)) return;
+      WALLET.gems -= must(await db().rpc('spend_skip', { lot: id, quote }));
+      if (S.b[id] && S.b[id].done === done) finishNow(id);
+      sfx.coin(); save(); CLOUD.push(true); hud(); if (ui) render();
+    });
+  }
+
   const field = (id: string, label: string, extra = '') => `<label class="f">${label}<input class="shopin" data-d="${id}" value="${esc(draft[id])}" ${extra}></label>`;
   const webOnly = `<div class="good"><h3>Gems work in the web version</h3><p>Open sepihatiku44-collab.github.io/empire-tycoon and sign in.</p></div>`;
   const signFirst = `<div class="good"><h3>Sign in first</h3><p>Gems are kept in your account.</p><button class="b" data-a="csign">Sign in with email</button></div>`;
@@ -133,7 +147,7 @@ const SHOP = (() => {
       if (!email.includes('@') || !amount) { sfx.no(); return toast('Type the email and the number', 'bad') }
       once(async () => { must(await db().rpc('admin_give', { email, amount })); draft.amount = ''; toast(`Done: 💎${amount} for ${email}`, 'good'); await load() });
     },
-    skipjob: id => { const c = skipCost(id); if (c) spendOn('skip', c, () => { finishNow(id); sfx.coin() }) },
+    skipjob: skipJob,
     builder3: () => { if (!WALLET.builder) spendOn('builder', BUILDER_GEMS, () => { sfx.big(); toast('A third builder joined your company', 'good') }) },
     gemstyle: () => { sfx.tap(); open('life', undefined, 'HQ style') }
   });

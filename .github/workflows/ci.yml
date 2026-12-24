@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the server pin check looks at an older commit
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Built files are committed
+        run: git diff --exit-code --stat -- docs supabase/functions/save/rules.js || { echo "::error::Run ./build.sh and commit docs/index.html and rules.js"; exit 1; }
+      - name: Server rules are up to date
+        run: sh tools/check_pin.sh

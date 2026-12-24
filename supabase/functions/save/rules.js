@@ -1682,8 +1682,43 @@ const GUARD = (() => {
             return false;
         return Object.keys(v).every(k => k.length <= 60 && k !== '__proto__' && sane(v[k], depth + 1));
     }
+    /* what the sky, the contract and the steward may hold. Limits are the game's own, with a little room for clock drift */
+    const list = (v, max) => Array.isArray(v) && v.length <= max;
+    const upTo = (v, max) => pos(v) && v <= max * 1.001;
+    function sky(s, now) {
+        const bird = (q) => !!q && !!SATS[q.k] && int(q.i, 0, 2);
+        if (!int(s.re || 0, 0, 2))
+            return 'boosters';
+        for (const k in s.big || {})
+            if (!SATS[k] || !int(s.big[k], 0, 1) || (s.big[k] && s.sats[k] !== 3))
+                return 'joined satellites';
+        /* a large satellite that breaks up leaves its long-lasting fuel in two small ones, so twice the life is legal for any */
+        for (const k in s.fuel || {})
+            if (!SATS[k] || !list(s.fuel[k], 3) || s.fuel[k].some((e) => !pos(e) || e > now + SAT_LIFE * 2 + HOUR))
+                return 'satellite fuel';
+        if (s.junk && (!list(s.junk, 3) || s.junk.some((q) => !q || !SATS[q.k] || !upTo(q.val, 5e8 * SATS[q.k].x) || !upTo(q.left, JUNK_LIFE) || (q.trip !== undefined && !upTo(q.trip, SALVAGE_TIME)))))
+            return 'wreckage';
+        if (s.fall && (!bird(s.fall) || !upTo(s.fall.left, FALL_TIME)))
+            return 'falling satellite';
+        if (s.rock && (!bird(s.rock) || !pos(s.rock.left)))
+            return 'meteor';
+        if (s.drop && (!SATS[s.drop.k] || !upTo(s.drop.left, DROP_TIME)))
+            return 'falling wreckage';
+        if (s.m && (!SATS[s.m.k] || !pos(s.m.cost) || !pos(s.m.ready) || (s.m.land && !list(s.m.land, 2))))
+            return 'launch';
+        return '';
+    }
+    const STEW_DAYS = 1000;
+    function deals(d, now) {
+        const c = d.con, w = d.stew;
+        if (c && (!CARGO[c.c] || !(c.q > 0) || !pos(c.got) || !pos(c.pay) || !upTo(c.time, 240) || !upTo(c.end, d.t + c.time + 1) || Object.values(c.back || {}).some((k) => !CARGO[k])))
+            return 'contract';
+        if (!w || !pos(w.until) || w.until > now + STEW_DAYS * 864e5 || !pos(w.spent) || !list(w.log, 8))
+            return 'steward';
+        return '';
+    }
     /* the shape of a legal company */
-    function shape(d) {
+    function shape(d, now) {
         if (!d || d.v !== 1 || !sane(d))
             return 'broken save';
         if (!pos(d.cash) || !pos(d.t) || !pos(d.earned) || !pos(d.space.spent) || !pos(d.goal))
@@ -1731,7 +1766,7 @@ const GUARD = (() => {
                 return 'shares';
         if (d.tender && d.tender.end && !(d.tender.back <= d.tender.cap * 2.01))
             return 'tender';
-        return '';
+        return sky(d.space, now) || deals(d, now);
     }
     /* look at a company with every passing boost switched off */
     function wear(d) {
@@ -1758,7 +1793,8 @@ const GUARD = (() => {
             + Object.keys(s.orb || {}).reduce((a, k) => a + ORB[k].base * (2.5 ** s.orb[k] - 1) / 1.5, 0) + satCount() * 6e8;
         const study = Object.keys(S.rd || {}).reduce((a, k) => a + RD[k].base * (3 ** S.rd[k] - 1) / 2, 0);
         const low = Object.keys(S.b).reduce((a, id) => a + Math.max(0, paid(id) * .5 - S.b[id].v), 0);
-        return netWorth() + low + Math.max(0, floor * .9 - s.spent) + Math.max(0, study * .9 - (S.rdSpent || 0)) + SCANS.slice(0, S.sea.scan + 1).reduce((a, q) => a + q.cost, 0) + stockWorth() + S.orders.reduce((a, o) => a + o.pay, 0);
+        return netWorth() + low + Math.max(0, floor * .9 - s.spent) + Math.max(0, study * .9 - (S.rdSpent || 0)) + SCANS.slice(0, S.sea.scan + 1).reduce((a, q) => a + q.cost, 0) + stockWorth() + S.orders.reduce((a, o) => a + o.pay, 0)
+            + (s.m ? s.m.cost : 0); // paid for and standing on the pad: it must not look like new money when it reaches orbit
     }
     /* the most it earns each second, sold at the best prices */
     function rate() {
@@ -1812,7 +1848,7 @@ const GUARD = (() => {
                 if (!next || typeof next !== 'object')
                     return { why: 'broken save' };
                 next = fill(next);
-                const bad = shape(next);
+                const bad = shape(next, now);
                 if (bad)
                     return { why: bad };
                 wear(next);
@@ -1822,7 +1858,7 @@ const GUARD = (() => {
                 prev = fill(prev);
                 const m = meta || { slack: 0, t0: prev.t, T0: now - 36e5, at: now - 36e5, worth: 0 }, secs = Math.max(0, (now - m.at) / 1000);
                 wear(prev);
-                const w0 = worth(), r0 = Math.max(40, rate()), stock0 = stockWorth(), shares = shareValue();
+                const w0 = worth(), r0 = Math.max(40, rate()), stock0 = stockWorth(), shares = shareValue(), net0 = netWorth();
                 if (!meta)
                     m.slack = slackCap(w0, r0);
                 const again = next.t < prev.t;
@@ -1847,6 +1883,10 @@ const GUARD = (() => {
                 const room = growth(w0, r0, Math.max(r0, r1), Math.min(86400, active + idle)) + goals + Math.max(0, stock0 - stock1) * 1.8 + shares * Math.min(.8, .06 * (secs / 60 + 1)), grew = w1 - w0;
                 last.grew = grew;
                 last.room = room;
+                /* each extra day of the steward costs a day's wage; ask for half, as the wage follows what the company is worth */
+                const days = Math.floor((next.stew.until - Math.max(now, prev.stew.until)) / 864e5 + .01);
+                if (days > 0 && days * Math.max(1e4, Math.min(net0, net) * 2e-4) > prev.cash + room + slack)
+                    return { why: 'steward not paid for' };
                 if (grew > room + slack)
                     return { why: 'money appeared from nowhere' };
                 return { why: '', trusted: true, worth: w1, net, score: points, meta: { slack: Math.min(cap, slack - Math.max(0, grew - room)), t0: again ? next.t : m.t0, T0: again ? now : m.T0, at: now, worth: w1 } };

@@ -139,3 +139,9 @@ Jualan gem ditutup: `SELLING = false` dalam src/shop.ts menyembunyikan pek, harg
 Simpanan pemain yang sign in hanya boleh ditulis oleh edge function `save` (supabase/functions/save). Ia membandingkan simpanan baru dengan yang lama guna peraturan game sendiri (src/guard.ts, dibungkus oleh build.sh jadi rules.js) dan jam server. Kalau ditolak, game kembali ke simpanan terakhir yang sah. Leaderboard dan cukai guna kekayaan yang sudah disemak.
 PENTING: bila harga, pendapatan, bangunan atau pulau berubah, commit, kemudian tukar commit dalam index.ts dan deploy semula function `save`. Kalau tidak, server masih guna peraturan lama.
 SQL: guard.sql, kemudian guard_lock.sql. Had: tetamu (tak sign in) tidak dilindungi, dan pemain masih boleh mempercepat dalam had yang munasabah.
+
+### Harga "Finish now" (gem)
+Server mengira harga sendiri daripada simpanan cloud. Turutan: jalankan `supabase/gems_skip.sql`, terbitkan game versi baru, kemudian `supabase/gems_skip_lock.sql`.
+
+## CI
+`.github/workflows/ci.yml` membina dan menguji setiap push, memastikan `docs/index.html` dan `rules.js` sudah dibina semula, dan memberi amaran jika pin fungsi `save` ketinggalan (`tools/check_pin.sh`).

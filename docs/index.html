@@ -7129,9 +7129,10 @@ const CLOUD = (() => {
             return;
         busy = true;
         last = Date.now();
+        const saved = d.saved; /* the game may save again while this one is on its way */
         const m = mark();
         try {
-            const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
+            const { data: r, error } = await sb.functions.invoke('save', { body: { saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
             if (error)
                 throw error;
             if (r.refused)
@@ -7142,7 +7143,7 @@ const CLOUD = (() => {
                 ask();
             }
             else {
-                setMark(d.saved);
+                setMark(saved);
                 say('Saved to cloud at ' + new Date().toLocaleTimeString());
             }
         }
@@ -7150,6 +7151,19 @@ const CLOUD = (() => {
             fail(e);
         }
         busy = false;
+    }
+    /* save now and say whether the server has it */
+    async function flush() {
+        const idle = async () => { for (let i = 0; busy && i < 100; i++)
+            await new Promise(ok => setTimeout(ok, 100)); };
+        if (!user || !ready || clash || !playing)
+            return false;
+        save();
+        const want = S.saved, has = () => { const m = mark(); return !!m && m.saved >= want; };
+        await idle();
+        if (!has())
+            await write();
+        return has();
     }
     /* the server did not believe this save: go back to the last one it accepted */
     function refused(r) {
@@ -7298,6 +7312,7 @@ const CLOUD = (() => {
         db: () => user ? sb : null,
         async players() { return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth', { ascending: false }).limit(50)); },
         publish: () => publish(),
+        flush,
         signOut() { clearMark(); sb && sb.auth.signOut(); },
         use(which) {
             if (!clash)
@@ -9143,6 +9158,37 @@ const SHOP = (() => {
                 render();
         });
     }
+    /* the server works out this price itself, from the save it holds (supabase/gems_skip.sql) */
+    function skipJob(id) {
+        const quote = skipCost(id), done = quote && S.b[id].done;
+        if (!quote)
+            return;
+        if (!db()) {
+            sfx.no();
+            return toast('Sign in to use gems', 'bad');
+        }
+        if (WALLET.gems < quote) {
+            sfx.no();
+            return toast(`You need 💎${quote - WALLET.gems} more. See ☰ → Gems`, 'bad');
+        }
+        once(async () => {
+            if (!await CLOUD.flush()) {
+                sfx.no();
+                return toast('Not saved to the cloud yet. Try again in a moment', 'bad');
+            }
+            if (!S.b[id] || S.b[id].done !== done || !skipCost(id))
+                return;
+            WALLET.gems -= must(await db().rpc('spend_skip', { lot: id, quote }));
+            if (S.b[id] && S.b[id].done === done)
+                finishNow(id);
+            sfx.coin();
+            save();
+            CLOUD.push(true);
+            hud();
+            if (ui)
+                render();
+        });
+    }
     const field = (id, label, extra = '') => `<label class="f">${label}<input class="shopin" data-d="${id}" value="${esc(draft[id])}" ${extra}></label>`;
     const webOnly = `<div class="good"><h3>Gems work in the web version</h3><p>Open sepihatiku44-collab.github.io/empire-tycoon and sign in.</p></div>`;
     const signFirst = `<div class="good"><h3>Sign in first</h3><p>Gems are kept in your account.</p><button class="b" data-a="csign">Sign in with email</button></div>`;
@@ -9227,8 +9273,7 @@ const SHOP = (() => {
             }
             once(async () => { must(await db().rpc('admin_give', { email, amount })); draft.amount = ''; toast(`Done: 💎${amount} for ${email}`, 'good'); await load(); });
         },
-        skipjob: id => { const c = skipCost(id); if (c)
-            spendOn('skip', c, () => { finishNow(id); sfx.coin(); }); },
+        skipjob: skipJob,
         builder3: () => { if (!WALLET.builder)
             spendOn('builder', BUILDER_GEMS, () => { sfx.big(); toast('A third builder joined your company', 'good'); }); },
         gemstyle: () => { sfx.tap(); open('life', undefined, 'HQ style'); }

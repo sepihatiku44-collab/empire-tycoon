@@ -70,15 +70,24 @@ const CLOUD = (() => {
     const d = local();
     if (!user || !ready || clash || busy || !d || !d.started) return;
     busy = true; last = Date.now();
+    const saved = d.saved;/* the game may save again while this one is on its way */
     const m = mark();
     try {
-      const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
+      const { data: r, error } = await sb.functions.invoke('save', { body: { saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
       if (error) throw error;
       if (r.refused) refused(r);
       else if (r.clash) { clash = r; ready = false; ask() }
-      else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
+      else { setMark(saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
+  }
+  /* save now and say whether the server has it */
+  async function flush() {
+    const idle = async () => { for (let i = 0; busy && i < 100; i++) await new Promise(ok => setTimeout(ok, 100)) };
+    if (!user || !ready || clash || !playing) return false;
+    save(); const want = S.saved, has = () => { const m = mark(); return !!m && m.saved >= want };
+    await idle(); if (!has()) await write();
+    return has();
   }
   /* the server did not believe this save: go back to the last one it accepted */
   function refused(r: any) {
@@ -179,6 +188,7 @@ const CLOUD = (() => {
     db: (): any => user ? sb : null,
     async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth', { ascending: false }).limit(50)) },
     publish: () => publish(),
+    flush,
     signOut() { clearMark(); sb && sb.auth.signOut() },
     use(which: string) {
       if (!clash) return;

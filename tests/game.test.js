@@ -363,9 +363,21 @@ test('the server guard lets honest play through and turns cheats away', () => {
   const cheats = {
     cash: n => n.cash += 1e8, trillion: n => n.cash = 1e13, 'free tower': n => { const p = q.PLOTS[1].find(p => q.fits('mall', p)); for (const p of q.PLOTS[1].filter(p => q.fits('mall', p))) n.b[p.id] = { k: 'mall', l: 5, v: 0 } },
     'free levels': n => lots.forEach(p => n.b[p.id].l = 5) || (n.cash += 1e7), hq: n => n.hq = 4, islands: n => n.maps = [1, 2, 3, 4, 5], 'level 9': n => n.b[lots[0].id].l = 9, 'made-up building': n => n.b['1:0'] = { k: 'palace', l: 1, v: 1 },
-    'infinite cash': n => n.cash = null, stock: n => n.stock.jewel = 1e6, shares: n => n.port = { titan: { q: 9e9, cost: 0 } }, 'share price': n => n.mkt = { titan: [9e9] }, mars: n => { n.hq = 4; n.mars.st = 6 }, order: n => n.orders = [{ g: 'grain', m: 2, q: 1, pay: 1e12, left: 1, total: 20 }], research: n => n.rd = { brand: 99 }
+    'infinite cash': n => n.cash = null, stock: n => n.stock.jewel = 1e6, shares: n => n.port = { titan: { q: 9e9, cost: 0 } }, 'share price': n => n.mkt = { titan: [9e9] }, mars: n => { n.hq = 4; n.mars.st = 6 }, order: n => n.orders = [{ g: 'grain', m: 2, q: 1, pay: 1e12, left: 1, total: 20 }], research: n => n.rd = { brand: 99 },
+    'free launches': n => n.space.re = 50, 'joined without three': n => n.space.big = { com: 1 }, 'endless fuel': n => { n.space.sats.com = 1; n.space.fuel = { com: [T * 5] } }, wreckage: n => n.space.junk = [{ k: 'com', u: [0, 1, 0], m: 1, val: 1e17, left: 9, trip: 1 }],
+    'steward for ever': n => n.stew.until = 4e12, 'steward not paid for': n => n.stew.until = T + 200 * 864e5, contract: n => n.con = { who: 'x', c: 'food', q: 1, got: 0, pay: 1, time: 1e6, end: 1e6 }
   };
   for (const k in cheats) assert.notStrictEqual(step(cheats[k]), '', k);
+  const fair = {
+    'paid steward': n => { n.stew.until = T + 3 * 864e5; n.cash -= 6e4 }, booster: n => n.space.re = 2, contract: n => n.con = { who: 'x', c: 'food', q: 5, got: 1, pay: 900, time: 240, end: n.t + 240, back: { truck: 'food' } },
+    'broken-up large satellite': n => { n.space.fuel = { com: [T + 10 * 24 * 36e5, 0] } }, 'wreckage at sea': n => n.space.junk = [{ k: 'met', u: [0, 1, 0], m: 1, val: 3e8, left: 1800, trip: 180 }], 'an older save': n => { delete n.stew; delete n.space.junk; delete n.space.big; delete n.space.fuel }
+  };
+  for (const k in fair) assert.strictEqual(step(fair[k]), '', k);
+  /* a save made while the rocket waits on the pad, then one after it has reached orbit */
+  const pad = copy(base); pad.hq = 4; pad.cash = 1e10; pad.space.built = 3; pad.space.spent = 45e8; const m0 = q.GUARD.check(null, copy(pad), null, T).meta;
+  const wait = copy(pad); wait.t += 60; wait.cash -= 2e9; wait.space.m = { k: 'com', ready: wait.t + 30, cost: 2e9 }; const r1 = q.GUARD.check(copy(pad), copy(wait), m0, T + min); assert.strictEqual(r1.why, '');
+  const up = copy(wait); up.t += 60; up.space.m = null; up.space.sats.com = 1; up.space.spent += 2e9; assert.strictEqual(q.GUARD.check(copy(wait), up, r1.meta, T + 2 * min).why, '', 'a launch is not new money');
+  const lie = copy(wait); lie.t += 60; lie.space.m.cost = 1e15; assert.notStrictEqual(q.GUARD.check(copy(wait), lie, r1.meta, T + 2 * min).why, '', 'nor can its price be made up');
   assert.strictEqual(step(() => {}, 5000), 'time ran too fast'); 
   let drip = copy(base), meta = first.meta, t = T; for (let i = 0; i < 60; i++) { t += min; const n = copy(drip); n.t += 60; n.cash += 1.5e5; const r = q.GUARD.check(copy(drip), n, meta, t); if (!r.why) { drip = n; meta = r.meta } } assert.ok(drip.cash < base.cash + 2e6, 'dripping money in does not work either: ' + drip.cash);
   const rich = copy(base); rich.cash = 9e9; assert.strictEqual(q.GUARD.check(null, rich, null, T).trusted, false, 'a rich guest save is kept but not trusted');
