@@ -2,6 +2,7 @@
 # 1) Python makes the meshes  2) TypeScript compiles the game  3) everything becomes one HTML file
 set -e
 cd "$(dirname "$0")"
+mkdir -p gen docs
 python3 tools/gen_models.py gen/meshes.js
 npx tsc
 { cat src/page.html
