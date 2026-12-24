@@ -89,3 +89,6 @@ npm test            # lot lama tidak berpindah, kilang berfungsi, jual beli
 - Gem disimpan di server; hanya akaun dev boleh menambahnya (`supabase/gems.sql`).
 - Dev: ☰ → Gems → Developer panel: muat naik QR bank dan PayPal, tetapkan pek dan harga, sahkan bayaran, atau beri gem terus melalui email.
 - Pemain: ☰ → Gems → Buy, scan QR, transfer, taip nombor rujukan. Semak wang sebenar masuk sebelum tekan "Money received".
+
+## Datuk Bandar (cukai)
+Bil setiap 7 hari sebenar ikut kekayaan (percuma bawah $1J, 2% / 4% / 7% / 10% ikut julat). 3 hari untuk bayar; lewat = pendapatan -25%; bayar tepat masa = +5%. Bil tak bertindih.

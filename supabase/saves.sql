@@ -10,3 +10,6 @@ create policy "own save" on public.saves
   with check ((select auth.uid()) = user_id);
 revoke all on public.saves from anon;
 grant select, insert, update, delete on public.saves to authenticated;
+
+-- Model Taxpayer badge on the leaderboard
+alter table public.players add column taxpayer boolean not null default false;

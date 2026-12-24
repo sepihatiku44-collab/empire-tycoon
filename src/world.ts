@@ -269,10 +269,15 @@ function thumbs(){const s=new THREE.Scene;s.background=new THREE.Color('#d6eef2'
  R.setPixelRatio(px);resize()}
 
 /* what the City Foundation has paid for, on the verge of every block */
-function beautify(){if(W.deco)free(W.deco);W.deco=null;const n=beautyLevel();if(!n)return;const g=new Geo,rows=LAYOUT[W.id],flower=['#e2542c','#f2b632','#d9447a','#ffffff'];
+function beautify(){if(W.deco)free(W.deco);W.deco=null;const n=beautyLevel(),civic=civicLevel();if(!n&&!civic)return;const g=new Geo,rows=LAYOUT[W.id],flower=['#e2542c','#f2b632','#d9447a','#ffffff'];
  rows.forEach((row,r)=>row.split(' ').forEach((tok,c)=>{const x=(c+.5)*40-W.hw,z=(r+.5)*40-W.hd;
   g.at(x,.25,z,0,g=>{let i=r+c;
-   for(const[a,b]of[[-16,-16],[16,-16],[-16,16],[16,16]]){g.cyl(a,0,b,.85,.85,.35,'#efe7d8',{n:8});for(let k=0;k<5;k++)g.ball(a+Math.cos(k*1.26)*.45,.55,b+Math.sin(k*1.26)*.45,.24,flower[(i+k)%4],{n:5});i++}
+   /* paid for with tax */
+   if(civic>0)for(const a of[-8,8]){g.cyl(a,0,-16,.14,.1,3.6,'#47585e',{n:5}).ball(a,3.8,-16,.42,'#ffe9a3',{n:6})}
+   if(civic>1)for(const b of[-8,8]){g.box(16,0,b,3,.3,4,'#6fae5a');P.tree(g,16,b-1,.55);g.ball(16,.6,b+1,.5,'#e2542c',{n:5})}
+   if(civic>2)for(const a of[-13,13]){g.cyl(a,0,-16,1.2,1.2,.4,'#d9d3c6',{n:12}).cyl(a,.4,-16,.95,.95,.08,'#8fd0e6',{n:12}).cyl(a,.4,-16,.16,.1,1.6,'#efe7d8',{n:6}).ball(a,2.2,-16,.32,'#cfeaf2',{n:6})}
+   if(civic>3){g.box(-16.1,0,-8,1.4,1.2,1.4,'#d9d3c6').cyl(-16.1,1.2,-8,.45,.35,1.7,'#3f6f63',{n:8}).ball(-16.1,3.3,-8,.42,'#3f6f63',{n:8})}
+   if(n)for(const[a,b]of[[-16,-16],[16,-16],[-16,16],[16,16]]){g.cyl(a,0,b,.85,.85,.35,'#efe7d8',{n:8});for(let k=0;k<5;k++)g.ball(a+Math.cos(k*1.26)*.45,.55,b+Math.sin(k*1.26)*.45,.24,flower[(i+k)%4],{n:5});i++}
    if(n>1)for(const[a,b]of[[-16,0],[16,0],[0,-16],[0,16]])P.tree(g,a,b,.75,(i++&1)?'#e58fb0':undefined);
    if(n>2){g.cyl(-13,0,16,1.3,1.3,.4,'#d9d3c6',{n:12}).cyl(-13,.4,16,1.05,1.05,.08,'#8fd0e6',{n:12}).cyl(-13,.4,16,.18,.1,1.5,'#efe7d8',{n:6}).ball(-13,2.1,16,.35,'#cfeaf2',{n:6})}
    if(n>3){for(const a of[-8,8]){g.box(a,0,16.1,2,.45,.6,'#8a5a3a').box(a,.45,16.35,2,.5,.12,'#8a5a3a')}g.cyl(13,0,16,.12,.12,4.4,'#7d8b8f',{n:5}).box(13.6,2.6,16,1.1,1.7,.08,flower[(r+c)%3],{bot:1})}

@@ -92,7 +92,7 @@ const CLOUD = (() => {
     if (!user || !playing) return;
     if (!S.set.share) { must(await sb.from('players').delete().eq('user_id', user.id)); return }
     const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, taxpayer: S.tax.good > Date.now(), updated_at: new Date().toISOString() }));
   }
 
   function newPassword() {
@@ -177,7 +177,7 @@ const CLOUD = (() => {
     userId: () => user ? user.id as string : '',
     /* the signed-in client, or nothing */
     db: (): any => user ? sb : null,
-    async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city').order('worth', { ascending: false }).limit(50)) },
+    async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth', { ascending: false }).limit(50)) },
     publish: () => publish(),
     signOut() { clearMark(); sb && sb.auth.signOut() },
     use(which: string) {

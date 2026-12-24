@@ -245,7 +245,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -333,7 +333,7 @@ const mul = (k, map) => isLogi(k) ? Math.sqrt(MAPS[map].m) : MAPS[map].m;
 const priceOf = (k, map) => KINDS[k].price * mul(k, map);
 const upCost = (id, l = S.b[id].l) => l >= 5 ? Infinity : priceOf(S.b[id].k, PLOT[id].map) * UPC[l - 1] * (evOn('build') ? .75 : 1);
 const mgrCost = id => { const b = S.b[id]; return priceOf(b.k, PLOT[id].map) * INC[b.l - 1] * .5; };
-const globalMul = () => (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
+const globalMul = () => taxMul() * (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK = 1200, FLEET_PACE = 1 / 20;
 const incAt = (k, map, l) => KINDS[k].inc ? priceOf(k, 1) / (PAYBACK * (KINDS[k].price / 5000) ** .45) * (mul(k, map)) * INC[l - 1] : 0;
@@ -365,7 +365,7 @@ const bizIncome = () => { let s = 0; for (const id in S.b)
     s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
 const cargoOpen = c => lv('ware') >= CARGO[c].need;
-const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * trade() * evMul(mode) * satMul('Logistics');
+const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
 const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 : 1;
 const vehCount = () => Object.values(S.veh).reduce((a, b) => a + b, 0), shipCount = () => Object.values(S.ships).reduce((a, b) => a + b, 0);
 const slots = { veh: () => lv('garage') * 4, train: () => lv('term'), ship: () => lv('port') };
@@ -653,6 +653,45 @@ const fmt = (n, dec) => {
 /* City Foundation: gifts add up, and each step makes every city prettier */
 const BEAUTY = [[5e4, 'Flower beds'], [5e5, 'Street trees'], [5e6, 'Fountains'], [5e7, 'Benches and banners'], [5e8, 'Golden monuments']];
 const beautyLevel = () => BEAUTY.filter(b => (S.donated || 0) >= b[0]).length;
+/* The Mayor's tax: a bill every 7 real days on net worth, each rate only on the part inside its band */
+const TAX_WEEK = 6048e5, TAX_GRACE = 2592e5;
+const TAX_BANDS = [[1e6, 0], [1e8, .02], [1e9, .04], [1e10, .07], [Infinity, .10]];
+const taxOf = (worth) => { let from = 0, sum = 0; for (const [to, rate] of TAX_BANDS) {
+    if (worth > from)
+        sum += (Math.min(worth, to) - from) * rate;
+    from = to;
+} return Math.floor(sum); };
+const taxLate = (now) => S.tax.due > 0 && now > S.tax.issued + TAX_GRACE;
+const taxMul = () => { const now = Date.now(); return taxLate(now) ? .75 : S.tax.good > now ? 1.05 : 1; };
+/* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
+function taxStep(now) {
+    const t = S.tax;
+    if (!t.next) {
+        S.tax = { ...t, next: now + TAX_WEEK, gave: S.donated || 0 };
+        return 0;
+    }
+    if (now < t.next)
+        return 0;
+    if (t.due > 0) {
+        S.tax = { ...t, next: now + TAX_WEEK };
+        return 0;
+    }
+    const full = taxOf(netWorth()), due = full - Math.min((S.donated || 0) - t.gave, Math.floor(full / 2));
+    S.tax = { ...t, next: now + TAX_WEEK, gave: S.donated || 0, due, issued: now };
+    return due;
+}
+/* pays as much as the cash allows and returns what was paid */
+function payTax(now) {
+    const t = S.tax, sum = Math.min(S.cash, t.due);
+    if (sum <= 0)
+        return 0;
+    S.cash -= sum;
+    const due = t.due - sum < 1 ? 0 : t.due - sum;
+    S.tax = { ...t, due, paid: t.paid + sum, good: !due && now <= t.issued + TAX_GRACE ? t.next : t.good };
+    return sum;
+}
+const CIVIC = [[1e5, 'Street lamps'], [1e7, 'Park corners'], [1e8, 'Twin fountains'], [1e9, 'Statues of the Mayor']];
+const civicLevel = () => CIVIC.filter(c => S.tax.paid >= c[0]).length;
 /* Research: permanent bonuses, each level three times the price of the last */
 const RD = {
     prod: { n: 'Faster production', d: 'Factories make 10% more per level.', base: 25e4, max: 10, now: l => `+${l * 10}% output` },
@@ -2985,20 +3024,39 @@ function beautify() {
     if (W.deco)
         free(W.deco);
     W.deco = null;
-    const n = beautyLevel();
-    if (!n)
+    const n = beautyLevel(), civic = civicLevel();
+    if (!n && !civic)
         return;
     const g = new Geo, rows = LAYOUT[W.id], flower = ['#e2542c', '#f2b632', '#d9447a', '#ffffff'];
     rows.forEach((row, r) => row.split(' ').forEach((tok, c) => {
         const x = (c + .5) * 40 - W.hw, z = (r + .5) * 40 - W.hd;
         g.at(x, .25, z, 0, g => {
             let i = r + c;
-            for (const [a, b] of [[-16, -16], [16, -16], [-16, 16], [16, 16]]) {
-                g.cyl(a, 0, b, .85, .85, .35, '#efe7d8', { n: 8 });
-                for (let k = 0; k < 5; k++)
-                    g.ball(a + Math.cos(k * 1.26) * .45, .55, b + Math.sin(k * 1.26) * .45, .24, flower[(i + k) % 4], { n: 5 });
-                i++;
+            /* paid for with tax */
+            if (civic > 0)
+                for (const a of [-8, 8]) {
+                    g.cyl(a, 0, -16, .14, .1, 3.6, '#47585e', { n: 5 }).ball(a, 3.8, -16, .42, '#ffe9a3', { n: 6 });
+                }
+            if (civic > 1)
+                for (const b of [-8, 8]) {
+                    g.box(16, 0, b, 3, .3, 4, '#6fae5a');
+                    P.tree(g, 16, b - 1, .55);
+                    g.ball(16, .6, b + 1, .5, '#e2542c', { n: 5 });
+                }
+            if (civic > 2)
+                for (const a of [-13, 13]) {
+                    g.cyl(a, 0, -16, 1.2, 1.2, .4, '#d9d3c6', { n: 12 }).cyl(a, .4, -16, .95, .95, .08, '#8fd0e6', { n: 12 }).cyl(a, .4, -16, .16, .1, 1.6, '#efe7d8', { n: 6 }).ball(a, 2.2, -16, .32, '#cfeaf2', { n: 6 });
+                }
+            if (civic > 3) {
+                g.box(-16.1, 0, -8, 1.4, 1.2, 1.4, '#d9d3c6').cyl(-16.1, 1.2, -8, .45, .35, 1.7, '#3f6f63', { n: 8 }).ball(-16.1, 3.3, -8, .42, '#3f6f63', { n: 8 });
             }
+            if (n)
+                for (const [a, b] of [[-16, -16], [16, -16], [-16, 16], [16, 16]]) {
+                    g.cyl(a, 0, b, .85, .85, .35, '#efe7d8', { n: 8 });
+                    for (let k = 0; k < 5; k++)
+                        g.ball(a + Math.cos(k * 1.26) * .45, .55, b + Math.sin(k * 1.26) * .45, .24, flower[(i + k) % 4], { n: 5 });
+                    i++;
+                }
             if (n > 1)
                 for (const [a, b] of [[-16, 0], [16, 0], [0, -16], [0, 16]])
                     P.tree(g, a, b, .75, (i++ & 1) ? '#e58fb0' : undefined);
@@ -3444,7 +3502,7 @@ const CLOUD = (() => {
             return;
         }
         const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, taxpayer: S.tax.good > Date.now(), updated_at: new Date().toISOString() }));
     }
     function newPassword() {
         if (document.getElementById('cloudpw'))
@@ -3560,7 +3618,7 @@ const CLOUD = (() => {
         userId: () => user ? user.id : '',
         /* the signed-in client, or nothing */
         db: () => user ? sb : null,
-        async players() { return must(await sb.from('players').select('user_id,name,worth,score,city').order('worth', { ascending: false }).limit(50)); },
+        async players() { return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth', { ascending: false }).limit(50)); },
         publish: () => publish(),
         signOut() { clearMark(); sb && sb.auth.signOut(); },
         use(which) {
@@ -4798,7 +4856,7 @@ HOOKS.push(dt => {
             save();
             break;
         }
-    $('giftdot').hidden = !(giftReady() || claimable());
+    $('giftdot').hidden = !(giftReady() || claimable() || S.tax.due > 0);
     /* once a day the gift comes to you, after the welcome-back summary has been closed */
     if (giftReady() && S.tutDone && !ui && !placing && launchT < 0 && popped !== dayKey()) {
         popped = dayKey();
@@ -4932,7 +4990,7 @@ V.board = () => {
         return { t: 'Players', s: 'Real companies', h: tabs + '<p>Sign in to see other players and to join the list.</p><p><button class="b" data-a="csign">Sign in</button></p>' };
     const sw = (k, label) => `<button class="b ${S.set[k] ? '' : 'alt'}" aria-pressed="${!!S.set[k]}" data-a="share|${k}">${label}: ${S.set[k] ? 'on' : 'off'}</button>`;
     return { t: 'Players', s: 'Real companies', h: tabs + `<div class="box"><p>Other signed-in players see your company name and net worth only while you are listed.</p><div class="act" style="flex-direction:column">${sw('share', 'List my company')}${S.set.share ? sw('shareCity', 'Let players visit my city') : ''}</div></div>` +
-            (playersMsg ? `<p class="note">${playersMsg}</p>` : '') + ((players || []).map((p, n) => `<div class="row ${p.user_id === CLOUD.userId() ? 'me' : ''}"><span class="n num">${n + 1}</span><span>${esc(p.name)}</span><b class="num">${fmt(+p.worth)}</b>${p.city && p.user_id !== CLOUD.userId() ? `<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>` : ''}</div>`).join('') || (playersMsg ? '' : '<p class="note">Nobody is listed yet.</p>')) + '<p><button class="b alt" data-a="refresh">Refresh</button></p>' };
+            (playersMsg ? `<p class="note">${playersMsg}</p>` : '') + ((players || []).map((p, n) => `<div class="row ${p.user_id === CLOUD.userId() ? 'me' : ''}"><span class="n num">${n + 1}</span><span>${esc(p.name)}${p.taxpayer ? '<br><small>🏅 Model taxpayer</small>' : ''}</span><b class="num">${fmt(+p.worth)}</b>${p.city && p.user_id !== CLOUD.userId() ? `<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>` : ''}</div>`).join('') || (playersMsg ? '' : '<p class="note">Nobody is listed yet.</p>')) + '<p><button class="b alt" data-a="refresh">Refresh</button></p>' };
 };
 const bar = document.createElement('div');
 bar.id = 'visitbar';
@@ -5445,5 +5503,58 @@ const SHOP = (() => {
         else
             redrawShop(); } };
 })();
+</script>
+<script>
+/* ---------- THE MAYOR: the weekly tax bill (rules in economy.ts) ---------- */
+V.tax = () => {
+    const t = S.tax, now = Date.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
+    let from = 0;
+    const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? Math.round(rate * 100) + '%' : 'free'}</b></div>`; }).join('');
+    const bill = due ? `<div class="box"><div class="top"><h3>Tax bill</h3><b class="num">${fmt(due)}</b></div><p>${late ? 'Overdue: all your income is 25% lower until this is paid.' : `Pay within ${span((t.issued + TAX_GRACE - now) / 1000)} for a 5% income bonus. After that, income drops 25%.`}</p><button class="b ${S.cash < 1 ? 'off' : ''}" data-a="paytax">${S.cash >= due ? 'Pay ' + fmt(due) : 'Pay what I have: ' + fmt(S.cash)}</button></div>`
+        : `<div class="box good"><h3>Nothing to pay</h3><p>Next bill in ${span(Math.max(0, t.next - now) / 1000)}. At your worth today it would be ${fmt(taxOf(netWorth()))}.</p>${t.good > now ? '<p><b>Model taxpayer: +5% income until the next bill.</b></p>' : ''}</div>`;
+    return { t: 'Mayor', s: 'City tax, every 7 days', h: `${bill}
+    <div class="good"><div class="top"><h3>Built with your tax</h3><b class="num">${level} <small>/ ${CIVIC.length}</small></b></div><p>You have paid ${fmt(t.paid)}.${next ? ` ${next[1]} at ${fmt(next[0])}.` : ' The city is complete.'}</p></div>
+    <h3 class="sec">Rates on your net worth</h3>${bands}<p class="note">Each rate applies only to the part inside its band. Gifts to the City Foundation since the last bill come off the next one, up to half. Gems cannot pay tax.</p>` };
+};
+Object.assign(ACT, {
+    paytax: () => {
+        const before = civicLevel(), sent = payTax(Date.now());
+        if (!sent) {
+            sfx.no();
+            return toast('You have no cash to pay with', 'bad');
+        }
+        sfx.coin();
+        if (civicLevel() > before) {
+            sfx.big();
+            beautify();
+            toast(`The city built: ${CIVIC[civicLevel() - 1][1].toLowerCase()}`, 'good');
+        }
+        else
+            toast(S.tax.due ? 'Part paid' : 'Tax paid. Thank you', 'good');
+        save();
+        hud();
+        render();
+    }
+});
+const menuMayor = V.menu;
+V.menu = () => { const r = menuMayor(), due = Math.ceil(S.tax.due); r.h = r.h.replace('<div class="menu">', `<div class="menu"><button data-a="go|tax"><svg class="i"><use href="#hq"/></svg><span>Mayor${due ? ' · ' + fmt(due) + ' due' : ''}<small>City tax and what it builds</small></span></button>`); return r; };
+let taxWait = 0, wasLate = false;
+HOOKS.push(dt => {
+    taxWait += dt;
+    if (taxWait < 1)
+        return;
+    taxWait = 0;
+    const now = Date.now(), bill = taxStep(now), late = taxLate(now);
+    if (bill) {
+        sfx.up();
+        toast(`The Mayor sent a tax bill: ${fmt(bill)}. See ☰ → Mayor`);
+        save();
+    }
+    else if (late && !wasLate)
+        toast('Your tax is overdue: income is 25% lower', 'bad');
+    wasLate = late;
+    if (bill && ui && ui.v === 'tax')
+        redraw();
+});
 </script>
 </body></html>

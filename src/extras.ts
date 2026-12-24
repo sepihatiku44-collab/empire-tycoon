@@ -97,7 +97,7 @@ HOOKS.push(dt=>{
  if(tick30>=30){tick30=0;S.hist.push([Math.round(earning()),Math.round(netWorth())]);if(S.hist.length>60)S.hist.shift();if(ui&&ui.v==='rewards'&&ui.k==='Stats')redraw()}
  if(tick1<1)return;tick1=0;week();
  for(const[id,n,test,v]of AWARDS)if(!S.ach.includes(id)&&test()){S.ach.push(id);give(v,`Award, ${n.toLowerCase()}`);save();break}
- $('giftdot').hidden=!(giftReady()||claimable());
+ $('giftdot').hidden=!(giftReady()||claimable()||S.tax.due>0);
  /* once a day the gift comes to you, after the welcome-back summary has been closed */
  if(giftReady()&&S.tutDone&&!ui&&!placing&&launchT<0&&popped!==dayKey()){popped=dayKey();open('rewards',undefined,'Daily')}});
 let popped='';
@@ -145,7 +145,7 @@ const tycoons=V.board;V.board=()=>{const base=tycoons();if(!CLOUD.available())re
  if(!CLOUD.userId())return{t:'Players',s:'Real companies',h:tabs+'<p>Sign in to see other players and to join the list.</p><p><button class="b" data-a="csign">Sign in</button></p>'};
  const sw=(k,label)=>`<button class="b ${S.set[k]?'':'alt'}" aria-pressed="${!!S.set[k]}" data-a="share|${k}">${label}: ${S.set[k]?'on':'off'}</button>`;
  return{t:'Players',s:'Real companies',h:tabs+`<div class="box"><p>Other signed-in players see your company name and net worth only while you are listed.</p><div class="act" style="flex-direction:column">${sw('share','List my company')}${S.set.share?sw('shareCity','Let players visit my city'):''}</div></div>`+
-  (playersMsg?`<p class="note">${playersMsg}</p>`:'')+((players||[]).map((p,n)=>`<div class="row ${p.user_id===CLOUD.userId()?'me':''}"><span class="n num">${n+1}</span><span>${esc(p.name)}</span><b class="num">${fmt(+p.worth)}</b>${p.city&&p.user_id!==CLOUD.userId()?`<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>`:''}</div>`).join('')||(playersMsg?'':'<p class="note">Nobody is listed yet.</p>'))+'<p><button class="b alt" data-a="refresh">Refresh</button></p>'}};
+  (playersMsg?`<p class="note">${playersMsg}</p>`:'')+((players||[]).map((p,n)=>`<div class="row ${p.user_id===CLOUD.userId()?'me':''}"><span class="n num">${n+1}</span><span>${esc(p.name)}${p.taxpayer?'<br><small>🏅 Model taxpayer</small>':''}</span><b class="num">${fmt(+p.worth)}</b>${p.city&&p.user_id!==CLOUD.userId()?`<button class="b alt" style="min-height:36px;height:36px" data-a="tour|${p.user_id}">Visit</button>`:''}</div>`).join('')||(playersMsg?'':'<p class="note">Nobody is listed yet.</p>'))+'<p><button class="b alt" data-a="refresh">Refresh</button></p>'}};
 
 const bar=document.createElement('div');bar.id='visitbar';bar.hidden=true;document.body.append(bar);
 /* show another city without touching our own save: playing is off, so nothing is ticked or saved */

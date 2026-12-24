@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -143,7 +143,7 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
+const globalMul=()=>taxMul()*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK=1200, FLEET_PACE=1/20;
 const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)**.45)*(mul(k,map))*INC[l-1]:0;
@@ -165,7 +165,7 @@ const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].m
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);
 const cargoOpen=c=>lv('ware')>=CARGO[c].need;
-const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*trade()*evMul(mode)*satMul('Logistics');
+const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*taxMul()*trade()*evMul(mode)*satMul('Logistics');
 const speedOf=mode=>evOn('storm')&&mode==='ship'?.35:1;
 const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
 const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
@@ -267,6 +267,23 @@ const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return
 /* City Foundation: gifts add up, and each step makes every city prettier */
 const BEAUTY=[[5e4,'Flower beds'],[5e5,'Street trees'],[5e6,'Fountains'],[5e7,'Benches and banners'],[5e8,'Golden monuments']] as [number,string][];
 const beautyLevel=()=>BEAUTY.filter(b=>(S.donated||0)>=b[0]).length;
+
+/* The Mayor's tax: a bill every 7 real days on net worth, each rate only on the part inside its band */
+const TAX_WEEK=6048e5, TAX_GRACE=2592e5;
+const TAX_BANDS=[[1e6,0],[1e8,.02],[1e9,.04],[1e10,.07],[Infinity,.10]] as [number,number][];
+const taxOf=(worth:number)=>{let from=0,sum=0;for(const[to,rate]of TAX_BANDS){if(worth>from)sum+=(Math.min(worth,to)-from)*rate;from=to}return Math.floor(sum)};
+const taxLate=(now:number)=>S.tax.due>0&&now>S.tax.issued+TAX_GRACE;
+const taxMul=()=>{const now=Date.now();return taxLate(now)?.75:S.tax.good>now?1.05:1};
+/* sends the bill when it is time and returns it. Bills never stack, however long the player was away. */
+function taxStep(now:number){const t=S.tax;if(!t.next){S.tax={...t,next:now+TAX_WEEK,gave:S.donated||0};return 0}if(now<t.next)return 0;
+ if(t.due>0){S.tax={...t,next:now+TAX_WEEK};return 0}
+ const full=taxOf(netWorth()),due=full-Math.min((S.donated||0)-t.gave,Math.floor(full/2));
+ S.tax={...t,next:now+TAX_WEEK,gave:S.donated||0,due,issued:now};return due}
+/* pays as much as the cash allows and returns what was paid */
+function payTax(now:number){const t=S.tax,sum=Math.min(S.cash,t.due);if(sum<=0)return 0;S.cash-=sum;const due=t.due-sum<1?0:t.due-sum;
+ S.tax={...t,due,paid:t.paid+sum,good:!due&&now<=t.issued+TAX_GRACE?t.next:t.good};return sum}
+const CIVIC=[[1e5,'Street lamps'],[1e7,'Park corners'],[1e8,'Twin fountains'],[1e9,'Statues of the Mayor']] as [number,string][];
+const civicLevel=()=>CIVIC.filter(c=>S.tax.paid>=c[0]).length;
 
 /* Research: permanent bonuses, each level three times the price of the last */
 const RD:Record<string,{n:string;d:string;base:number;max:number;now:(l:number)=>string}>={

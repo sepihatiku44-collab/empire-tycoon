@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={skipCost,finishNow,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   return ctx.g;
 }
 const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
@@ -144,4 +144,31 @@ test('finishing early and the third builder never touch the save', () => {
   assert.strictEqual(g.builders(), 3);
   assert.ok(!('gems' in S), 'gems are not kept in the save');
   assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
+});
+
+test('the mayor taxes by band, once a week, without stacking', () => {
+  const g = game(), S = g.S, now = Date.now();
+  assert.strictEqual(g.taxOf(1e6), 0);
+  assert.strictEqual(g.taxOf(5e8), 17980000);
+  S.cash = 5e8;
+  assert.strictEqual(g.taxStep(now - 9 * g.TAX_WEEK), 0, 'first week is free');
+  const bill = g.taxStep(now);
+  assert.ok(bill > 17e6);
+  assert.strictEqual(g.taxStep(now + 5 * g.TAX_WEEK), 0, 'bills do not stack');
+  assert.strictEqual(S.tax.due, bill);
+  S.tax.issued = now - g.TAX_GRACE - 1000;
+  assert.strictEqual(g.taxMul(), .75);
+  S.cash = 1000;
+  assert.strictEqual(g.payTax(now), 1000);
+  assert.strictEqual(S.cash, 0);
+  S.cash = 1e9;
+  g.payTax(now);
+  assert.strictEqual(S.tax.due, 0);
+  assert.strictEqual(g.taxMul(), 1, 'paid late: no bonus');
+  S.donated = 1e9;
+  S.tax.next = now - 1;
+  const half = g.taxStep(now);
+  assert.ok(half > 0 && half <= Math.ceil(g.taxOf(g.netWorth()) / 2), 'gifts take off at most half');
+  g.payTax(now);
+  assert.strictEqual(g.taxMul(), 1.05);
 });
