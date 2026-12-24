@@ -6,16 +6,16 @@ const giftReady=()=>S.daily.day!==dayKey();
 const nextStreak=()=>S.daily.day===dayKey(new Date(Date.now()-864e5))?S.daily.streak+1:1;
 /* seven gifts in turn: cash grows with the day and your income, some days bring something else */
 const GIFT_DAYS:{icon:string;label:string;cash:number;extra?:'ad'|'van'|'shares'}[]=[
- {icon:'💵',label:'Cash',cash:1},{icon:'💵',label:'Cash',cash:2},{icon:'📣',label:'3× advert',cash:0,extra:'ad'},{icon:'💰',label:'Big cash',cash:5},
+ {icon:'💵',label:'Cash',cash:1},{icon:'💵',label:'Cash',cash:2},{icon:'📣',label:'2× advert',cash:0,extra:'ad'},{icon:'💰',label:'Big cash',cash:5},
  {icon:'📈',label:'50 shares',cash:0,extra:'shares'},{icon:'🚐',label:'Free van',cash:0,extra:'van'},{icon:'🎁',label:'Chest',cash:15,extra:'ad'}];
 const cycleDay=(n:number)=>(n-1)%7+1;
-const plainIncome=()=>earning()/(adOn()?3:1);
+const plainIncome=()=>earning()/(adOn()?2:1);
 const cashFor=(units:number)=>Math.round(Math.max(2000*units,plainIncome()*60*units));
 /* a gift you cannot use (no free garage space, shares already full) turns into cash */
 const giftIs=(n:number)=>{const g=GIFT_DAYS[cycleDay(n)-1];if(g.extra==='van'&&vehCount()>=slots.veh())return{...g,icon:'💵',label:'Cash',cash:6,extra:undefined};if(g.extra==='shares'&&sharesHeld('titan')+50>SHARE_CAP)return{...g,icon:'💵',label:'Cash',cash:5,extra:undefined};return g};
 function freeAdvert(){S.ad={end:Math.max(S.t,S.ad?S.ad.end:0)+120,cool:S.ad?S.ad.cool:0}}
 const prize=(v:number,why:string)=>{S.cash+=v;sfx.up();toast(`${why}: +${fmt(v)}`,'good')};
-const giftText=(n:number)=>{const g=giftIs(n);return[g.cash?fmt(cashFor(g.cash)):'',g.extra==='ad'?'3× income for 2 minutes':g.extra==='van'?'a delivery van':g.extra==='shares'?'50 Titan shares':''].filter(Boolean).join(' + ')};
+const giftText=(n:number)=>{const g=giftIs(n);return[g.cash?fmt(cashFor(g.cash)):'',g.extra==='ad'?'2× income for 2 minutes':g.extra==='van'?'a delivery van':g.extra==='shares'?'50 Titan shares':''].filter(Boolean).join(' + ')};
 /* three missions a day. Which ones depends on what you are able to do */
 const DAILY:Record<string,{text:(n:number)=>string;value:()=>number;target:()=>number;can:()=>boolean}>={
  earn:{text:n=>`Earn ${fmt(n)}`,value:()=>S.earned,target:()=>nice(Math.max(1e4,plainIncome()*600)),can:()=>true},
@@ -31,16 +31,16 @@ function dailyPage(bar:(v:number,m:number)=>string){const ready=giftReady(),n=re
  const cells=GIFT_DAYS.map((_,i)=>{const at=i+1,got=at<day||(at===day&&!ready),g=giftIs(n-day+at);return`<div class="day ${at===day&&ready?'now':''} ${got?'got':''} ${at===7?'chest':''}"><small>Day ${at}</small><span aria-hidden="true">${got?'✓':g.icon}</span><small>${g.cash&&at!==7?fmt(cashFor(g.cash)):g.label}</small></div>`}).join('');
  const rows=d.list.map(m=>{const v=progress(m),done=d.done.includes(m.id);return`<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id==='earn'?`${fmt(v)} of ${fmt(m.target)}`:m.id==='time'?`${Math.floor(v/60)} of ${m.target/60} minutes`:`${Math.floor(v)} of ${m.target}`}</p>${bar(v,m.target)}<div class="act">${done?'<span class="note">Collected ✓</span>':v>=m.target?`<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>`:`<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`}).join('');
  const count=d.list.filter(m=>d.done.includes(m.id)).length;
- return{s:`Day ${n} of your streak`,h:`<div class="cal">${cells}</div><div class="box good"><h3>${ready?'Today’s gift':'Gift collected'}</h3><p>${ready?giftText(n):`Come back tomorrow for: ${giftText(n+1)}`}</p>${ready?'<div class="act"><button class="b" data-a="gift">Collect gift</button></div>':''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all')?'good':''}"><h3>All three bonus</h3><p>${fmt(d.prize*2)} + 3× income for 2 minutes</p><div class="act">${d.done.includes('all')?'<span class="note">Collected ✓</span>':count===3?'<button class="b" data-a="dclaim|all">Collect bonus</button>':`<span class="note">${count} of 3 done</span>`}</div></div>`}}
+ return{s:`Day ${n} of your streak`,h:`<div class="cal">${cells}</div><div class="box good"><h3>${ready?'Today’s gift':'Gift collected'}</h3><p>${ready?giftText(n):`Come back tomorrow for: ${giftText(n+1)}`}</p>${ready?'<div class="act"><button class="b" data-a="gift">Collect gift</button></div>':''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all')?'good':''}"><h3>All three bonus</h3><p>${fmt(d.prize*2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all')?'<span class="note">Collected ✓</span>':count===3?'<button class="b" data-a="dclaim|all">Collect bonus</button>':`<span class="note">${count} of 3 done</span>`}</div></div>`}}
 /* weekly missions reset on Monday; targets are fixed when the week starts */
 const weekKey=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d)};
 function week(){if(!S.week||S.week.k!==weekKey()){const i=earning();S.week={k:weekKey(),earned:S.earned,sold:S.stats.sold,up:S.stats.up,target:Math.round(Math.max(5e4,i*3600)),prize:Math.round(Math.max(2e4,i*600)),done:[]}}return S.week}
 const missions=()=>{const w=week();return[['earn',`Earn ${fmt(w.target)}`,S.earned-w.earned,w.target],['sell','Sell 500 goods by shipment',S.stats.sold-w.sold,500],['up','Upgrade buildings 15 times',S.stats.up-w.up,15]] as [string,string,number,number][]};
 const AWARDS:[string,string,()=>boolean,number][]=[
- ['shop','First business',()=>nBiz()>=1,1e3],['ten','Ten businesses',()=>nBiz()>=10,3e4],['max','A building at level 5',()=>Object.values(S.b).some(b=>b.l>=5),2e4],
- ['fac','First factory',()=>Object.values(S.b).some(b=>isFactory(b.k)),1e4],['chain','Five factories',()=>Object.values(S.b).filter(b=>isFactory(b.k)).length>=5,1e5],['trader','Sell 1,000 goods',()=>S.stats.sold>=1000,5e4],
- ['isle','Own three islands',()=>S.maps.length>=3,1e5],['all','Own every island',()=>S.maps.length>=Object.keys(MAPS).length,5e7],['ship','First cargo ship',()=>shipCount()>0,1e5],
- ['mil','Net worth $1M',()=>netWorth()>=1e6,5e4],['bil','Net worth $1B',()=>netWorth()>=1e9,2e7],['won','Finish 10 contracts',()=>S.won>=10,1e5],['week','Seven day gift streak',()=>S.daily.streak>=7,1e5]];
+ ['shop','First business',()=>nBiz()>=1,250],['ten','Ten businesses',()=>nBiz()>=10,7500],['max','A building at level 5',()=>Object.values(S.b).some(b=>b.l>=5),5e3],
+ ['fac','First factory',()=>Object.values(S.b).some(b=>isFactory(b.k)),2500],['chain','Five factories',()=>Object.values(S.b).filter(b=>isFactory(b.k)).length>=5,25e3],['trader','Sell 1,000 goods',()=>S.stats.sold>=1000,12500],
+ ['isle','Own three islands',()=>S.maps.length>=3,25e3],['all','Own every island',()=>S.maps.length>=Object.keys(MAPS).length,125e5],['ship','First cargo ship',()=>shipCount()>0,25e3],
+ ['mil','Net worth $1M',()=>netWorth()>=1e6,12500],['bil','Net worth $1B',()=>netWorth()>=1e9,5e6],['won','Finish 10 contracts',()=>S.won>=10,25e3],['week','Seven day gift streak',()=>S.daily.streak>=7,1e5]];
 const give=(v,why)=>{S.cash+=v;S.earned+=v;sfx.up();toast(`${why}: +${fmt(v)}`,'good')};
 
 /* a line chart drawn as SVG, from the samples taken while playing */
@@ -210,3 +210,9 @@ Object.assign(ACT,{
  study:k=>{const c=rdCost(k);if(rdLv(k)>=RD[k].max)return;spend(S.cash>=c,c,()=>{S.cash-=c;S.rdSpent=(S.rdSpent||0)+c;S.rd={...S.rd,[k]:rdLv(k)+1};sfx.up();toast(`${RD[k].n}: ${RD[k].now(rdLv(k))}`,'good')});hud()},
  raise:k=>{const c=megaCost(k);if(megaStage(k)>=5)return;spend(S.cash>=c,c,()=>{S.cash-=c;S.mega={...S.mega,[k]:megaStage(k)+1};sfx.big();megaBuild();toast(megaStage(k)===5?`${MEGA[k].n} is complete!`:`${MEGA[k].n}: stage ${megaStage(k)} built`,'good')});hud()},
  seemega:k=>{sfx.tap();if(S.map!==1)sail(1);close();const p=megaSpot(k);goTo(p.x,p.z,k==='tower'?230:150)}});
+
+/* ---------- builders: what is being built, and what happens when it is ready ---------- */
+const bizPage=V.biz;V.biz=(a?:any)=>{const r=bizPage(),list=jobs();r.h=r.h.replace('</div>',`</div><div class="good"><div class="top"><h3>Builders</h3><b class="num">${list.length} <small>/ ${BUILDERS} busy</small></b></div>${list.map(id=>`<button class="row" data-a="open|bld|${id}"><span class="n">🏗️</span><span>${KINDS[S.b[id].k].n}<br><small>${pName(PLOT[id])}</small></span>${live('job',id)}</button>`).join('')||'<p>Both builders are free.</p>'}</div>`);return r};
+HOOKS.push(()=>{for(const id of finishBuilds())builtNews.push(id);if(!builtNews.length)return;const ids=builtNews.splice(0);
+ for(const id of ids){if(!S.b[id])continue;if(PLOT[id].map===S.map)celebrate(id,'Ready')}buildUnits();if(ids.some(i=>S.b[i]&&S.b[i].k==='port'))cranes();
+ const last=S.b[ids[ids.length-1]];if(last){sfx.up();toast(ids.length>1?`${ids.length} buildings are ready`:`${KINDS[last.k].n} is ready: level ${last.l}`,'good')}save();hud();if(ui)render()});

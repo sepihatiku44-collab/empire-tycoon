@@ -10,7 +10,7 @@ const WANTS:Record<number,Record<string,number>>={
 const SHIP_SLOTS=3;
 const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
-const stockCap=()=>Math.round(200*bigM()*(1+lv('ware')*.5+lv('yard'))*(1+.2*rdLv('store')));
+const stockCap=()=>Math.round(40*bigM()*(1+lv('ware')*.5+lv('yard'))*(1+.2*rdLv('store')));
 const have=g=>S.stock[g]||0;
 const pressKey=(m,g)=>m+':'+g;
 const priceAt=(m,g,press=S.press[pressKey(m,g)]||0)=>GOODS[g].p*(WANTS[m][g]||1)*(1+.15*Math.sin(S.t/47+m*1.7+Object.keys(GOODS).indexOf(g)*.9))*(1-press);
@@ -30,7 +30,7 @@ function buyGoods(m,g,frac=1){const q=Math.floor(Math.min(lotSize()*frac,stockCa
 const tradeMoney=v=>{S.cash+=v;S.earned+=v;S.logi+=v};
 
 const isFactory=k=>KINDS[k].cat==='Industry';
-const factoryRate=(k,map,l)=>KINDS[k].rate*MAPS[map].m*INC[l-1]*(1+.1*rdLv('prod'));
+const factoryRate=(k,map,l)=>KINDS[k].rate*.1*MAPS[map].m*INC[l-1]*(1+.1*rdLv('prod'));
 const num=n=>n>=1e4?fmt(n).slice(1):n>=10?String(Math.round(n)):String(Math.round(n*10)/10);
 const needText=k=>Object.entries(KINDS[k].in||{}).map(([g,q])=>`${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
 const makesText=(k,map,l)=>`${num(factoryRate(k,map,l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
@@ -39,7 +39,7 @@ const unitCost=k=>{const K=KINDS[k];return .3*(1-.06*rdLv('lean'))*(GOODS[K.out]
 const costText=(k,map,l)=>`${fmt(factoryRate(k,map,l)*unitCost(k))}/s`;
 let factoryState:Record<string,string>={};
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
-function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].k));
+function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].k)&&!S.b[i].fresh);
  if(ids.length){const cap=stockCap(),order=Object.keys(KINDS);ids.sort((a,b)=>order.indexOf(S.b[a].k)-order.indexOf(S.b[b].k));
   for(const id of ids){const b=S.b[id],K=KINDS[b.k],out=K.out;
    let q=factoryRate(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*dt;
@@ -53,6 +53,6 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
    S.stock[out]=have(out)+q;factoryState[id]=state;
    /* the local dealer takes anything above half the storage, at a lower price */
    for(const g of [out,...Object.keys(K.in||{})])if(S.autoSell[g]&&have(g)>cap/2){tradeMoney((have(g)-cap/2)*GOODS[g].p*.75);S.stock[g]=cap/2}}}
- const keep=Math.exp(-dt/120);for(const k in S.press)S.press[k]*=keep}
+ const keep=Math.exp(-dt/900);for(const k in S.press)S.press[k]*=keep}
 /* shipments on their way; returns the ones that have just been paid */
 function stepOrders(dt){const done=[];for(const o of S.orders){o.left-=dt;if(o.left<=0){tradeMoney(o.pay);S.stats.sold+=o.q;done.push(o)}}if(done.length)S.orders=S.orders.filter(o=>o.left>0);return done}

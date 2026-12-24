@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   return ctx.g;
 }
 const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
@@ -108,4 +108,24 @@ test('shares, tenders and adverts move cash the right way', () => {
 
   assert.ok(g.runAd());
   assert.ok(!g.runAd(), 'one campaign at a time');
+});
+
+test('two builders, and work takes effect only when its time is up', () => {
+  const g = game(), S = g.S;
+  S.cash = 1e6;
+  const lots = g.PLOTS[1].filter(p => g.vacant(p) && g.plotOpen(p) && g.fits('shop1', p));
+  assert.ok(g.A.buy(lots[0].id, 'shop1') && g.A.buy(lots[1].id, 'shop1'));
+  assert.ok(!g.A.buy(lots[2].id, 'shop1'), 'both builders are busy');
+  assert.strictEqual(g.incOf(lots[0].id), 0, 'nothing is earned while building');
+  assert.strictEqual(g.finishBuilds().length, 0);
+  for (const i of [0, 1]) S.b[lots[i].id].done = 1;
+  assert.strictEqual(g.finishBuilds().length, 2);
+  assert.ok(g.incOf(lots[0].id) > 0);
+  assert.ok(g.A.up(lots[0].id));
+  assert.strictEqual(S.b[lots[0].id].l, 1);
+  assert.ok(!g.A.up(lots[0].id), 'already being upgraded');
+  S.b[lots[0].id].done = 1;
+  g.finishBuilds();
+  assert.strictEqual(S.b[lots[0].id].l, 2);
+  assert.ok(g.buildTime(1e12) === 8 * 3600 && g.buildTime(1) === 20);
 });

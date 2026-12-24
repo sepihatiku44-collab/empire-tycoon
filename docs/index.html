@@ -146,17 +146,17 @@ const KINDS = {
 const INC = [1, 2, 3.5, 6, 10], UPC = [1.4, 3.2, 7, 16]; // income multiple per level, upgrade cost as a multiple of price
 const HQS = [
     { n: 'Small Office', cost: 0, b: 0, un: 'Shops and small offices' },
-    { n: 'Large Office', cost: 75e3, b: .05, un: 'Logistics: garage, warehouse, trains and the Industrial Zone' },
-    { n: 'Corporate HQ', cost: 12e5, b: .1, un: 'The port, cargo ships and Metropolitan City' },
-    { n: 'Mega Corporate HQ', cost: 3e7, b: .15, un: 'International maps' },
-    { n: 'Rocket HQ', cost: 5e8, b: .25, un: 'Global bonus: +25% income to all businesses', map: 5 },
+    { n: 'Large Office', cost: 4e4, b: .05, un: 'Logistics: garage, warehouse, trains and the Industrial Zone' },
+    { n: 'Corporate HQ', cost: 8e6, b: .1, un: 'The port, cargo ships and Metropolitan City' },
+    { n: 'Mega Corporate HQ', cost: 8e8, b: .15, un: 'International maps' },
+    { n: 'Rocket HQ', cost: 2e10, b: .25, un: 'Global bonus: +25% income to all businesses', map: 5 },
 ];
 const MAPS = {
     1: { n: 'Starter City', cost: 0, hq: 0, m: 1, trade: 1, d: 'Where it all begins' },
     2: { n: 'Industrial Island', cost: 5e5, hq: 1, m: 3, trade: 2, d: 'Smokestacks, yards and railheads' },
-    3: { n: 'Metropolitan City', cost: 5e6, hq: 2, m: 8, trade: 4, d: 'Dense blocks and premium land' },
-    4: { n: 'International Port', cost: 25e6, hq: 3, m: 20, trade: 9, d: 'Deep water and container trade' },
-    5: { n: 'Global Business District', cost: 1e8, hq: 3, m: 50, trade: 20, d: 'The skyline of the future' },
+    3: { n: 'Metropolitan City', cost: 5e7, hq: 2, m: 8, trade: 4, d: 'Dense blocks and premium land' },
+    4: { n: 'International Port', cost: 5e8, hq: 3, m: 20, trade: 9, d: 'Deep water and container trade' },
+    5: { n: 'Global Business District', cost: 3e9, hq: 3, m: 50, trade: 20, d: 'The skyline of the future' },
     6: { n: 'Timber Coast', cost: 6e4, hq: 0, m: 1, trade: 1, free: 1, d: 'Forests and farms. Cheap timber and grain.' },
     7: { n: 'Iron Highlands', cost: 25e4, hq: 1, m: 2, trade: 1, free: 1, d: 'The only iron mines.' },
     8: { n: 'Oil Desert Bay', cost: 15e5, hq: 1, m: 4, trade: 1, free: 1, d: 'The only oil wells.' },
@@ -263,7 +263,7 @@ function rivalsNear(id) { if (rvCache.o !== S.rv || rvCache.n !== S.rvV) {
 } return rvCache.m[blockOf(PLOT[id])] || 0; }
 const rivalCut = id => isLogi(S.b[id].k) ? 1 : 1 - .08 * Math.min(3, rivalsNear(id));
 const subsIncome = () => { let s = 0; for (const n in S.acq)
-    s += S.acq[n].v / 700; return s * globalMul(); };
+    s += S.acq[n].v / 14000; return s * globalMul(); };
 const rvValue = id => { const r = S.rv[id], p = priceOf(r.k, PLOT[id].map); let v = p; for (let l = 1; l < r.l; l++)
     v += p * UPC[l - 1]; return v; };
 const rvPrice = id => rvValue(id) * (S.rv[id].weak > S.t ? 1.1 : 1.6), warCost = id => rvValue(id) * .15;
@@ -327,20 +327,37 @@ const LOADING = 30, satCount = () => Object.values(S.space.sats).reduce((a, b) =
 const satMul = cat => { for (const k in SATS)
     if (SATS[k].cat === cat)
         return 1 + SATS[k].b * S.space.sats[k]; return 1; };
-const own = (k) => Object.values(S.b).filter(b => b.k === k), lv = k => own(k).reduce((a, b) => a + b.l, 0);
+const own = (k) => Object.values(S.b).filter(b => b.k === k && !b.fresh), lv = k => own(k).reduce((a, b) => a + b.l, 0);
 const isLogi = k => KINDS[k].cat === 'Logistics';
 const mul = (k, map) => isLogi(k) ? Math.sqrt(MAPS[map].m) : MAPS[map].m;
 const priceOf = (k, map) => KINDS[k].price * mul(k, map);
 const upCost = (id, l = S.b[id].l) => l >= 5 ? Infinity : priceOf(S.b[id].k, PLOT[id].map) * UPC[l - 1] * (evOn('build') ? .75 : 1);
 const mgrCost = id => { const b = S.b[id]; return priceOf(b.k, PLOT[id].map) * INC[b.l - 1] * .5; };
-const globalMul = () => (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 3 : 1) * showMul();
-const incAt = (k, map, l) => KINDS[k].inc * mul(k, map) * INC[l - 1];
-const incOf = id => { const b = S.b[id]; return incAt(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * (b.promo > S.t ? 2 : 1) * globalMul() * satMul(KINDS[b.k].cat) * evMul(KINDS[b.k].cat === 'Commercial' ? 'shop' : KINDS[b.k].cat === 'Office' ? 'office' : '') * rivalCut(id); };
+const globalMul = () => (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
+/* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
+const PAYBACK = 1200, FLEET_PACE = 1 / 20;
+const incAt = (k, map, l) => KINDS[k].inc ? priceOf(k, 1) / (PAYBACK * (KINDS[k].price / 5000) ** .45) * (mul(k, map)) * INC[l - 1] : 0;
+/* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
+const BUILDERS = 2;
+const buildTime = (cost) => Math.round(Math.max(20, Math.min(28800, 30 * (cost / 5000) ** .62)));
+const jobs = () => Object.keys(S.b).filter(i => S.b[i].done), freeBuilders = () => Math.max(0, BUILDERS - jobs().length);
+const startWork = (b, cost) => { b.done = Date.now() + buildTime(cost) * 1000; };
+/* finished work takes effect; returns the lots that just completed */
+function finishBuilds() { const out = jobs().filter(i => S.b[i].done <= Date.now()); for (const i of out) {
+    const b = S.b[i];
+    if (b.fresh)
+        delete b.fresh;
+    else
+        b.l++;
+    delete b.done;
+} return out; }
+const incOf = id => { const b = S.b[id]; if (b.fresh)
+    return 0; return incAt(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * (b.promo > S.t ? 2 : 1) * globalMul() * satMul(KINDS[b.k].cat) * evMul(KINDS[b.k].cat === 'Commercial' ? 'shop' : KINDS[b.k].cat === 'Office' ? 'office' : '') * rivalCut(id); };
 const bizIncome = () => { let s = 0; for (const id in S.b)
     s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
 const cargoOpen = c => lv('ware') >= CARGO[c].need;
-const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * trade() * evMul(mode) * satMul('Logistics');
+const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * trade() * evMul(mode) * satMul('Logistics');
 const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 : 1;
 const vehCount = () => Object.values(S.veh).reduce((a, b) => a + b, 0), shipCount = () => Object.values(S.ships).reduce((a, b) => a + b, 0);
 const slots = { veh: () => lv('garage') * 4, train: () => lv('term'), ship: () => lv('port') };
@@ -375,12 +392,13 @@ const fits = (k, p) => KINDS[k].zone === p.zone && KINDS[k].size === p.size && (
 const pay = c => { if (S.cash < c)
     return false; S.cash -= c; return true; };
 const A = {
-    buy(id, k) { const p = PLOT[id], c = priceOf(k, p.map); if (!vacant(p) || !plotOpen(p) || !fits(k, p) || (KINDS[k].hq || 0) > S.hq || !pay(c))
-        return false; S.b[id] = { k, l: 1, v: c }; return true; },
-    up(id) { const c = upCost(id); if (!isFinite(c) || !pay(c))
-        return false; S.b[id].l++; S.b[id].v += c; return true; },
+    buy(id, k) { const p = PLOT[id], c = priceOf(k, p.map); if (!freeBuilders() || !vacant(p) || !plotOpen(p) || !fits(k, p) || (KINDS[k].hq || 0) > S.hq || !pay(c))
+        return false; S.b[id] = { k, l: 1, v: c, fresh: 1 }; startWork(S.b[id], c); return true; },
+    up(id) { const c = upCost(id), b = S.b[id]; if (b.done || !freeBuilders() || !isFinite(c) || !pay(c))
+        return false; b.v += c; startWork(b, c); return true; },
     sellPrice: id => S.b[id].v * .6,
-    canSell(id) { const b = S.b[id]; if (b.k === 'garage')
+    canSell(id) { const b = S.b[id]; if (b.fresh)
+        return true; if (b.k === 'garage')
         return slots.veh() - b.l * 4 >= vehCount(); if (b.k === 'term')
         return slots.train() - b.l >= S.trains; if (b.k === 'port')
         return slots.ship() - b.l >= shipCount(); return true; },
@@ -434,8 +452,8 @@ const A = {
         delete S.rv[id];
     } S.rvV++; return got; },
     bulk() { const p = bulkPlan(); return p.steps.filter(id => A.up(id)); }, hireAll() { return hirePlan().ids.filter(id => A.mgr(id)).length; },
-    auto() { if (!S.auto.on)
-        return null; const id = bulkPlan(managed(), 1).steps[0]; return id && A.up(id) ? id : null; },
+    auto() { if (!S.auto.on || freeBuilders() < BUILDERS)
+        return null; /* one builder is always left for you */ /* one builder is always left for you */ const id = bulkPlan(managed(), 1).steps[0]; return id && A.up(id) ? id : null; },
     take(id) { const o = S.offers.find(o => o && o.id === id); if (!o || S.con)
         return false; S.con = { who: o.who, c: o.c, q: o.q, pay: o.pay, time: o.time, end: S.t + o.time, got: 0 }; o.taken = 1; return true; },
     fixEv() { const e = S.ev; if (!e || !EVENTS[e.k].fix || !pay(e.cost))
@@ -443,19 +461,19 @@ const A = {
 };
 const nBiz = () => Object.values(S.b).filter(b => KINDS[b.k].cat === 'Commercial' || KINDS[b.k].cat === 'Office').length;
 const GOALS = [
-    ['Buy your first shop or office', () => nBiz() >= 1, 1e3, 'place:shop1'], ['Upgrade any business to level 2', () => Object.values(S.b).some(b => b.l > 1), 2e3, 'biz'],
-    ['Own 4 businesses', () => nBiz() >= 4, 4e3, 'build'], ['Open Commercial City', () => S.dist.includes('B'), 6e3, 'dist:B'],
-    ['Move HQ to a Large Office', () => S.hq >= 1, 15e3, 'hq'], ['Open the Industrial Zone', () => S.dist.includes('D'), 1e4, 'dist:D'],
-    ['Build a garage', () => own('garage').length > 0, 1e4, 'place:garage'], ['Buy a delivery vehicle', () => vehCount() > 0, 1e4, 'logi'],
-    ['Build a warehouse', () => own('ware').length > 0, 3e4, 'place:ware'], ['Sail to Industrial Island', () => S.maps.includes(2), 6e4, 'map'],
-    ['Build a train terminal', () => own('term').length > 0, 1e5, 'place:term'], ['Put a cargo train on the rails', () => S.trains > 0, 1e5, 'logi'],
-    ['Open Downtown', () => S.dist.includes('C'), 1e5, 'dist:C'], ['Raise a Corporate HQ', () => S.hq >= 2, 4e5, 'hq'],
-    ['Open the Port district', () => S.dist.includes('E'), 2e5, 'dist:E'], ['Build a port facility', () => own('port').length > 0, 3e5, 'place:port'],
-    ['Launch a cargo ship', () => shipCount() > 0, 3e5, 'logi'], ['Open Metropolitan City', () => S.maps.includes(3), 1e6, 'map'],
-    ['Build a shopping mall', () => own('mall').length > 0, 1e6, 'place:mall'], ['Raise the Mega Corporate HQ', () => S.hq >= 3, 5e6, 'hq'],
-    ['Open the International Port', () => S.maps.includes(4), 5e6, 'map'], ['Open the Global Business District', () => S.maps.includes(5), 2e7, 'map'],
-    ['Launch the Rocket HQ', () => S.hq >= 4, 5e7, 'hq'], ['Become the number 1 global tycoon', () => rank() === 1, 0, 'board'],
-    ['Build the ASTRA launch site', () => S.space.built >= 3, 5e8, 'space'], ['Launch your first satellite', () => satCount() > 0, 1e9, 'space']
+    ['Buy your first shop or office', () => nBiz() >= 1, 1e3, 'place:shop1'], ['Upgrade any business to level 2', () => Object.values(S.b).some(b => b.l > 1), 500, 'biz'],
+    ['Own 4 businesses', () => nBiz() >= 4, 1000, 'build'], ['Open Commercial City', () => S.dist.includes('B'), 1500, 'dist:B'],
+    ['Move HQ to a Large Office', () => S.hq >= 1, 3750, 'hq'], ['Open the Industrial Zone', () => S.dist.includes('D'), 2500, 'dist:D'],
+    ['Build a garage', () => own('garage').length > 0, 2500, 'place:garage'], ['Buy a delivery vehicle', () => vehCount() > 0, 2500, 'logi'],
+    ['Build a warehouse', () => own('ware').length > 0, 7500, 'place:ware'], ['Sail to Industrial Island', () => S.maps.includes(2), 15000, 'map'],
+    ['Build a train terminal', () => own('term').length > 0, 25000, 'place:term'], ['Put a cargo train on the rails', () => S.trains > 0, 25000, 'logi'],
+    ['Open Downtown', () => S.dist.includes('C'), 25000, 'dist:C'], ['Raise a Corporate HQ', () => S.hq >= 2, 100000, 'hq'],
+    ['Open the Port district', () => S.dist.includes('E'), 50000, 'dist:E'], ['Build a port facility', () => own('port').length > 0, 75000, 'place:port'],
+    ['Launch a cargo ship', () => shipCount() > 0, 75000, 'logi'], ['Open Metropolitan City', () => S.maps.includes(3), 250000, 'map'],
+    ['Build a shopping mall', () => own('mall').length > 0, 250000, 'place:mall'], ['Raise the Mega Corporate HQ', () => S.hq >= 3, 1250000, 'hq'],
+    ['Open the International Port', () => S.maps.includes(4), 1250000, 'map'], ['Open the Global Business District', () => S.maps.includes(5), 5000000, 'map'],
+    ['Launch the Rocket HQ', () => S.hq >= 4, 12500000, 'hq'], ['Become the number 1 global tycoon', () => rank() === 1, 0, 'board'],
+    ['Build the ASTRA launch site', () => S.space.built >= 3, 125000000, 'space'], ['Launch your first satellite', () => satCount() > 0, 250000000, 'space']
 ];
 /* Delivery contracts: three offers sized to the fleet, one active at a time */
 const fleetRate = () => { let s = S.trains * TRAIN.load / TRAIN.t; for (const k in VEH)
@@ -468,7 +486,7 @@ const nice = n => { if (n < 10)
 function makeOffer(i) {
     const open = Object.keys(CARGO).filter(cargoOpen), c = open[Math.random() * open.length | 0], hard = [.45, .7, 1][i % 3], time = [150, 180, 240][Math.random() * 3 | 0];
     const q = nice(fleetRate() * time * hard);
-    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round((q * CARGO[c].v * trade() * .5 + logiIncome() * time * [.25, .4, .65][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
+    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round((q * CARGO[c].v * FLEET_PACE * trade() * .5 + logiIncome() * time * [.25, .4, .65][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
 }
 /* returns 'won', 'lost' or null; keeps the offer list fresh */
 function stepContracts() {
@@ -538,11 +556,12 @@ function startEvent(k) { const E = EVENTS[k], loss = incomeOn(E.on) * (k === 'st
 const gainOf = (id, l) => incAt(S.b[id].k, PLOT[id].map, l + 1) - incAt(S.b[id].k, PLOT[id].map, l);
 function bulkPlan(ids = Object.keys(S.b), max = 1e9) {
     let cash = S.cash * (1 - S.auto.keep), cost = 0;
-    const steps = [], q = ids.filter(i => S.b[i].l < 5).map(id => ({ id, l: S.b[id].l }));
+    const steps = [], q = ids.filter(i => S.b[i].l < 5 && !S.b[i].done).map(id => ({ id, l: S.b[id].l }));
+    max = Math.min(max, freeBuilders());
     while (steps.length < max) {
         let b = null, r = 1e99;
         for (const x of q) {
-            if (x.l >= 5)
+            if (x.l >= 5 || steps.includes(x.id))
                 continue;
             const c = upCost(x.id, x.l);
             if (c > cash)
@@ -574,6 +593,7 @@ function hirePlan() { let cash = S.cash * (1 - S.auto.keep), cost = 0; const ids
 const managed = () => Object.keys(S.b).filter(i => S.b[i].mgr);
 /* Units deliver on their own clocks; paid() lets the world show where the money landed */
 let units = [];
+const builtNews = [];
 function syncUnits() {
     const want = [];
     for (const k in VEH)
@@ -590,6 +610,8 @@ function syncUnits() {
 }
 function tick(dt, paid) {
     S.t += dt;
+    for (const id of finishBuilds())
+        builtNews.push(id);
     stepIndustry(dt);
     stepSinks(dt);
     const inc = bizIncome() * dt;
@@ -647,7 +669,7 @@ const megaValue = () => Object.keys(MEGA).reduce((a, k) => a + MEGA[k].base * me
 const STOCKS = {
     nova: { n: 'Nova Corporation', base: 5e4 }, titan: { n: 'Titan Industries', base: 2e4 }, blue: { n: 'Bluewater Shipping', base: 5e3 }, halcyon: { n: 'Halcyon Foods', base: 1e3 }, summit: { n: 'Summit Motors', base: 200 }
 };
-const SHARE_CAP = 1000, FEE = .02, DIV = .002;
+const SHARE_CAP = 1000, FEE = .02, DIV = .0002;
 const priceNow = (k) => { const h = S.mkt && S.mkt[k]; return h ? h[h.length - 1] : STOCKS[k].base; };
 const sharesHeld = (k) => S.port && S.port[k] ? S.port[k].q : 0;
 const shareValue = () => Object.keys(STOCKS).reduce((a, k) => a + sharesHeld(k) * priceNow(k), 0);
@@ -660,19 +682,19 @@ function buyShares(k, n) { const q = Math.min(n, SHARE_CAP - sharesHeld(k), Math
     return 0; const c = q * priceNow(k) * (1 + FEE), o = S.port && S.port[k] || { q: 0, cost: 0 }; S.cash -= c; S.port = { ...S.port, [k]: { q: o.q + q, cost: o.cost + c } }; return q; }
 function sellShares(k, n) { const q = Math.min(n, sharesHeld(k)); if (q < 1)
     return 0; const o = S.port[k], got = q * priceNow(k) * (1 - FEE); S.cash += got; S.port = { ...S.port, [k]: { q: o.q - q, cost: o.cost * (o.q - q) / o.q } }; return q; }
-const adOn = () => !!S.ad && S.ad.end > S.t, adCost = () => Math.round(Math.max(5e4, (bizIncome() / (adOn() ? 3 : 1)) * 150));
+const adOn = () => !!S.ad && S.ad.end > S.t, adCost = () => Math.round(Math.max(5e4, (bizIncome() / (adOn() ? 2 : 1)) * 60));
 function runAd() { if ((S.ad && S.ad.cool > S.t) || !pay(adCost()))
-    return false; S.ad = { end: S.t + 120, cool: S.t + 600 }; return true; }
+    return false; S.ad = { end: S.t + 120, cool: S.t + 3600 }; return true; }
 const RESORTS = {
     villas: { n: 'Beach Villas', d: 'Thatched villas around a pool.', cost: 2e6 }, coral: { n: 'Coral Resort', d: 'A long hotel with a lagoon.', cost: 12e6 },
     skyline: { n: 'Sunset Hotel', d: 'A tall hotel over the sea.', cost: 6e7 }, paradise: { n: 'Paradise Island', d: 'The grandest stay on the coast.', cost: 3e8 }
 };
 const resortLv = (k) => (S.resort && S.resort[k]) || 0, resortCost = (k) => RESORTS[k].cost * (resortLv(k) + 1);
-const resortPays = (k, l = resortLv(k)) => RESORTS[k].cost * l / 1200 * (1 + .15 * beautyLevel());
+const resortPays = (k, l = resortLv(k)) => RESORTS[k].cost * l / 14400 * (1 + .15 * beautyLevel());
 const resortIncome = () => Object.keys(RESORTS).reduce((a, k) => a + resortPays(k), 0);
 const FRAN_BASE = { 2: 5e6, 3: 2e7, 4: 8e7, 5: 3e8 };
 const franLv = (m) => (S.fran && S.fran[m]) || 0, franCost = (m) => FRAN_BASE[m] * (franLv(m) + 1);
-const franPays = (m, l = franLv(m)) => FRAN_BASE[m] * l / 1000;
+const franPays = (m, l = franLv(m)) => FRAN_BASE[m] * l / 14400;
 const franIncome = () => Object.keys(FRAN_BASE).reduce((a, m) => a + franPays(+m), 0);
 const LUX = {
     balloon: { n: 'Hot air balloon', d: 'Drifts over the city.', cost: 1e6 }, heli: { n: 'Private helicopter', d: 'Circles the towers.', cost: 5e6 },
@@ -701,7 +723,7 @@ function bidTender(i, roll = Math.random()) {
     if (roll >= m[2]) {
         S.cash -= t.cap * .05;
         S.tender = null;
-        S.nextTender = S.t + 120;
+        S.nextTender = S.t + 14400;
         return 'lost';
     }
     S.cash -= t.cap;
@@ -714,11 +736,11 @@ const showMul = () => showOn() ? SHOWS[showOn()].mul : 1;
 const sinkNews = [];
 function stepSinks(dt) {
     S.mktT = (S.mktT || 0) + dt;
-    for (let i = 0; i < 30 && S.mktT >= 5; i++) {
-        S.mktT -= 5;
+    for (let i = 0; i < 30 && S.mktT >= 60; i++) {
+        S.mktT -= 60;
         stepMarket();
     }
-    S.mktT %= 5;
+    S.mktT %= 60;
     S.divT = (S.divT || 0) + dt;
     if (S.divT >= 60) {
         const n = Math.floor(S.divT / 60);
@@ -737,14 +759,14 @@ function stepSinks(dt) {
             S.earned += t.back - t.cap;
             S.trophy = [...(S.trophy || []), t.n].slice(-20);
             S.tender = null;
-            S.nextTender = S.t + 240;
+            S.nextTender = S.t + 14400;
             sinkNews.push([t.n + ' finished', String(t.back)]);
         }
     }
     else if (t) {
         if (S.t >= t.till) {
             S.tender = null;
-            S.nextTender = S.t + 90;
+            S.nextTender = S.t + 3600;
         }
     }
     else if (S.t >= (S.nextTender || 0))
@@ -766,7 +788,7 @@ const WANTS = {
 const SHIP_SLOTS = 3;
 const bigM = () => Math.max(...S.maps.map(m => MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
-const stockCap = () => Math.round(200 * bigM() * (1 + lv('ware') * .5 + lv('yard')) * (1 + .2 * rdLv('store')));
+const stockCap = () => Math.round(40 * bigM() * (1 + lv('ware') * .5 + lv('yard')) * (1 + .2 * rdLv('store')));
 const have = g => S.stock[g] || 0;
 const pressKey = (m, g) => m + ':' + g;
 const priceAt = (m, g, press = S.press[pressKey(m, g)] || 0) => GOODS[g].p * (WANTS[m][g] || 1) * (1 + .15 * Math.sin(S.t / 47 + m * 1.7 + Object.keys(GOODS).indexOf(g) * .9)) * (1 - press);
@@ -798,7 +820,7 @@ function buyGoods(m, g, frac = 1) {
 }
 const tradeMoney = v => { S.cash += v; S.earned += v; S.logi += v; };
 const isFactory = k => KINDS[k].cat === 'Industry';
-const factoryRate = (k, map, l) => KINDS[k].rate * MAPS[map].m * INC[l - 1] * (1 + .1 * rdLv('prod'));
+const factoryRate = (k, map, l) => KINDS[k].rate * .1 * MAPS[map].m * INC[l - 1] * (1 + .1 * rdLv('prod'));
 const num = n => n >= 1e4 ? fmt(n).slice(1) : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 const needText = k => Object.entries(KINDS[k].in || {}).map(([g, q]) => `${q} ${GOODS[g].n.toLowerCase()}`).join(' + ');
 const makesText = (k, map, l) => `${num(factoryRate(k, map, l))} ${GOODS[KINDS[k].out].n.toLowerCase()}/s`;
@@ -808,7 +830,7 @@ const costText = (k, map, l) => `${fmt(factoryRate(k, map, l) * unitCost(k))}/s`
 let factoryState = {};
 /* run every factory for dt seconds; raw producers come first in KINDS, so supply reaches the others at once */
 function stepIndustry(dt) {
-    const ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k));
+    const ids = Object.keys(S.b).filter(i => isFactory(S.b[i].k) && !S.b[i].fresh);
     if (ids.length) {
         const cap = stockCap(), order = Object.keys(KINDS);
         ids.sort((a, b) => order.indexOf(S.b[a].k) - order.indexOf(S.b[b].k));
@@ -849,7 +871,7 @@ function stepIndustry(dt) {
                 }
         }
     }
-    const keep = Math.exp(-dt / 120);
+    const keep = Math.exp(-dt / 900);
     for (const k in S.press)
         S.press[k] *= keep;
 }
@@ -2426,8 +2448,14 @@ function buildPlot(id, pop) {
     }
     else if (b) {
         const g = new Geo;
-        B[b.k](g, b.l, seed);
-        lotDetails(g, KINDS[b.k].cat, sz, seed);
+        if (b.fresh)
+            g.box(0, 0, 0, sz - 2, .3, sz - 2, '#bdb9ab');
+        else {
+            B[b.k](g, b.l, seed);
+            lotDetails(g, KINDS[b.k].cat, sz, seed);
+        }
+        if (b.done)
+            workSite(g, sz);
         const m = g.mesh();
         o.add(m);
         contactShade(o, g);
@@ -3242,6 +3270,20 @@ function showBuild() {
         }
     }
 }
+/* a building site: scaffold poles, planks, bricks and a small crane */
+function workSite(g, sz) {
+    const h = sz * .42, r = sz / 2 - 1.2;
+    for (const x of [-r, 0, r])
+        for (const z of [-r, r])
+            g.box(x, 0, z, .3, h, .3, '#c78a2c').box(z, 0, x, .3, h, .3, '#c78a2c');
+    for (const y of [h * .5, h])
+        for (const q of [-r, r])
+            g.box(0, y, q, r * 2, .2, .45, '#e0a94a').box(q, y, 0, .45, .2, r * 2, '#e0a94a');
+    for (let i = 0; i < 4; i++)
+        g.box(-r + 2 + i * 1.1, .2, r - 2, .9, .8 + i % 2 * .5, 1.4, '#b9674e');
+    const cx = r - 1.5, cz = -r + 1.5, top = h + sz * .35;
+    g.box(cx, 0, cz, .7, top, .7, '#f2b632').box(cx - sz * .2, top, cz, sz * .55, .5, .5, '#f2b632').box(cx - sz * .4, top - 3, cz, .1, 3, .1, '#2b3236').box(cx - sz * .4, top - 4, cz, 1.6, 1, 1.6, '#8a5a3a');
+}
 </script>
 <script>
 /* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
@@ -3629,7 +3671,7 @@ function awayPay(sec) {
     const promos = Object.values(S.b).map((b) => [b, b.promo]);
     for (const [b] of promos)
         b.promo = 0;
-    const t = Math.min(sec, 14400), biz = bizIncome() * t * .25, logi = logiIncome() * t * .25;
+    const t = Math.min(sec, 7200), biz = bizIncome() * t * .5, logi = logiIncome() * t * .5;
     for (const [b, p] of promos)
         b.promo = p;
     S.cash += biz + logi;
@@ -3637,8 +3679,10 @@ function awayPay(sec) {
     /* factories keep working at the same quarter rate, and shipments arrive */
     const before = S.earned;
     for (let i = 0; i < 60; i++)
-        stepIndustry(t * .25 / 60);
+        stepIndustry(t * .5 / 60);
     stepOrders(sec);
+    for (const id of finishBuilds())
+        builtNews.push(id);
     const sold = S.earned - before;
     const r = report || { away: 0, paid: 0, biz: 0, logi: 0 };
     report = { away: r.away + sec, paid: r.paid + t, biz: r.biz + biz, logi: r.logi + logi + sold };
@@ -3649,11 +3693,12 @@ const span = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Ma
 /* panels. Each returns {t:title, s:subtitle, h:body, f:footer} */
 const btn = (a, label, cost, cls = '', sub = '') => `<button class="b ${cls}" data-a="${a}"${cost != null ? ` data-c="${cost}"` : ''}>${label}${cost != null ? ` <span class="num">${fmt(cost)}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
 const live = (k, a = '') => `<b class="num" data-l="${k}|${a}"></b>`;
-const LIVE = { fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4} of ${S.con.q}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
-    bulk: () => { const p = bulkPlan(); return p.steps.length ? `Upgrade all: ${p.steps.length} for ${fmt(p.cost)}` : 'Upgrade all: none affordable yet'; }, hire: () => { const p = hirePlan(); return p.ids.length ? `Hire ${p.ids.length} manager${p.ids.length > 1 ? 's' : ''} for ${fmt(p.cost)}` : managed().length === Object.keys(S.b).length ? 'Every building has a manager' : 'No manager affordable yet'; },
+const LIVE = { job: id => S.b[id] && S.b[id].done ? dur((S.b[id].done - Date.now()) / 1000) : 'done', fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4} of ${S.con.q}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
+    bulk: () => { const p = bulkPlan(); return !freeBuilders() ? 'Upgrade all: builders busy' : p.steps.length ? `Upgrade all: ${p.steps.length} for ${fmt(p.cost)}` : 'Upgrade all: none affordable yet'; }, hire: () => { const p = hirePlan(); return p.ids.length ? `Hire ${p.ids.length} manager${p.ids.length > 1 ? 's' : ''} for ${fmt(p.cost)}` : managed().length === Object.keys(S.b).length ? 'Every building has a manager' : 'No manager affordable yet'; },
     score: () => score().toLocaleString('en-US'), rank: () => '#' + rank(),
     promo: id => { const b = S.b[id]; if (!b)
         return ''; return b.promo > S.t ? `Running, ${Math.ceil(b.promo - S.t)}s left` : (b.cool || 0) > S.t ? `Ready in ${Math.ceil(b.cool - S.t)}s` : 'Ready'; } };
+const dur = (s) => { s = Math.max(0, Math.ceil(s)); return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
 const clock = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const pName = p => p.zone === 'H' ? 'Headquarters' : `${p.map === 1 ? DIST[p.d].n : MAPS[p.map].n}, lot ${p.no}`;
 const lockWhy = k => (KINDS[k].hq || 0) > S.hq ? `Needs ${HQS[KINDS[k].hq].n}` : '';
@@ -3690,14 +3735,14 @@ const V = {
         const K = ui.k, pr = priceOf(K, p.map), w = lockWhy(K);
         return { t: pName(p), s: p.size === 2 ? 'Large plot for sale' : 'Plot for sale', h: ks.map(k => `<button class="it ${k === K ? 'on' : ''} ${lockWhy(k) ? 'no' : ''}" data-a="pick|${k}" aria-pressed="${k === K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k, p.map))}</b> · <span class="g num">${gain(k, 1)}</span></p><p>${lockWhy(k) || KINDS[k].d}${isFactory(k) ? ' Costs ' + costText(k, p.map, 1) + ' to run.' : ''}${isFactory(k) && KINDS[k].in ? ' Needs ' + needText(k) + ' for each one.' : ''}</p></div></button>`).join('') +
                 `<div class="st"><div>${isFactory(K) ? 'Makes' : 'Expected income'}<b class="num">${gain(K, 1)}</b></div><div>Upgrade potential<b class="num">${gain(K, 5)}</b>at level 5</div></div>`,
-            f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : btn(`buy|${id}|${K}`, 'Buy', pr)) + `<button class="b alt" data-a="close">Cancel</button>` };
+            f: (w ? `<button class="b off" data-a="say|${w}">${w}</button>` : !freeBuilders() ? '<button class="b off" data-a="say|Both builders are busy">Builders busy</button>' : btn(`buy|${id}|${K}`, 'Buy', pr, '', `takes ${dur(buildTime(pr))}`)) + `<button class="b alt" data-a="close">Cancel</button>` };
     },
     bld(id) {
         const b = S.b[id], p = PLOT[id], K = KINDS[b.k], u = upCost(id);
         return { t: K.n, s: pName(p), h: `<img class="hero" alt="" src="${THUMB[b.k]}"><div class="pips" aria-label="Level ${b.l} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= b.l ? 'f' : ''}"></i>`).join('')}</div>
    <div class="st"><div>Level<b>${b.l} of 5</b></div><div>${isFactory(b.k) ? 'Makes' : 'Income'}${live('inc', id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work * (1 + (b.l - 1) * .7))}</b></div></div>
-   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>${GOODS[K.out].export ? exportList(K.out) : ''}` : ''}`,
-            f: (b.l < 5 ? btn('up|' + id, 'Upgrade', u) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
+   ${!isLogi(b.k) && rivalsNear(id) ? `<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id) > 1 ? 's' : ''} on this block</b> take${rivalsNear(id) > 1 ? '' : 's'} ${Math.round((1 - rivalCut(id)) * 100)}% of this building’s income. Tap a rival building to push it out.</p></div>` : ''}<p class="note">${isFactory(b.k) ? `Costs ${costText(b.k, p.map, b.l)} of your cash to run. ${K.in ? 'Each one needs ' + needText(b.k) + '. ' : ''}${b.l < 5 ? `Level ${b.l + 1} makes ${makesText(b.k, p.map, b.l + 1)}.` : 'Fully upgraded.'}` : isLogi(b.k) ? K.d : b.l < 5 ? `Level ${b.l + 1} pays ${fmt(b.fresh ? incAt(b.k, p.map, b.l + 1) * globalMul() : incOf(id) * INC[b.l] / INC[b.l - 1])}/s.` : 'Fully upgraded.'}</p>${isFactory(b.k) ? `<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade', 'Go to trade', null, 'alt')}</p>${GOODS[K.out].export ? exportList(K.out) : ''}` : ''}`,
+            f: (b.done ? `<button class="b off" data-a="say|Wait for the builders to finish">${b.fresh ? 'Building' : 'Upgrading'} · ${live('job', id)}</button>` : b.l < 5 && !freeBuilders() ? '<button class="b off" data-a="say|Both builders are busy">Builders busy</button>' : b.l < 5 ? btn('up|' + id, 'Upgrade', u, '', `takes ${dur(buildTime(u))}`) : '<button class="b off" data-a="say|This building is at its top level">Top level</button>') + `<button class="b alt" data-a="open|man|${id}">Manage</button>` + (confirmSell === id ? btn('sell|' + id, 'Confirm', null, 'red', fmt(A.sellPrice(id))) : `<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`) };
     },
     man(id) {
         const b = S.b[id], K = KINDS[b.k], l = { garage: 'Buy vehicles', term: 'Buy trains', port: 'Buy ships', ware: 'Choose cargo', yard: 'Choose cargo' }[b.k];
@@ -3756,7 +3801,7 @@ const V = {
         }
         return { t: 'ASTRA launch site', s: `${satCount()} of 9 satellites in orbit`, h, f };
     },
-    away() { const r = report, total = r.biz + r.logi; return { t: 'Welcome back', s: `You were away for ${span(r.away)}`, h: `<div class="box good" style="text-align:center"><p style="margin:0">Earned while you were away</p><b class="num" style="font-size:34px;color:var(--go)">+${fmt(total)}</b></div><div class="st"><div>Businesses<b class="num">${fmt(r.biz)}</b></div><div>Logistics<b class="num">${fmt(r.logi)}</b></div><div>Time counted<b>${span(r.paid)}</b></div><div>Cash now${live('cash')}</div></div><p class="note">Offline income is 25% of your normal rate, for up to 4 hours. It is already in your cash.</p>`, f: '<button class="b" data-a="close">Back to business</button>' }; },
+    away() { const r = report, total = r.biz + r.logi; return { t: 'Welcome back', s: `You were away for ${span(r.away)}`, h: `<div class="box good" style="text-align:center"><p style="margin:0">Earned while you were away</p><b class="num" style="font-size:34px;color:var(--go)">+${fmt(total)}</b></div><div class="st"><div>Businesses<b class="num">${fmt(r.biz)}</b></div><div>Logistics<b class="num">${fmt(r.logi)}</b></div><div>Time counted<b>${span(r.paid)}</b></div><div>Cash now${live('cash')}</div></div><p class="note">Offline income is 50% of your normal rate, for up to 2 hours. It is already in your cash.</p>`, f: '<button class="b" data-a="close">Back to business</button>' }; },
     ev() { const e = S.ev, E = e && EVENTS[e.k]; if (!E)
         return { t: 'Economy', s: 'All quiet', h: '<p>No event is running. A new one comes along every few minutes.</p>' }; return { t: E.n, s: 'Economic event', h: `<div class="box ${E.good ? 'good' : 'bad'}"><p style="margin:0">${E.d}</p><div class="st" style="margin-bottom:0"><div style="background:#fff">Time left${live('evt')}</div><div style="background:#fff">Total income now<b class="num" data-l="tot|"></b></div></div></div><p class="note">${E.good ? E.tip : 'Wait it out, or pay once to end it now. The price stays the same, so acting early is worth more.'}</p>`, f: (E.fix ? btn('fix', E.fix, e.cost) : `<button class="b" data-a="open|${E.on === 'ship' ? 'logi' : 'biz'}">${E.on === 'ship' ? 'Go to logistics' : 'Go to business'}</button>`) + '<button class="b alt" data-a="close">Close</button>' }; },
     trade() {
@@ -3865,7 +3910,7 @@ function close() { if (ui && ui.v === 'away')
 function arrows() { for (const id in W.plots) {
     const e = W.plots[id];
     if (e.arrow)
-        e.arrow.visible = !!ui && (ui.v === 'bld' || ui.v === 'man') && ui.a === id && !!S.b[id] && S.b[id].l < 5 && upCost(id) <= S.cash;
+        e.arrow.visible = !!ui && (ui.v === 'bld' || ui.v === 'man') && ui.a === id && !!S.b[id] && !S.b[id].done && S.b[id].l < 5 && upCost(id) <= S.cash;
 } }
 /* on phones the sheet slides out, and can be dragged by its title bar: up for full height, down to close */
 let sliding = null;
@@ -3984,22 +4029,19 @@ const ACT = {
     buy: (id, k) => { const c = priceOf(k, PLOT[id].map); if (A.buy(id, k)) {
         sfx.coin();
         celebrate(id, '−' + fmt(c));
-        if (k === 'port')
-            cranes();
-        toast(`${KINDS[k].n} is open for business`, 'good');
+        toast(`Building ${KINDS[k].n.toLowerCase()}: ready in ${dur(buildTime(c))}`, 'good');
         save();
         open('bld', id);
     }
     else if (c > S.cash)
         short(c);
     else {
-        toast('That lot is not available', 'bad');
+        toast(freeBuilders() ? 'That lot is not available' : 'Both builders are busy', 'bad');
         sfx.no();
         render();
     } },
     up: id => { const c = upCost(id); spend(A.up(id), c, () => { sfx.up(); if (PLOT[id].map === S.map)
-        celebrate(id, 'Level ' + S.b[id].l); if (S.b[id].k === 'port')
-        cranes(); }); },
+        celebrate(id, 'Upgrading'); toast(`Upgrade started: ready in ${dur(buildTime(c))}`, 'good'); }); },
     asksell: id => { if (!A.canSell(id)) {
         toast('Its vehicles, trains or ships still need this building', 'bad');
         return sfx.no();
@@ -4023,7 +4065,7 @@ const ACT = {
     bulk: () => { const p = [...new Set(A.bulk())]; if (!p.length) {
         toast('No upgrade fits your cash right now', 'bad');
         return sfx.no();
-    } sfx.up(); rebuilt(p); toast(`${p.length} building${p.length > 1 ? 's' : ''} upgraded`, 'good'); save(); render(); }, hireall: () => { const n = A.hireAll(); if (!n) {
+    } sfx.up(); rebuilt(p); toast(`${p.length} upgrade${p.length > 1 ? 's' : ''} started`, 'good'); save(); render(); }, hireall: () => { const n = A.hireAll(); if (!n) {
         toast('No manager to hire right now', 'bad');
         return sfx.no();
     } sfx.up(); toast(`${n} manager${n > 1 ? 's' : ''} hired`, 'good'); save(); render(); },
@@ -4450,7 +4492,7 @@ function step(real) {
     if (accP > 1.1) {
         accP = 0;
         const l = Object.keys(S.b).filter(i => PLOT[i].map === S.map);
-        const earn = l.filter(i => !isFactory(S.b[i].k));
+        const earn = l.filter(i => !isFactory(S.b[i].k) && incOf(i) > 0);
         if (earn.length) {
             const id = earn[Math.random() * earn.length | 0], e = W.plots[id];
             pop(new THREE.Vector3(e.p.x, e.top + 1, e.p.z), '+' + fmt(incOf(id)));
@@ -4530,11 +4572,11 @@ const giftReady = () => S.daily.day !== dayKey();
 const nextStreak = () => S.daily.day === dayKey(new Date(Date.now() - 864e5)) ? S.daily.streak + 1 : 1;
 /* seven gifts in turn: cash grows with the day and your income, some days bring something else */
 const GIFT_DAYS = [
-    { icon: '💵', label: 'Cash', cash: 1 }, { icon: '💵', label: 'Cash', cash: 2 }, { icon: '📣', label: '3× advert', cash: 0, extra: 'ad' }, { icon: '💰', label: 'Big cash', cash: 5 },
+    { icon: '💵', label: 'Cash', cash: 1 }, { icon: '💵', label: 'Cash', cash: 2 }, { icon: '📣', label: '2× advert', cash: 0, extra: 'ad' }, { icon: '💰', label: 'Big cash', cash: 5 },
     { icon: '📈', label: '50 shares', cash: 0, extra: 'shares' }, { icon: '🚐', label: 'Free van', cash: 0, extra: 'van' }, { icon: '🎁', label: 'Chest', cash: 15, extra: 'ad' }
 ];
 const cycleDay = (n) => (n - 1) % 7 + 1;
-const plainIncome = () => earning() / (adOn() ? 3 : 1);
+const plainIncome = () => earning() / (adOn() ? 2 : 1);
 const cashFor = (units) => Math.round(Math.max(2000 * units, plainIncome() * 60 * units));
 /* a gift you cannot use (no free garage space, shares already full) turns into cash */
 const giftIs = (n) => { const g = GIFT_DAYS[cycleDay(n) - 1]; if (g.extra === 'van' && vehCount() >= slots.veh())
@@ -4542,7 +4584,7 @@ const giftIs = (n) => { const g = GIFT_DAYS[cycleDay(n) - 1]; if (g.extra === 'v
     return { ...g, icon: '💵', label: 'Cash', cash: 5, extra: undefined }; return g; };
 function freeAdvert() { S.ad = { end: Math.max(S.t, S.ad ? S.ad.end : 0) + 120, cool: S.ad ? S.ad.cool : 0 }; }
 const prize = (v, why) => { S.cash += v; sfx.up(); toast(`${why}: +${fmt(v)}`, 'good'); };
-const giftText = (n) => { const g = giftIs(n); return [g.cash ? fmt(cashFor(g.cash)) : '', g.extra === 'ad' ? '3× income for 2 minutes' : g.extra === 'van' ? 'a delivery van' : g.extra === 'shares' ? '50 Titan shares' : ''].filter(Boolean).join(' + '); };
+const giftText = (n) => { const g = giftIs(n); return [g.cash ? fmt(cashFor(g.cash)) : '', g.extra === 'ad' ? '2× income for 2 minutes' : g.extra === 'van' ? 'a delivery van' : g.extra === 'shares' ? '50 Titan shares' : ''].filter(Boolean).join(' + '); };
 /* three missions a day. Which ones depends on what you are able to do */
 const DAILY = {
     earn: { text: n => `Earn ${fmt(n)}`, value: () => S.earned, target: () => nice(Math.max(1e4, plainIncome() * 600)), can: () => true },
@@ -4565,7 +4607,7 @@ function dailyPage(bar) {
     const cells = GIFT_DAYS.map((_, i) => { const at = i + 1, got = at < day || (at === day && !ready), g = giftIs(n - day + at); return `<div class="day ${at === day && ready ? 'now' : ''} ${got ? 'got' : ''} ${at === 7 ? 'chest' : ''}"><small>Day ${at}</small><span aria-hidden="true">${got ? '✓' : g.icon}</span><small>${g.cash && at !== 7 ? fmt(cashFor(g.cash)) : g.label}</small></div>`; }).join('');
     const rows = d.list.map(m => { const v = progress(m), done = d.done.includes(m.id); return `<div class="box"><h3>${DAILY[m.id].text(m.target)}</h3><p>${m.id === 'earn' ? `${fmt(v)} of ${fmt(m.target)}` : m.id === 'time' ? `${Math.floor(v / 60)} of ${m.target / 60} minutes` : `${Math.floor(v)} of ${m.target}`}</p>${bar(v, m.target)}<div class="act">${done ? '<span class="note">Collected ✓</span>' : v >= m.target ? `<button class="b" data-a="dclaim|${m.id}">Collect ${fmt(d.prize)}</button>` : `<span class="note">Prize ${fmt(d.prize)}</span>`}</div></div>`; }).join('');
     const count = d.list.filter(m => d.done.includes(m.id)).length;
-    return { s: `Day ${n} of your streak`, h: `<div class="cal">${cells}</div><div class="box good"><h3>${ready ? 'Today’s gift' : 'Gift collected'}</h3><p>${ready ? giftText(n) : `Come back tomorrow for: ${giftText(n + 1)}`}</p>${ready ? '<div class="act"><button class="b" data-a="gift">Collect gift</button></div>' : ''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all') ? 'good' : ''}"><h3>All three bonus</h3><p>${fmt(d.prize * 2)} + 3× income for 2 minutes</p><div class="act">${d.done.includes('all') ? '<span class="note">Collected ✓</span>' : count === 3 ? '<button class="b" data-a="dclaim|all">Collect bonus</button>' : `<span class="note">${count} of 3 done</span>`}</div></div>` };
+    return { s: `Day ${n} of your streak`, h: `<div class="cal">${cells}</div><div class="box good"><h3>${ready ? 'Today’s gift' : 'Gift collected'}</h3><p>${ready ? giftText(n) : `Come back tomorrow for: ${giftText(n + 1)}`}</p>${ready ? '<div class="act"><button class="b" data-a="gift">Collect gift</button></div>' : ''}</div><h3 class="sec">Today’s missions</h3>${rows}<div class="box ${d.done.includes('all') ? 'good' : ''}"><h3>All three bonus</h3><p>${fmt(d.prize * 2)} + 2× income for 2 minutes</p><div class="act">${d.done.includes('all') ? '<span class="note">Collected ✓</span>' : count === 3 ? '<button class="b" data-a="dclaim|all">Collect bonus</button>' : `<span class="note">${count} of 3 done</span>`}</div></div>` };
 }
 /* weekly missions reset on Monday; targets are fixed when the week starts */
 const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); };
@@ -4575,10 +4617,10 @@ function week() { if (!S.week || S.week.k !== weekKey()) {
 } return S.week; }
 const missions = () => { const w = week(); return [['earn', `Earn ${fmt(w.target)}`, S.earned - w.earned, w.target], ['sell', 'Sell 500 goods by shipment', S.stats.sold - w.sold, 500], ['up', 'Upgrade buildings 15 times', S.stats.up - w.up, 15]]; };
 const AWARDS = [
-    ['shop', 'First business', () => nBiz() >= 1, 1e3], ['ten', 'Ten businesses', () => nBiz() >= 10, 3e4], ['max', 'A building at level 5', () => Object.values(S.b).some(b => b.l >= 5), 2e4],
-    ['fac', 'First factory', () => Object.values(S.b).some(b => isFactory(b.k)), 1e4], ['chain', 'Five factories', () => Object.values(S.b).filter(b => isFactory(b.k)).length >= 5, 1e5], ['trader', 'Sell 1,000 goods', () => S.stats.sold >= 1000, 5e4],
-    ['isle', 'Own three islands', () => S.maps.length >= 3, 1e5], ['all', 'Own every island', () => S.maps.length >= Object.keys(MAPS).length, 5e7], ['ship', 'First cargo ship', () => shipCount() > 0, 1e5],
-    ['mil', 'Net worth $1M', () => netWorth() >= 1e6, 5e4], ['bil', 'Net worth $1B', () => netWorth() >= 1e9, 2e7], ['won', 'Finish 10 contracts', () => S.won >= 10, 1e5], ['week', 'Seven day gift streak', () => S.daily.streak >= 7, 1e5]
+    ['shop', 'First business', () => nBiz() >= 1, 250], ['ten', 'Ten businesses', () => nBiz() >= 10, 7500], ['max', 'A building at level 5', () => Object.values(S.b).some(b => b.l >= 5), 5e3],
+    ['fac', 'First factory', () => Object.values(S.b).some(b => isFactory(b.k)), 2500], ['chain', 'Five factories', () => Object.values(S.b).filter(b => isFactory(b.k)).length >= 5, 25e3], ['trader', 'Sell 1,000 goods', () => S.stats.sold >= 1000, 12500],
+    ['isle', 'Own three islands', () => S.maps.length >= 3, 25e3], ['all', 'Own every island', () => S.maps.length >= Object.keys(MAPS).length, 125e5], ['ship', 'First cargo ship', () => shipCount() > 0, 25e3],
+    ['mil', 'Net worth $1M', () => netWorth() >= 1e6, 12500], ['bil', 'Net worth $1B', () => netWorth() >= 1e9, 5e6], ['won', 'Finish 10 contracts', () => S.won >= 10, 25e3], ['week', 'Seven day gift streak', () => S.daily.streak >= 7, 1e5]
 ];
 const give = (v, why) => { S.cash += v; S.earned += v; sfx.up(); toast(`${why}: +${fmt(v)}`, 'good'); };
 /* a line chart drawn as SVG, from the samples taken while playing */
@@ -5046,6 +5088,34 @@ Object.assign(ACT, {
     seemega: k => { sfx.tap(); if (S.map !== 1)
         sail(1); close(); const p = megaSpot(k); goTo(p.x, p.z, k === 'tower' ? 230 : 150); }
 });
+/* ---------- builders: what is being built, and what happens when it is ready ---------- */
+const bizPage = V.biz;
+V.biz = (a) => { const r = bizPage(), list = jobs(); r.h = r.h.replace('</div>', `</div><div class="good"><div class="top"><h3>Builders</h3><b class="num">${list.length} <small>/ ${BUILDERS} busy</small></b></div>${list.map(id => `<button class="row" data-a="open|bld|${id}"><span class="n">🏗️</span><span>${KINDS[S.b[id].k].n}<br><small>${pName(PLOT[id])}</small></span>${live('job', id)}</button>`).join('') || '<p>Both builders are free.</p>'}</div>`); return r; };
+HOOKS.push(() => {
+    for (const id of finishBuilds())
+        builtNews.push(id);
+    if (!builtNews.length)
+        return;
+    const ids = builtNews.splice(0);
+    for (const id of ids) {
+        if (!S.b[id])
+            continue;
+        if (PLOT[id].map === S.map)
+            celebrate(id, 'Ready');
+    }
+    buildUnits();
+    if (ids.some(i => S.b[i] && S.b[i].k === 'port'))
+        cranes();
+    const last = S.b[ids[ids.length - 1]];
+    if (last) {
+        sfx.up();
+        toast(ids.length > 1 ? `${ids.length} buildings are ready` : `${KINDS[last.k].n} is ready: level ${last.l}`, 'good');
+    }
+    save();
+    hud();
+    if (ui)
+        render();
+});
 </script>
 <script>
 /* ---------- SINKS: screens for the places spare cash can go ---------- */
@@ -5077,7 +5147,7 @@ Object.assign(V, {
         else if (tab === 'Franchise')
             h += Object.keys(FRAN_BASE).map(Number).map(m => { const l = franLv(m); return card(MAPS[m].n, l ? fmt(franPays(m)) + '/s' : '', S.maps.includes(m) ? `${l} of 5 branches.` : 'Unlock this island to open branches.', S.maps.includes(m) && l < 5 ? btn('fran|' + m, 'Open a branch', franCost(m)) : ''); }).join('');
         else
-            h += card('City-wide campaign', '3× income', 'All business income is tripled for 2 minutes. 10 minutes between campaigns.', adOn() ? `<p>Running: ${live('adleft')} left</p>` : S.ad && S.ad.cool > S.t ? `<p>Ready again in ${live('adwait')}</p>` : btn('advert', 'Run adverts', adCost()));
+            h += card('City-wide campaign', '2× income', 'All business income is doubled for 2 minutes. One campaign an hour.', adOn() ? `<p>Running: ${live('adleft')} left</p>` : S.ad && S.ad.cool > S.t ? `<p>Ready again in ${live('adwait')}</p>` : btn('advert', 'Run adverts', adCost()));
         return { t: 'Expand', s: 'Resorts, branches and adverts', h };
     },
     life() {
@@ -5119,7 +5189,7 @@ Object.assign(ACT, {
         sail(1); close(); const p = resortSpot(k); goTo(p.x, p.z, 150); },
     fran: m => { const c = franCost(+m); if (franLv(+m) >= 5 || !S.maps.includes(+m))
         return; buyIt(c, () => pay(c), () => { S.fran = { ...S.fran, [m]: franLv(+m) + 1 }; toast(`New branch in ${MAPS[+m].n}`, 'good'); }); },
-    advert: () => { const c = adCost(); buyIt(c, runAd, () => toast('Adverts are running: 3× income', 'good')); },
+    advert: () => { const c = adCost(); buyIt(c, runAd, () => toast('Adverts are running: 2× income', 'good')); },
     lux: k => { if (owned(k))
         return; const c = LUX[k].cost; buyIt(c, () => pay(c), () => { S.lux = { ...S.lux, [k]: 1 }; luxBuild(); toast(`${LUX[k].n} is yours`, 'good'); }); },
     style: (k, v) => { if (S.hqs[k] === v)

@@ -14,7 +14,7 @@ Object.assign(V,{
  grow(){const tab=ui.k||(ui.k='Resorts');let h=tabbar(['Resorts','Franchise','Adverts'],tab);
   if(tab==='Resorts')h+=Object.keys(RESORTS).map(k=>{const d=RESORTS[k],l=resortLv(k);return card(d.n,l?fmt(resortPays(k))+'/s':'',`${d.d} Level ${l} of 3.${l<3?` Next level pays ${fmt(resortPays(k,l+1))}/s.`:''}`,(l<3?btn('resort|'+k,l?'Upgrade':'Build',resortCost(k)):'')+(l?`<button class="b alt" data-a="seeresort|${k}">View</button>`:''))}).join('')+'<p class="note">City Foundation beautification adds 15% per step to resort income.</p>';
   else if(tab==='Franchise')h+=Object.keys(FRAN_BASE).map(Number).map(m=>{const l=franLv(m);return card(MAPS[m].n,l?fmt(franPays(m))+'/s':'',S.maps.includes(m)?`${l} of 5 branches.`:'Unlock this island to open branches.',S.maps.includes(m)&&l<5?btn('fran|'+m,'Open a branch',franCost(m)):'')}).join('');
-  else h+=card('City-wide campaign','3× income','All business income is tripled for 2 minutes. 10 minutes between campaigns.',adOn()?`<p>Running: ${live('adleft')} left</p>`:S.ad&&S.ad.cool>S.t?`<p>Ready again in ${live('adwait')}</p>`:btn('advert','Run adverts',adCost()));
+  else h+=card('City-wide campaign','2× income','All business income is doubled for 2 minutes. One campaign an hour.',adOn()?`<p>Running: ${live('adleft')} left</p>`:S.ad&&S.ad.cool>S.t?`<p>Ready again in ${live('adwait')}</p>`:btn('advert','Run adverts',adCost()));
   return{t:'Expand',s:'Resorts, branches and adverts',h}},
  life(){const tab=ui.k||(ui.k='Luxury');let h=tabbar(['Luxury','HQ style','Events'],tab);
   if(tab==='Luxury')h+=Object.keys(LUX).map(k=>card(LUX[k].n,owned(k)?'✓':'',LUX[k].d,owned(k)?'':btn('lux|'+k,'Buy',LUX[k].cost))).join('');
@@ -29,7 +29,7 @@ Object.assign(ACT,{
  resort:k=>{const c=resortCost(k);if(resortLv(k)>=3)return;buyIt(c,()=>pay(c),()=>{S.resort={...S.resort,[k]:resortLv(k)+1};resortBuild();toast(`${RESORTS[k].n}: level ${resortLv(k)}`,'good')})},
  seeresort:k=>{sfx.tap();if(S.map!==1)sail(1);close();const p=resortSpot(k);goTo(p.x,p.z,150)},
  fran:m=>{const c=franCost(+m);if(franLv(+m)>=5||!S.maps.includes(+m))return;buyIt(c,()=>pay(c),()=>{S.fran={...S.fran,[m]:franLv(+m)+1};toast(`New branch in ${MAPS[+m].n}`,'good')})},
- advert:()=>{const c=adCost();buyIt(c,runAd,()=>toast('Adverts are running: 3× income','good'))},
+ advert:()=>{const c=adCost();buyIt(c,runAd,()=>toast('Adverts are running: 2× income','good'))},
  lux:k=>{if(owned(k))return;const c=LUX[k].cost;buyIt(c,()=>pay(c),()=>{S.lux={...S.lux,[k]:1};luxBuild();toast(`${LUX[k].n} is yours`,'good')})},
  style:(k,v)=>{if(S.hqs[k]===v)return;buyIt(PAINT,()=>pay(PAINT),()=>{S.hqs={...S.hqs,[k]:v};refreshHQ();luxBuild()})},
  hqitem:k=>{if(S.hqs[k])return;const c=HQ_ITEMS[k].cost;buyIt(c,()=>pay(c),()=>{S.hqs={...S.hqs,[k]:1};refreshHQ();toast(`${HQ_ITEMS[k].n} added`,'good')})},

@@ -74,6 +74,11 @@ Nilainya dikira dalam net worth.
 - **Expand**: 4 resort di utara Starter City, francais di pulau lain, kempen iklan 3×.
 - **Lifestyle**: belon, helikopter, kapal layar, jet, hiasan HQ, bunga api, perarakan dan konsert.
 
+## Kadar permainan
+
+Dua pekerja binaan; kerja ambil 20 saat hingga 8 jam. Offline 50% (had 2 jam).
+`node tools/simulate.js` anggar masa pemain percuma: Corporate HQ sekitar minggu 1, Rocket HQ sekitar 2–3 bulan.
+
 ## Ujian
 
 ```sh
