@@ -12,7 +12,7 @@ let pi=0;function pop(v,txt){if(!v||!playing)return;const p=pops[pi++%pops.lengt
 function stepPops(dt){for(const p of pops){if(p.t>1.6){p.b.style.opacity=0;continue}p.t+=dt;_v.copy(p.p);_v.y+=p.t*4;_v.project(cam);p.b.style.opacity=_v.z<1?Math.min(1,(1.6-p.t)*2):0;p.b.style.transform=`translate(${(_v.x+1)/2*innerWidth}px,${(1-_v.y)/2*innerHeight}px) translate(-50%,-50%)`}}
 
 /* saving */
-function save(say?:boolean){S.saved=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{ok=false}if(say)toast(ok?'Game saved on this device':'This browser is blocking saves',ok?'good':'bad')}
+function save(say?:boolean){S.saved=Date.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{ok=false}CLOUD.push(say);if(say)toast(ok?'Game saved on this device':'This browser is blocking saves',ok?'good':'bad')}
 function readSave(alt){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch{}if(alt&&alt.v===1&&(!d||alt.saved>d.saved))d=alt;if(!d||d.v!==1||!isFinite(d.cash))return null;
  const f=fresh();for(const k of['veh','ships','cargo','set','auto','space'])d[k]={...f[k],...d[k]};d.space.sats={...f.space.sats,...d.space.sats};d={...f,...d};for(const id in d.b)if(!PLOT[id]||!KINDS[d.b[id].k])delete d.b[id];if(!MAPS[d.map])d.map=1;if(!Array.isArray(d.offers))d.offers=[];for(const id in d.rv)if(!PLOT[id]||d.b[id]||!KINDS[d.rv[id].k]||!BRAND[d.rv[id].r])delete d.rv[id];return d}
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
@@ -79,9 +79,9 @@ const V={
  board(){const t=table(),i=t.findIndex(r=>r.me),show=t.map((_,x)=>x),own=Object.keys(S.acq);
   return{t:'Global tycoons',s:'Simulated rivals. Tap one to see or buy it.',h:show.map(x=>{const r=t[x],c=`<span class="n num">${x+1}</span><span>${esc(r.n)}</span><b class="num">${fmt(r.w)}</b>`;return r.me?`<div class="row me">${c}</div>`:`<button class="row" data-a="open|co|${r.n}">${c}</button>`}).join('')+(own.length?`<h3 class="sec">Companies you own</h3>`+own.map(n=>`<button class="row" data-a="open|co|${n}"><span class="n"></span><span>${n}</span><b class="num">+${fmt(S.acq[n].v/700*globalMul())}/s</b></button>`).join(''):'')+`<div class="st"><div>Tycoon score${live('score')}</div><div>${i?'Gap to #'+i:'Lead over #2'}<b class="num">${fmt(Math.abs(i?t[i-1].w-t[i].w:t[0].w-t[1].w))}</b></div><div>Logistics revenue<b class="num">${fmt(S.logi)}</b></div><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div></div>`}},
  set(){const seg=(k,o)=>`<div class="tabs" style="margin:6px 0 0">${o.map(([v,l])=>`<button data-a="set|${k}|${v}" aria-pressed="${String(k==='hi'?HI():S.set[k])===String(v)}">${l}</button>`).join('')}</div>`;
-  return{t:'Settings',s:'Saves by itself every 10 seconds',h:`<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky',[['cycle','Day and night'],['day','Day'],['night','Night']])}<h3 class="sec">Graphics</h3>${seg('hi',[['true','Detailed'],['false','Fast']])}<h3 class="sec">Sound</h3>${seg('sound',[['true','On'],['false','Off']])}
+  return{t:'Settings',s:'Saves by itself every 10 seconds',h:`<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky',[['cycle','Day and night'],['day','Day'],['night','Night']])}<h3 class="sec">Graphics</h3>${seg('hi',[['true','Detailed'],['false','Fast']])}<h3 class="sec">Sound</h3>${seg('sound',[['true','On'],['false','Off']])}${CLOUD.panel()}
    <h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
-   ${confirmReset?`<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good.</p>`:''}`,f:confirmReset?`<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>`:`<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>`}},
+   ${confirmReset?`<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn()?', including the cloud copy':''}.</p>`:''}`,f:confirmReset?`<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>`:`<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>`}},
 };
 const LEV=['Easy','Standard','Tough'];
 function contracts(){if(!fleetRate())return`<p style="margin-bottom:12px">Clients only sign with companies that can deliver. Buy a vehicle, train or ship and offers will arrive.</p><button class="b" data-a="pick|Trucks">See vehicles</button>`;
@@ -133,7 +133,8 @@ const ACT={
  unmap:m=>{m=+m;if(A.map(m)){sfx.big();close();sail(m)}else short(MAPS[m].cost)},sail:m=>{sfx.tap();close();sail(+m)},visit:id=>{sfx.tap();visit(id)},
  hqup:()=>{const c=HQS[Math.min(4,S.hq+1)].cost;if(A.hq()){sfx.big();const p=PLOTS[1].find(p=>p.zone==='H');if(S.map!==1){sail(1)}else buildPlot(p.id,true);if(S.hq===2&&!S.dist.includes('C'))0;save();visit('hq');toast(`${HQS[S.hq].n} built. Unlocked: ${HQS[S.hq].un}`,'good')}else short(c)},
  set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi')applyQuality();save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
- reset:()=>{const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
+ csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),
+ reset:()=>{CLOUD.wipe();const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a]');if(!b)return;const[f,...a]=b.dataset.a.split('|');ACT[f](...a)});
 document.addEventListener('change',e=>{const t=e.target as HTMLInputElement;if(t.id==='cn'){S.name=t.value.trim()||'My Company';save();hud();if(S.map===1)buildPlot(PLOTS[1].find(p=>p.zone==='H').id,false)}});
 
@@ -189,7 +190,7 @@ function step(real){const dt=Math.min(.1,real);if(playing){if(real>5){if(launchT
  if(accS>10){accS=0;save()}
  if(real<1){slow+=real;if(++nFrames===120){if(slow/120>.036){if(R.getPixelRatio()>1){R.setPixelRatio(Math.max(1,R.getPixelRatio()-.35));resize()}}nFrames=0;slow=0}}}
 addEventListener('resize',()=>{resize();frameInset()});
-const leave=()=>{if(playing)save()};addEventListener('pagehide',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
+const leave=()=>{if(playing){save();CLOUD.push(true)}};addEventListener('pagehide',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 
 async function boot(data){try{initWorld(cv)}catch(e){console.error(e);$('sm').textContent='This game needs WebGL, and this browser has it turned off or doesn’t support it.';return}
  try{await Promise.race([document.fonts.load('800 40px Lexend'),new Promise(r=>setTimeout(r,1500))])}catch{}

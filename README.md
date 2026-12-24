@@ -29,3 +29,9 @@ npm install
 - TypeScript disemak tanpa ralat, tetapi belum dalam mod `strict`. Banyak parameter masih tanpa jenis.
 - `gen/meshes.js` dijana oleh Python. Jangan ubah dengan tangan.
 - Kunci simpanan `empire-tycoon-v1` tidak berubah.
+
+## Simpanan cloud (Firebase)
+
+Versi web (GitHub Pages) boleh log masuk dengan Google dan menyimpan syarikat di Firestore (`saves/{uid}`).
+Perlu di Firebase console: hidupkan Google sign-in, tambah `sepihatiku44-collab.github.io` pada Authorized domains,
+cipta Firestore dan terbitkan peraturan dalam `firestore.rules`. Kod ada di `src/cloud.ts`.
