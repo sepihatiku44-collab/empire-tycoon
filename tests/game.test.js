@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -147,15 +147,15 @@ test('finishing early and the third builder never touch the save', () => {
   assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
 });
 
-test('the mayor taxes by band, once a week, without stacking', () => {
+test('the mayor taxes by band, once a day, without stacking', () => {
   const g = game(), S = g.S, now = Date.now();
   assert.strictEqual(g.taxOf(1e6), 0);
-  assert.strictEqual(g.taxOf(5e8), 17980000);
+  assert.strictEqual(g.taxOf(5e8), 2697000);
   S.cash = 5e8;
-  assert.strictEqual(g.taxStep(now - 9 * g.TAX_WEEK), 0, 'first week is free');
+  assert.strictEqual(g.taxStep(now - 9 * g.TAX_PERIOD), 0, 'first day is free');
   const bill = g.taxStep(now);
-  assert.ok(bill > 17e6);
-  assert.strictEqual(g.taxStep(now + 5 * g.TAX_WEEK), 0, 'bills do not stack');
+  assert.ok(bill > 2.6e6);
+  assert.strictEqual(g.taxStep(now + 5 * g.TAX_PERIOD), 0, 'bills do not stack');
   assert.strictEqual(S.tax.due, bill);
   S.tax.issued = now - g.TAX_GRACE - 1000;
   assert.strictEqual(g.taxMul(), .75);

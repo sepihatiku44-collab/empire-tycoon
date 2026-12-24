@@ -721,9 +721,9 @@ const fmt = (n, dec) => {
 /* City Foundation: gifts add up, and each step makes every city prettier */
 const BEAUTY = [[5e4, 'Flower beds'], [5e5, 'Street trees'], [5e6, 'Fountains'], [5e7, 'Benches and banners'], [5e8, 'Golden monuments']];
 const beautyLevel = () => BEAUTY.filter(b => (S.donated || 0) >= b[0]).length;
-/* The Mayor's tax: a bill every 7 real days on net worth, each rate only on the part inside its band */
-const TAX_WEEK = 6048e5, TAX_GRACE = 2592e5;
-const TAX_BANDS = [[1e6, 0], [1e8, .02], [1e9, .04], [1e10, .07], [Infinity, .10]];
+/* The Mayor's tax: a bill every real day on net worth, each rate only on the part inside its band */
+const TAX_PERIOD = 864e5, TAX_GRACE = 864e5;
+const TAX_BANDS = [[1e6, 0], [1e8, .003], [1e9, .006], [1e10, .01], [Infinity, .015]];
 const taxOf = (worth) => { let from = 0, sum = 0; for (const [to, rate] of TAX_BANDS) {
     if (worth > from)
         sum += (Math.min(worth, to) - from) * rate;
@@ -735,17 +735,21 @@ const taxMul = () => { const now = CLOCK.now(); return taxLate(now) ? .75 : S.ta
 function taxStep(now) {
     const t = S.tax;
     if (!t.next) {
-        S.tax = { ...t, next: now + TAX_WEEK, gave: S.donated || 0 };
+        S.tax = { ...t, next: now + TAX_PERIOD, gave: S.donated || 0 };
+        return 0;
+    }
+    if (t.next > now + TAX_PERIOD) {
+        S.tax = { ...t, next: now + TAX_PERIOD };
         return 0;
     }
     if (now < t.next)
         return 0;
     if (t.due > 0) {
-        S.tax = { ...t, next: now + TAX_WEEK };
+        S.tax = { ...t, next: now + TAX_PERIOD };
         return 0;
     }
     const full = taxOf(netWorth()), due = full - Math.min((S.donated || 0) - t.gave, Math.floor(full / 2));
-    S.tax = { ...t, next: now + TAX_WEEK, gave: S.donated || 0, due, issued: now };
+    S.tax = { ...t, next: now + TAX_PERIOD, gave: S.donated || 0, due, issued: now };
     return due;
 }
 /* pays as much as the cash allows and returns what was paid */
@@ -5655,14 +5659,14 @@ const SHOP = (() => {
 })();
 </script>
 <script>
-/* ---------- THE MAYOR: the weekly tax bill (rules in economy.ts) ---------- */
+/* ---------- THE MAYOR: the daily tax bill (rules in economy.ts) ---------- */
 V.tax = () => {
     const t = S.tax, now = CLOCK.now(), late = taxLate(now), due = Math.ceil(t.due), level = civicLevel(), next = CIVIC[level];
     let from = 0;
-    const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? Math.round(rate * 100) + '%' : 'free'}</b></div>`; }).join('');
+    const bands = TAX_BANDS.map(([to, rate]) => { const text = to === Infinity ? `Above ${fmt(from)}` : `${from ? fmt(from) + ' to ' : 'Up to '}${fmt(to)}`; from = to; return `<div class="row"><span style="flex:1">${text}</span><b class="num">${rate ? +(rate * 100).toFixed(1) + '%' : 'free'}</b></div>`; }).join('');
     const bill = due ? `<div class="box"><div class="top"><h3>Tax bill</h3><b class="num">${fmt(due)}</b></div><p>${late ? 'Overdue: all your income is 25% lower until this is paid.' : `Pay within ${span((t.issued + TAX_GRACE - now) / 1000)} for a 5% income bonus. After that, income drops 25%.`}</p><button class="b ${S.cash < 1 ? 'off' : ''}" data-a="paytax">${S.cash >= due ? 'Pay ' + fmt(due) : 'Pay what I have: ' + fmt(S.cash)}</button></div>`
         : `<div class="box good"><h3>Nothing to pay</h3><p>Next bill in ${span(Math.max(0, t.next - now) / 1000)}. At your worth today it would be ${fmt(taxOf(netWorth()))}.</p>${t.good > now ? '<p><b>Model taxpayer: +5% income until the next bill.</b></p>' : ''}</div>`;
-    return { t: 'Mayor', s: 'City tax, every 7 days', h: `${bill}
+    return { t: 'Mayor', s: 'City tax, every day', h: `${bill}
     <div class="good"><div class="top"><h3>Built with your tax</h3><b class="num">${level} <small>/ ${CIVIC.length}</small></b></div><p>You have paid ${fmt(t.paid)}.${next ? ` ${next[1]} at ${fmt(next[0])}.` : ' The city is complete.'}</p></div>
     <h3 class="sec">Rates on your net worth</h3>${bands}<p class="note">Each rate applies only to the part inside its band. Gifts to the City Foundation since the last bill come off the next one, up to half. Gems cannot pay tax.</p>` };
 };

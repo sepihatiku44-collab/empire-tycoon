@@ -2,7 +2,7 @@
 -- and what has been paid. Net worth is still reported by the game, so sudden impossible jumps are flagged.
 create table public.tax_accounts (
   user_id uuid primary key references auth.users on delete cascade,
-  next_at timestamptz not null default now() + interval '7 days',
+  next_at timestamptz not null default now() + interval '1 day',
   due numeric not null default 0,
   issued_at timestamptz,
   good_until timestamptz,
@@ -17,8 +17,8 @@ create policy "read own tax" on public.tax_accounts for select to authenticated 
 
 -- the same bands as TAX_BANDS in src/economy.ts
 create function public.tax_of(w numeric) returns numeric language sql immutable set search_path = '' as $$
-  select floor(greatest(least(w, 1e8) - 1e6, 0) * 0.02 + greatest(least(w, 1e9) - 1e8, 0) * 0.04
-             + greatest(least(w, 1e10) - 1e9, 0) * 0.07 + greatest(w - 1e10, 0) * 0.10) $$;
+  select floor(greatest(least(w, 1e8) - 1e6, 0) * 0.003 + greatest(least(w, 1e9) - 1e8, 0) * 0.006
+             + greatest(least(w, 1e10) - 1e9, 0) * 0.01 + greatest(w - 1e10, 0) * 0.015) $$;
 
 -- remember a reported net worth; flag a jump that play cannot explain
 create function public.tax_see(who uuid, w numeric) returns void language plpgsql security definer set search_path = '' as $$
@@ -49,15 +49,15 @@ begin
     update public.tax_accounts set adopted = true, gave = given,
       due = least(greatest(coalesce(local_due, 0), 0), 1e18), issued_at = case when local_due > 0 then now() end,
       paid = least(greatest(coalesce(local_paid, 0), 0), 1e18),
-      next_at = case when local_next > 0 then least(greatest(to_timestamp(local_next / 1000.0), now()), now() + interval '7 days') else next_at end
+      next_at = case when local_next > 0 then least(greatest(to_timestamp(local_next / 1000.0), now()), now() + interval '1 day') else next_at end
       where user_id = me;
   elsif now() >= a.next_at then
     if a.due > 0 then
-      update public.tax_accounts set next_at = now() + interval '7 days' where user_id = me;
+      update public.tax_accounts set next_at = now() + interval '1 day' where user_id = me;
     else
       full_bill := public.tax_of(a.worth);
       bill := full_bill - least(greatest(given - a.gave, 0), floor(full_bill / 2));
-      update public.tax_accounts set next_at = now() + interval '7 days', gave = given, due = bill,
+      update public.tax_accounts set next_at = now() + interval '1 day', gave = given, due = bill,
         issued_at = case when bill > 0 then now() else issued_at end where user_id = me;
     end if;
   end if;
@@ -73,7 +73,7 @@ begin
   if not found or sum_paid <= 0 then raise exception 'Nothing to pay'; end if;
   rest := case when a.due - sum_paid < 1 then 0 else a.due - sum_paid end;
   update public.tax_accounts set due = rest, paid = a.paid + sum_paid,
-    good_until = case when rest = 0 and now() <= a.issued_at + interval '3 days' then a.next_at else a.good_until end
+    good_until = case when rest = 0 and now() <= a.issued_at + interval '1 day' then a.next_at else a.good_until end
     where user_id = me;
   return public.tax_state(me);
 end $$;
