@@ -1,0 +1,221 @@
+/* ---------- ECONOMY: data, state and rules. No drawing in this script. ---------- */
+const KINDS:Record<string,Kind>={
+ shop1:{n:'Small shop',cat:'Commercial',zone:'C',size:1,price:5e3,inc:50,work:4,d:'Corner store. Cheap and quick to pay back.'},
+ shop2:{n:'Medium shop',cat:'Commercial',zone:'C',size:1,price:5e4,inc:500,work:14,d:'Supermarket with its own pole sign.'},
+ shop3:{n:'Large shop',cat:'Commercial',zone:'C',size:1,price:25e4,inc:2500,work:45,d:'Department store with a corner rotunda.'},
+ mall:{n:'Shopping mall',cat:'Commercial',zone:'C',size:2,price:2e6,inc:2e4,work:320,d:'Glass atrium, two wings and a full car park.'},
+ off1:{n:'Small office',cat:'Office',zone:'C',size:1,price:12e3,inc:115,work:8,d:'Brick studio rented to young companies.'},
+ off2:{n:'Large office',cat:'Office',zone:'C',size:1,price:6e5,inc:5800,work:120,d:'Glass mid-rise for corporate tenants.'},
+ off3:{n:'Corporate tower',cat:'Office',zone:'C',size:2,price:8e6,inc:78e3,work:900,d:'Stepped skyscraper on premium land.'},
+ garage:{n:'Garage',cat:'Logistics',zone:'I',size:1,price:4e4,inc:120,work:6,hq:1,d:'Parks 4 company vehicles per level.'},
+ ware:{n:'Warehouse',cat:'Logistics',zone:'I',size:1,price:12e4,inc:900,work:20,hq:1,d:'+4% cargo value per level. Unlocks better cargo.'},
+ yard:{n:'Container yard',cat:'Logistics',zone:'I',size:2,price:6e5,inc:4200,work:35,hq:1,d:'+8% cargo value per level.'},
+ term:{n:'Train terminal',cat:'Logistics',zone:'I',size:2,price:9e5,inc:3500,work:60,hq:1,d:'Runs 1 cargo train per level.'},
+ port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:15e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level.'},
+};
+const INC=[1,2,3.5,6,10], UPC=[1.4,3.2,7,16];   // income multiple per level, upgrade cost as a multiple of price
+const HQS=[
+ {n:'Small Office',cost:0,b:0,un:'Shops and small offices'},
+ {n:'Large Office',cost:75e3,b:.05,un:'Logistics: garage, warehouse, trains and the Industrial Zone'},
+ {n:'Corporate HQ',cost:3e6,b:.1,un:'The port, cargo ships and Metropolitan City'},
+ {n:'Mega Corporate HQ',cost:3e7,b:.15,un:'International maps'},
+ {n:'Rocket HQ',cost:5e8,b:.25,un:'Global bonus: +25% income to all businesses',map:5},
+];
+const MAPS={
+ 1:{n:'Starter City',cost:0,hq:0,m:1,trade:1,d:'Where it all begins'},
+ 2:{n:'Industrial Island',cost:5e5,hq:1,m:3,trade:2,d:'Smokestacks, yards and railheads'},
+ 3:{n:'Metropolitan City',cost:5e6,hq:2,m:8,trade:4,d:'Dense blocks and premium land'},
+ 4:{n:'International Port',cost:25e6,hq:3,m:20,trade:9,d:'Deep water and container trade'},
+ 5:{n:'Global Business District',cost:1e8,hq:3,m:50,trade:20,d:'The skyline of the future'},
+};
+const DIST={
+ A:{n:'Starter Town',cost:0,hq:0},B:{n:'Commercial City',cost:2e4,hq:0},C:{n:'Downtown',cost:4e5,hq:1},
+ D:{n:'Industrial Zone',cost:6e4,hq:1},E:{n:'Port',cost:8e5,hq:2}};
+const CARGO={
+ food:{n:'Food',v:5e3,need:0,c:'#6cc04a'},cons:{n:'Consumer goods',v:1e4,need:1,c:'#f2b632'},
+ elec:{n:'Electronics',v:25e3,need:4,c:'#2f86d6'},mach:{n:'Machinery',v:4e4,need:9,c:'#e2542c'},
+ auto:{n:'Automotive parts',v:5e4,need:16,c:'#8a56c9'}};
+const VEH:Record<string,Haul>={
+ van:{n:'Delivery van',cost:15e3,load:.25,t:14},box:{n:'Box truck',cost:6e4,load:1,t:16},
+ semi:{n:'Semi truck',cost:25e4,load:4,t:18},cont:{n:'Container truck',cost:1e6,load:14,t:20},
+ exec:{n:'Executive car',cost:5e5,load:0,t:0}};
+const TRAIN:Haul={n:'Cargo train',cost:5e5,load:24,t:45};
+const SHIPS:Record<string,Haul>={
+ feeder:{n:'Feeder ship',cost:4e5,load:10,t:60},freight:{n:'Ocean freighter',cost:4e6,load:90,t:75},
+ mega:{n:'Mega carrier',cost:4e7,load:700,t:90}};
+/* Block codes. s: 4 standard plots, L: 1 large plot, i: 4 logistics plots, Y: large logistics plot,
+   P: port plot, H: headquarters, h: houses, p: park, k: car park, t: skyline towers */
+const LAYOUT={
+ 1:['As Ah Bs BL CH CL','As As Bs Bk Cs CL','Ah Di DY Bs Ep Cs','Dk Di DY EP EP Ep'],
+ 2:['Ai AY As Ah AL','AY Ai Ak Ai AY','Ap Ai AP AP Ai'],
+ 3:['At As AL As At','AL As Ap AL As','As At AL As At','Ak Ai AP AY Ap'],
+ 4:['As AL Ah As AY','AY Ai AL Ai AY','AP AP Ak AP AP'],
+ 5:['At AL As AL At','AL As Ap As AL','At AL As AL At','Ap AY AP Ai Ap']};
+const PITCH=40;
+function plotsOf(map){const rows=LAYOUT[map].map(r=>r.split(' ')),R=rows.length,C=rows[0].length,out:Plot[]=[];let n:Record<string,number>={};
+ rows.forEach((row,r)=>row.forEach((tok,c)=>{const d=tok[0],k=tok[1],x=(c+.5-C/2)*PITCH,z=(r+.5-R/2)*PITCH;
+  const add=(x:number,z:number,size:number,zone:Zone)=>{n[d]=(n[d]||0)+1;out.push({id:map+':'+out.length,map,d,x,z,size,zone,r,c,no:n[d]})};
+  if(k==='s'||k==='i')for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(x+a*8,z+b*8,1,k==='s'?'C':'I');
+  else if(k==='L')add(x,z,2,'C');else if(k==='Y')add(x,z,2,'I');else if(k==='P')add(x,z,2,'P');else if(k==='H')add(x,z,2,'H')}));
+ return out}
+const PLOTS:Record<string,Plot[]>={};for(const m in MAPS)PLOTS[m]=plotsOf(+m);
+const PLOT:Record<string,Plot>={};for(const m in PLOTS)for(const p of PLOTS[m])PLOT[p.id]=p;
+
+/* Rivals: worth grows in a straight line with played time, each at its own pace */
+const RIVALS=[['Nova Corporation',15.2e9,9],['Titan Industries',9.8e9,14],['Orion Holdings',7.4e9,11],['Apex Group',4.7e9,17],['Meridian Trust',3.1e9,12],['Vantage Freight',2.2e9,16],['Solace Retail',1.4e9,10],['Kestrel Lines',900e6,15],['Bluewater Shipping',610e6,13],['Northgate Realty',420e6,12],['Ironbridge Steel',260e6,18],['Halcyon Foods',150e6,15],['Summit Motors',88e6,20],['Lumen Electronics',52e6,16],['Copperfield Bros',31e6,14],['Tidewater Cargo',17e6,19],['Garnet Homes',9.5e6,15],['Parkside Malls',5.2e6,17],['Quill & Co',2.6e6,14],['Redwood Supply',1.3e6,18],['Fernhill Grocers',6.4e5,16],['Dockside Traders',3.1e5,15],['Maple Street Cafe',1.4e5,17],['Corner Books',6e4,12]];
+const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
+
+const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
+ veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
+ offers:[],con:null,won:0,ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+let S:State=fresh();
+
+/* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
+const LOCALS={1:['Maple Street Cafe','Corner Books','Dockside Traders'],2:['Summit Motors','Ironbridge Steel','Redwood Supply'],3:['Northgate Realty','Halcyon Foods','Parkside Malls'],4:['Bluewater Shipping','Kestrel Lines','Vantage Freight'],5:['Nova Corporation','Titan Industries','Orion Holdings']};
+const BRAND={'Maple Street Cafe':'#8a4b2a','Corner Books':'#6a45b0','Dockside Traders':'#0e6f8f','Summit Motors':'#a3222c','Ironbridge Steel':'#4a5560','Redwood Supply':'#7c3d1f','Northgate Realty':'#1d5fa8','Halcyon Foods':'#3d7a24','Parkside Malls':'#b02a72','Bluewater Shipping':'#0a5f9e','Kestrel Lines':'#8a5a00','Vantage Freight':'#3f4aa8','Nova Corporation':'#5b2fb5','Titan Industries':'#37474f','Orion Holdings':'#0b7468'};
+const vacant=p=>!S.b[p.id]&&!S.rv[p.id];
+let rvCache:{o?:object;n?:number;m?:Record<string,number>}={};const blockOf=p=>p.map+'/'+p.r+'/'+p.c;
+function rivalsNear(id){if(rvCache.o!==S.rv||rvCache.n!==S.rvV){const m={};for(const i in S.rv){const k=blockOf(PLOT[i]);m[k]=(m[k]||0)+1}rvCache={o:S.rv,n:S.rvV,m}}return rvCache.m[blockOf(PLOT[id])]||0}
+const rivalCut=id=>isLogi(S.b[id].k)?1:1-.08*Math.min(3,rivalsNear(id));
+const subsIncome=()=>{let s=0;for(const n in S.acq)s+=S.acq[n].v/700;return s*globalMul()};
+const rvValue=id=>{const r=S.rv[id],p=priceOf(r.k,PLOT[id].map);let v=p;for(let l=1;l<r.l;l++)v+=p*UPC[l-1];return v};
+const rvPrice=id=>rvValue(id)*(S.rv[id].weak>S.t?1.1:1.6), warCost=id=>rvValue(id)*.15;
+const branches=n=>Object.keys(S.rv).filter(i=>S.rv[i].r===n);
+const coWorth=n=>rivalWorth(RIVALS.find(r=>r[0]===n),S.t), coPrice=n=>coWorth(n)*1.25;
+/* rivals open or grow a branch every minute or two; returns news lines [text, plot, tone] */
+function stepRivals(avoid){const news=[];for(const id in S.rv){const r=S.rv[id];if(r.war&&r.war<=S.t){delete r.war;if(r.l<5&&Math.random()<.3){r.l++;news.push([`${r.r} fought back and upgraded to level ${r.l}`,id,'bad'])}else{r.weak=S.t+180;news.push([`${r.r} is losing money. Buy it out cheaply for the next 3 minutes`,id,'good'])}}}
+ if(!S.rvT)S.rvT=S.t+45;if(S.t<S.rvT||nBiz()<4)return news;S.rvT=S.t+70+Math.random()*50;
+ const nw=netWorth(),maps=S.maps.filter(m=>LOCALS[m].some(n=>!S.acq[n]));if(!maps.length)return news;const m=maps[Math.random()*maps.length|0],who=LOCALS[m].filter(n=>!S.acq[n]),n=who[Math.random()*who.length|0];
+ const mine=Object.keys(S.rv).filter(i=>PLOT[i].map===m&&S.rv[i].l<5&&!S.rv[i].war),grow=()=>{if(!mine.length)return;const id=mine[Math.random()*mine.length|0];S.rv[id].l++;S.rvV++;news.push([`${S.rv[id].r} upgraded a branch to level ${S.rv[id].l}`,id,''])};
+ const C=PLOTS[m].filter(p=>p.zone==='C'&&plotOpen(p)),can=C.filter(p=>{const same=C.filter(q=>q.size===p.size),free=same.filter(vacant).length;return vacant(p)&&p.id!==avoid&&same.filter(q=>S.rv[q.id]).length<Math.floor(same.length*.3)&&free>(p.size===1?3:1)&&(p.size===1||nw>5e6*MAPS[m].m)});
+ if(!can.length||Math.random()<.35){grow();return news}
+ const near=can.filter(p=>C.some(q=>S.b[q.id]&&blockOf(q)===blockOf(p))),l=near.length&&Math.random()<.7?near:can,p=l[Math.random()*l.length|0],w=nw/MAPS[m].m,ks=p.size===2?['mall','off3']:w<2e5?['shop1','off1']:w<4e6?['shop1','shop2','off1']:['shop2','shop3','off2'],k=ks[Math.random()*ks.length|0];
+ S.rv[p.id]={r:n,k,l:1};S.rvV++;news.push([`${n} opened a ${KINDS[k].n.toLowerCase()} in ${m===1?DIST[p.d].n:MAPS[m].n}`,p.id,'']);return news}
+
+/* Economic events: one at a time. on = what it touches, f = income factor. Bad ones can be bought off. */
+const EVENTS={
+ festive:{n:'Festive season',on:'shop',f:2,dur:60,good:1,d:'Shoppers fill the streets. Shops and malls earn double.',tip:'Start promotions now: they stack with the season.'},
+ boom:{n:'Office boom',on:'office',f:1.75,dur:60,good:1,d:'Companies are fighting for desks. Offices and towers earn 75% more.',tip:'Promotions on your biggest offices stack with this.'},
+ build:{n:'Builders’ sale',on:'',f:1,dur:60,good:1,d:'Contractors have spare crews. Every upgrade costs 25% less.',tip:'A good moment to use Upgrade all.'},
+ export:{n:'Export rush',on:'ship',f:2,dur:90,good:1,d:'Overseas buyers pay double for every shipload.',tip:'Put your most valuable cargo on the ships.'},
+ fuel:{n:'Fuel price spike',on:'truck',f:.45,dur:75,d:'Diesel is expensive. Truck deliveries pay 55% less.',fix:'Buy fuel at a fixed price'},
+ storm:{n:'Storm at the port',on:'ship',f:1,dur:75,d:'High waves slow every ship to a third of its speed.',fix:'Hire tugboats'},
+ strike:{n:'Rail strike',on:'train',f:.3,dur:75,d:'Skeleton crews only. Train deliveries pay 70% less.',fix:'Settle with the crews'},
+ slump:{n:'Shopping slump',on:'shop',f:.6,dur:60,d:'Wallets are shut. Shops and malls earn 40% less.',fix:'Run a citywide sale'}};
+const evOn=k=>!!S.ev&&S.ev.k===k&&S.ev.end>S.t, evMul=on=>S.ev&&S.ev.end>S.t&&on&&EVENTS[S.ev.k].on===on?EVENTS[S.ev.k].f:1;
+
+/* ASTRA, the company's own space agency (fictional). Three buildings, then satellite missions. */
+const PADS=[{n:'Rocket hangar',cost:1e9,d:'Where the rocket is put together.'},{n:'Launch tower',cost:2e9,d:'Holds the rocket on the pad and fuels it.'},{n:'Mission control',cost:15e8,d:'Runs the countdown and tracks the flight.'}];
+const SATS={com:{n:'Communication satellite',b:.05,cat:'Commercial',d:'shops and malls'},nav:{n:'Navigation satellite',b:.1,cat:'Logistics',d:'every delivery'},biz:{n:'Business data satellite',b:.05,cat:'Office',d:'offices and towers'}};
+const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=()=>2e9*(1+satCount());
+const satMul=cat=>{for(const k in SATS)if(SATS[k].cat===cat)return 1+SATS[k].b*S.space.sats[k];return 1};
+
+const own=(k:string)=>Object.values(S.b).filter(b=>b.k===k), lv=k=>own(k).reduce((a,b)=>a+b.l,0);
+const isLogi=k=>KINDS[k].cat==='Logistics';
+const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
+const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
+const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1);
+const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
+const globalMul=()=>1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02;
+const incAt=(k,map,l)=>KINDS[k].inc*mul(k,map)*INC[l-1];
+const incOf=id=>{const b=S.b[id];return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
+const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()};
+const trade=()=>MAPS[Math.max(...S.maps)].trade*(1+lv('ware')*.04+lv('yard')*.08);
+const cargoOpen=c=>lv('ware')>=CARGO[c].need;
+const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*trade()*evMul(mode)*satMul('Logistics');
+const speedOf=mode=>evOn('storm')&&mode==='ship'?.35:1;
+const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
+const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
+function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],'truck')/VEH[k].t;
+ s+=S.trains*payOf(TRAIN,'train')/TRAIN.t;for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],'ship')*speedOf('ship')/SHIPS[k].t;return s}
+const bizValue=()=>Object.values(S.b).filter(b=>!isLogi(b.k)).reduce((a,b)=>a+b.v,0);
+const logiAssets=()=>{let s=S.trains*TRAIN.cost;for(const k in VEH)s+=S.veh[k]*VEH[k].cost;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].cost;
+ return s+Object.values(S.b).filter(b=>isLogi(b.k)).reduce((a,b)=>a+b.v,0)};
+const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0);
+const landValue=()=>S.maps.reduce((a,m)=>a+MAPS[m].cost,0)+S.dist.reduce((a,d)=>a+DIST[d].cost,0);
+const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
+const score=()=>Math.floor((netWorth()+hqValue()+landValue()+bizValue()+logiAssets()+S.logi)/1e3)+Object.keys(S.b).length*50;
+const level=()=>Math.max(1,1+Math.floor(Math.log2(Math.max(1,netWorth()/25e3))*2));
+const table=():Standing[]=>[...RIVALS.filter(r=>!S.acq[r[0]]).map((r):Standing=>({n:r[0] as string,w:rivalWorth(r,S.t)})),{n:S.name,w:netWorth(),me:1}].sort((a,b)=>b.w-a.w);
+const rank=()=>table().findIndex(r=>r.me)+1;
+const plotOpen=p=>S.maps.includes(p.map)&&(p.map!==1||S.dist.includes(p.d));
+const fits=(k,p)=>KINDS[k].zone===p.zone&&KINDS[k].size===p.size;
+
+const pay=c=>{if(S.cash<c)return false;S.cash-=c;return true};
+const A={ // every way the player can change the company
+ buy(id,k){const p=PLOT[id],c=priceOf(k,p.map);if(!vacant(p)||!plotOpen(p)||!fits(k,p)||(KINDS[k].hq||0)>S.hq||!pay(c))return false;S.b[id]={k,l:1,v:c};return true},
+ up(id){const c=upCost(id);if(!isFinite(c)||!pay(c))return false;S.b[id].l++;S.b[id].v+=c;return true},
+ sellPrice:id=>S.b[id].v*.6,
+ canSell(id){const b=S.b[id];if(b.k==='garage')return slots.veh()-b.l*4>=vehCount();if(b.k==='term')return slots.train()-b.l>=S.trains;if(b.k==='port')return slots.ship()-b.l>=shipCount();return true},
+ sell(id){if(!A.canSell(id))return false;S.cash+=A.sellPrice(id);delete S.b[id];
+  for(const m in S.cargo)if(!cargoOpen(S.cargo[m]))S.cargo[m]='food';
+  S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;return true},
+ mgr(id){const b=S.b[id],c=mgrCost(id);if(b.mgr||!pay(c))return false;b.mgr=1;b.v+=c;return true},
+ promo(id){const b=S.b[id];if((b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;return true},
+ veh(k){if(vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
+ train(){if(S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
+ ship(k){if(shipCount()>=slots.ship()||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
+ hqReady:()=>S.hq<4&&(!HQS[S.hq+1].map||S.maps.includes(HQS[S.hq+1].map)),
+ hq(){if(!A.hqReady()||!pay(HQS[S.hq+1].cost))return false;S.hq++;return true},
+ dist(d){if(S.dist.includes(d)||S.hq<DIST[d].hq||!pay(DIST[d].cost))return false;S.dist.push(d);return true},
+ mapReady:m=>S.hq>=MAPS[m].hq&&S.maps.includes(m-1),
+ map(m){if(S.maps.includes(m)||!A.mapReady(m)||!pay(MAPS[m].cost))return false;S.maps.push(m);return true},
+ pad(){const n=PADS[S.space.built];if(S.hq<4||!n||!pay(n.cost))return false;S.space.built++;S.space.spent+=n.cost;return true},
+ load(k){const c=missionCost();if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};return true},
+ orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.spent+=m.cost;S.space.m=null;return m.k},
+ war(id){const r=S.rv[id];if(!r||r.war||r.weak>S.t||!pay(warCost(id)))return false;r.war=S.t+45;return true},
+ buyout(id){const r=S.rv[id];if(!r||r.war)return false;const v=rvValue(id);if(!pay(rvPrice(id)))return false;delete S.rv[id];S.rvV++;S.b[id]={k:r.k,l:r.l,v};return true},
+ acquire(n){if(S.hq<2||S.acq[n])return null;const c=coPrice(n),v=coWorth(n);if(!pay(c))return null;S.acq[n]={v};const got=branches(n);for(const id of got){const r=S.rv[id];S.b[id]={k:r.k,l:r.l,v:rvValue(id)};delete S.rv[id]}S.rvV++;return got},
+ bulk(){const p=bulkPlan();return p.steps.filter(id=>A.up(id))},hireAll(){return hirePlan().ids.filter(id=>A.mgr(id)).length},
+ auto(){if(!S.auto.on)return null;const id=bulkPlan(managed(),1).steps[0];return id&&A.up(id)?id:null},
+ take(id){const o=S.offers.find(o=>o&&o.id===id);if(!o||S.con)return false;S.con={who:o.who,c:o.c,q:o.q,pay:o.pay,time:o.time,end:S.t+o.time,got:0};o.taken=1;return true},
+ fixEv(){const e=S.ev;if(!e||!EVENTS[e.k].fix||!pay(e.cost))return false;S.ev=null;S.nextEv=S.t+110+Math.random()*90;return true}};
+
+const nBiz=()=>Object.values(S.b).filter(b=>!isLogi(b.k)).length;
+const GOALS=[ // text, test, reward, what the button opens
+ ['Buy your first shop or office',()=>nBiz()>=1,1e3,'place:shop1'],['Upgrade any business to level 2',()=>Object.values(S.b).some(b=>b.l>1),2e3,'biz'],
+ ['Own 4 businesses',()=>nBiz()>=4,4e3,'build'],['Open Commercial City',()=>S.dist.includes('B'),6e3,'dist:B'],
+ ['Move HQ to a Large Office',()=>S.hq>=1,15e3,'hq'],['Open the Industrial Zone',()=>S.dist.includes('D'),1e4,'dist:D'],
+ ['Build a garage',()=>own('garage').length>0,1e4,'place:garage'],['Buy a delivery vehicle',()=>vehCount()>0,1e4,'logi'],
+ ['Build a warehouse',()=>own('ware').length>0,3e4,'place:ware'],['Sail to Industrial Island',()=>S.maps.includes(2),6e4,'map'],
+ ['Build a train terminal',()=>own('term').length>0,1e5,'place:term'],['Put a cargo train on the rails',()=>S.trains>0,1e5,'logi'],
+ ['Open Downtown',()=>S.dist.includes('C'),1e5,'dist:C'],['Raise a Corporate HQ',()=>S.hq>=2,4e5,'hq'],
+ ['Open the Port district',()=>S.dist.includes('E'),2e5,'dist:E'],['Build a port facility',()=>own('port').length>0,3e5,'place:port'],
+ ['Launch a cargo ship',()=>shipCount()>0,3e5,'logi'],['Open Metropolitan City',()=>S.maps.includes(3),1e6,'map'],
+ ['Build a shopping mall',()=>own('mall').length>0,1e6,'place:mall'],['Raise the Mega Corporate HQ',()=>S.hq>=3,5e6,'hq'],
+ ['Open the International Port',()=>S.maps.includes(4),5e6,'map'],['Open the Global Business District',()=>S.maps.includes(5),2e7,'map'],
+ ['Launch the Rocket HQ',()=>S.hq>=4,5e7,'hq'],['Become the number 1 global tycoon',()=>rank()===1,0,'board'],
+ ['Build the ASTRA launch site',()=>S.space.built>=3,5e8,'space'],['Launch your first satellite',()=>satCount()>0,1e9,'space']];
+
+/* Delivery contracts: three offers sized to the fleet, one active at a time */
+const fleetRate=()=>{let s=S.trains*TRAIN.load/TRAIN.t;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*VEH[k].load/VEH[k].t;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].load/SHIPS[k].t;return s};
+const CLIENTS=['Harbourside Hospital','Pinecrest Schools','Lantern Hotels','Goldleaf Supermarkets','Brightway Airport','Oakridge Stadium','Coral Bay Resorts','Foundry Works','Sunrise Bakeries','Metro Transit'];
+const nice=n=>{if(n<10)return Math.max(1,Math.floor(n));const p=10**(Math.floor(Math.log10(n))-1);return Math.floor(n/p)*p};
+function makeOffer(i){const open=Object.keys(CARGO).filter(cargoOpen),c=open[Math.random()*open.length|0],hard=[.45,.7,1][i%3],time=[150,180,240][Math.random()*3|0];
+ const q=nice(fleetRate()*time*hard);return{id:Math.floor(S.t)+'-'+i+'-'+(Math.random()*1e4|0),who:CLIENTS[Math.random()*CLIENTS.length|0],c,q,time,hard:i%3,pay:Math.round((q*CARGO[c].v*trade()*.5+logiIncome()*time*[.25,.4,.65][i%3])/100)*100,till:S.t+170+i*25}}
+/* returns 'won', 'lost' or null; keeps the offer list fresh */
+function stepContracts(){S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;const c=S.con;let r=null;if(c){if(c.got>=c.q-1e-6){S.cash+=c.pay;S.earned+=c.pay;S.logi+=c.pay;S.won++;r='won'}else if(S.t>=c.end)r='lost';if(r)S.con=null}
+ if(fleetRate()>0)for(let i=0;i<3;i++)if(!S.offers[i]||S.offers[i].till<=S.t||S.offers[i].taken)S.offers[i]=makeOffer(i);return r}
+const incomeOn=on=>{let s=0;if(on==='shop'||on==='office')for(const id in S.b)if(KINDS[S.b[id].k].cat===(on==='shop'?'Commercial':'Office'))s+=incOf(id);
+ if(on==='truck')for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],on)/VEH[k].t;if(on==='train')s=S.trains*payOf(TRAIN,on)/TRAIN.t;if(on==='ship')for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],on)/SHIPS[k].t;return s};
+/* returns the key of an event that just began, or 'end' */
+function stepEvents(){if(!S.nextEv)S.nextEv=S.t+100;if(S.ev){if(S.ev.end>S.t)return null;S.ev=null;S.nextEv=S.t+110+Math.random()*90;return'end'}
+ if(S.t<S.nextEv||nBiz()<3)return null;const total=bizIncome()+logiIncome(),l=Object.keys(EVENTS).filter(k=>k!==S.lastEv&&(!EVENTS[k].on||incomeOn(EVENTS[k].on)>total*.04)),k=l[Math.random()*l.length|0];if(!k){S.nextEv=S.t+60;return null}return startEvent(k)}
+function startEvent(k){const E=EVENTS[k],loss=incomeOn(E.on)*(k==='storm'?.65:Math.max(0,1-E.f))*E.dur;S.ev={k,end:S.t+E.dur,cost:Math.max(100,Math.round(loss*.4/100)*100)};S.lastEv=k;return k}
+
+/* Bulk upgrades: best payback first, never touching the cash the player wants to keep */
+const gainOf=(id,l)=>incAt(S.b[id].k,PLOT[id].map,l+1)-incAt(S.b[id].k,PLOT[id].map,l);
+function bulkPlan(ids:string[]=Object.keys(S.b),max=1e9){let cash=S.cash*(1-S.auto.keep),cost=0;const steps=[],q=ids.filter(i=>S.b[i].l<5).map(id=>({id,l:S.b[id].l}));
+ while(steps.length<max){let b=null,r=1e99;for(const x of q){if(x.l>=5)continue;const c=upCost(x.id,x.l);if(c>cash)continue;const y=c/gainOf(x.id,x.l);if(y<r){r=y;b=x}}if(!b)break;const c=upCost(b.id,b.l);cash-=c;cost+=c;b.l++;steps.push(b.id)}return{steps,cost}}
+function hirePlan(){let cash=S.cash*(1-S.auto.keep),cost=0;const ids=[];for(const id of Object.keys(S.b).filter(i=>!S.b[i].mgr).sort((a,b)=>mgrCost(a)-mgrCost(b))){const c=mgrCost(id);if(c>cash)break;cash-=c;cost+=c;ids.push(id)}return{ids,cost}}
+const managed=()=>Object.keys(S.b).filter(i=>S.b[i].mgr);
+/* Units deliver on their own clocks; paid() lets the world show where the money landed */
+let units:Unit[]=[];
+function syncUnits(){const want:[Mode,string,number,Haul][]=[];for(const k in VEH)if(VEH[k].load)for(let i=0;i<S.veh[k];i++)want.push(['truck',k,i,VEH[k]]);
+ for(let i=0;i<S.trains;i++)want.push(['train','train',i,TRAIN]);for(const k in SHIPS)for(let i=0;i<S.ships[k];i++)want.push(['ship',k,i,SHIPS[k]]);
+ const old=new Map(units.map(u=>[u.key,u]));units=want.map(([mode,k,i,def])=>{const key=mode+k+i;return old.get(key)||{key,mode,k,i,def,t:def.t*((i*.37)%1)*.8}})}
+function tick(dt,paid){S.t+=dt;const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
+ for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
+const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
+ for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}
+ return '$'+n.toFixed(0)};

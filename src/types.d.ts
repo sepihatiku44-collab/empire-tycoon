@@ -1,0 +1,53 @@
+/* Shape of the game data. Shared by every script file. */
+type Cat = 'Commercial' | 'Office' | 'Logistics';
+type Zone = 'C' | 'I' | 'P' | 'H';
+type Mode = 'truck' | 'train' | 'ship';
+type SatKey = 'com' | 'nav' | 'biz';
+type MatKey = 'solid' | 'glass' | 'light' | 'metal';
+
+interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string }
+interface Biz { k: string; l: number; v: number; mgr?: number; promo?: number; cool?: number }
+interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number }
+interface Plot { id: string; map: number; d: string; x: number; z: number; size: number; zone: Zone; r: number; c: number; no: number }
+interface Haul { n: string; cost: number; load: number; t: number }
+interface Unit { key: string; mode: Mode; k: string; i: number; def: Haul; t: number }
+interface Offer { id: string; who: string; c: string; q: number; time: number; hard: number; pay: number; till: number; taken?: number }
+interface Contract { who: string; c: string; q: number; pay: number; time: number; end: number; got: number }
+interface Standing { n: string; w: number; me?: number }
+
+/* Everything that goes into the save file */
+interface State {
+  v: number; t: number; cash: number; name: string; started: boolean; hq: number; map: number; maps: number[]; dist: string[];
+  b: Record<string, Biz>;
+  veh: Record<string, number>; trains: number; ships: Record<string, number>; cargo: Record<Mode, string>;
+  offers: (Offer | null)[]; con: Contract | null; won: number;
+  ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
+  auto: { on: boolean; keep: number };
+  space: { built: number; sats: Record<SatKey, number>; m: { k: SatKey; ready: number; cost: number } | null; spent: number };
+  rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
+  goal: number; earned: number; logi: number; inv: number; saved: number;
+  set: { sound: boolean; sky: 'cycle' | 'day' | 'night'; hi: boolean | null };
+}
+
+type V3 = import('three').Vector3;
+type Obj3D = import('three').Object3D;
+type Group3 = import('three').Group;
+type Mat4 = import('three').Matrix4;
+type Geom3 = import('three').BufferGeometry;
+type Color3 = import('three').Color;
+type Mesh3 = import('three').Mesh;
+type Box3D = import('three').Box3;
+type P3 = number[];
+
+interface PlotView { p: Plot; o: Group3 | null; top?: number; pop?: number; arrow?: Obj3D | null; box?: Box3D }
+interface Mover {
+  o: Group3; sp: number; plan: (m: Mover) => number[]; at: number[]; path: number[][]; s: number; wait: number; x: number; z: number; ry: number;
+  key?: string; u?: Unit; len?: number; stop?: number; v?: number; seg?: string; fresh?: number; leg?: number; box?: Group3; arrive?: (m: Mover) => void;
+}
+type Anim = ((t: number) => void) & { keep?: number };
+interface World {
+  id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;
+  plots: Record<string, PlotView>; unit: Mover[]; cars: any[]; anim: Anim[];
+  quay?: { x0: number; x1: number; z: number; cx: number }; spurX?: number; ferry?: { x: number; z: number };
+  isles?: { m: number; box: Box3D }[]; curtain?: Record<string, any>; pool?: any; tr?: any; sh?: any[]; cr?: any[]; trS?: number; people?: any;
+}

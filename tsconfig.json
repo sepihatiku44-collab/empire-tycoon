@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "strict": false,
+    "noImplicitAny": false,
+    "outDir": "build",
+    "removeComments": false,
+    "skipLibCheck": true,
+    "moduleResolution": "node10",
+    "module": "ES2022"
+  },
+  "files": ["src/globals.d.ts", "src/types.d.ts", "src/economy.ts", "src/materials.ts", "src/models.ts", "src/world.ts", "src/game.ts"]
+}
