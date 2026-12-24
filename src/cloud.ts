@@ -166,6 +166,7 @@ const CLOUD = (() => {
       user = u; ready = false; clash = null; status = u ? 'Checking the cloud…' : ''; closeAsk(); show();
       /* Supabase must not be called from inside its own auth callback */
       if (u) setTimeout(sync, 0);
+      setTimeout(() => SHOP.signedChange(), 0);
     });
   }
   start();
@@ -174,6 +175,8 @@ const CLOUD = (() => {
     signIn,
     available: () => !!sb,
     userId: () => user ? user.id as string : '',
+    /* the signed-in client, or nothing */
+    db: (): any => user ? sb : null,
     async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city').order('worth', { ascending: false }).limit(50)) },
     publish: () => publish(),
     signOut() { clearMark(); sb && sb.auth.signOut() },

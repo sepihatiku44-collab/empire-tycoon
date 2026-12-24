@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},gems:30,builder3:0,skins:[],daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -150,14 +150,14 @@ const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)*
 /* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
 const BUILDERS=2;
 const buildTime=(cost:number)=>Math.round(Math.max(20,Math.min(28800,30*(cost/5000)**.62)));
-const builders=()=>BUILDERS+(S.builder3?1:0);
+/* what the server says this account owns; never part of the save */
+const WALLET={gems:0,builder:false,skins:[] as string[],admin:false};
+const builders=()=>BUILDERS+(WALLET.builder?1:0);
 const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.max(0,builders()-jobs().length);
-/* Gems: earned by playing, spent on time and looks. They never turn into cash. */
+/* Gems: added by the developer only, spent on time and looks. They never turn into cash. */
 const GEM_SECONDS=300, BUILDER_GEMS=600;
 const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done?Math.max(1,Math.ceil((b.done-Date.now())/1000/GEM_SECONDS)):0};
-const spendGems=(n:number)=>{if(S.gems<n)return false;S.gems-=n;return true};
-function skipBuild(id:string){const c=skipCost(id);if(!c||!spendGems(c))return false;S.b[id].done=Date.now();return true}
-function hireBuilder(){if(S.builder3||!spendGems(BUILDER_GEMS))return false;S.builder3=1;return true}
+const finishNow=(id:string)=>{if(S.b[id]&&S.b[id].done)S.b[id].done=Date.now()};
 const startWork=(b:Biz,cost:number)=>{b.done=Date.now()+buildTime(cost)*1000};
 /* finished work takes effect; returns the lots that just completed */
 function finishBuilds(){const out=jobs().filter(i=>S.b[i].done<=Date.now());for(const i of out){const b=S.b[i];if(b.fresh)delete b.fresh;else b.l++;delete b.done}return out}

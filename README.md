@@ -84,3 +84,8 @@ Dua pekerja binaan; kerja ambil 20 saat hingga 8 jam. Offline 50% (had 2 jam).
 ```sh
 npm test            # lot lama tidak berpindah, kilang berfungsi, jual beli
 ```
+
+## Gems (bayaran melalui QR)
+- Gem disimpan di server; hanya akaun dev boleh menambahnya (`supabase/gems.sql`).
+- Dev: ☰ → Gems → Developer panel: muat naik QR bank dan PayPal, tetapkan pek dan harga, sahkan bayaran, atau beri gem terus melalui email.
+- Pemain: ☰ → Gems → Buy, scan QR, transfer, taip nombor rujukan. Semak wang sebenar masuk sebelum tekan "Money received".

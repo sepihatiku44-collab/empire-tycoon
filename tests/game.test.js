@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={skipCost,skipBuild,hireBuilder,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={skipCost,finishNow,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   return ctx.g;
 }
 const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
@@ -130,20 +130,18 @@ test('two builders, and work takes effect only when its time is up', () => {
   assert.ok(g.buildTime(1e12) === 8 * 3600 && g.buildTime(1) === 20);
 });
 
-test('gems finish work early and hire one more builder, once', () => {
+test('finishing early and the third builder never touch the save', () => {
   const g = game(), S = g.S;
   S.cash = 1e6;
   const lot = g.PLOTS[1].find(p => g.vacant(p) && g.plotOpen(p) && g.fits('shop1', p));
   assert.ok(g.A.buy(lot.id, 'shop1'));
   S.b[lot.id].done = Date.now() + 901e3;
   assert.strictEqual(g.skipCost(lot.id), 4);
-  S.gems = 3;
-  assert.ok(!g.skipBuild(lot.id), 'not enough gems');
-  S.gems = 604;
-  assert.ok(g.skipBuild(lot.id));
+  g.finishNow(lot.id);
   assert.strictEqual(g.finishBuilds().length, 1);
-  assert.ok(g.hireBuilder() && !g.hireBuilder());
+  assert.strictEqual(g.builders(), 2);
+  g.WALLET.builder = true;
   assert.strictEqual(g.builders(), 3);
-  assert.strictEqual(S.gems, 0);
-  assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'gems never touch cash');
+  assert.ok(!('gems' in S), 'gems are not kept in the save');
+  assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
 });
