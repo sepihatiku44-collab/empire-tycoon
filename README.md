@@ -134,3 +134,8 @@ Aluminium: bahan untuk dron (plastik 2 + aluminium 1) dan kereta elektrik (bater
 Tingkat HQ 6-10: +5% setiap satu, $30B berganda, 2-10 jam. Bilik kawalan (Rocket HQ): baiki, tinjau, bina semula semua pulau sekali tekan. Koloni Marikh: perlu 3 modul stesen; 6 peringkat, barang + duit + masa, +4% setiap satu.
 
 Jualan gem ditutup: `SELLING = false` dalam src/shop.ts menyembunyikan pek, harga dan QR. Tukar ke `true` untuk membukanya semula.
+
+## Anti-hack
+Simpanan pemain yang sign in hanya boleh ditulis oleh edge function `save` (supabase/functions/save). Ia membandingkan simpanan baru dengan yang lama guna peraturan game sendiri (src/guard.ts, dibungkus oleh build.sh jadi rules.js) dan jam server. Kalau ditolak, game kembali ke simpanan terakhir yang sah. Leaderboard dan cukai guna kekayaan yang sudah disemak.
+PENTING: bila harga, pendapatan, bangunan atau pulau berubah, commit, kemudian tukar commit dalam index.ts dan deploy semula function `save`. Kalau tidak, server masih guna peraturan lama.
+SQL: guard.sql, kemudian guard_lock.sql. Had: tetamu (tak sign in) tidak dilindungi, dan pemain masih boleh mempercepat dalam had yang munasabah.

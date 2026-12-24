@@ -4,7 +4,7 @@
 const SELLING: boolean = false;
 const SHOP = (() => {
   const PAY = { bank: 'Bank QR', paypal: 'PayPal QR' };
-  const data: any = { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false, error: '' };
+  const data: any = { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false, error: '' };
   const draft: Record<string, string> = { ref: '', method: 'bank', gems: '', price: '', email: '', amount: '' };
   let busy = false, armed = 0;
   const must = (r: any) => { if (r.error) throw r.error; return r.data };
@@ -13,7 +13,7 @@ const SHOP = (() => {
   const redrawShop = () => { if (on('gems', 'pay', 'dev', 'menu', 'life')) render() };
   const bad = (e: any) => { sfx.no(); toast(e && e.message && e.code === 'P0001' ? e.message : 'That did not work. Check your connection.', 'bad') };
 
-  function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false }) }
+  function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false }) }
 
   async function wallet() {
     const c = db(); if (!c) return clear();
@@ -36,6 +36,7 @@ const SHOP = (() => {
       data.mine = must(await c.from('topups').select('id,gems,price,method,status').eq('user_id', me).order('id', { ascending: false }).limit(5));
       data.pending = WALLET.admin ? must(await c.rpc('admin_pending')) : [];
       data.flags = WALLET.admin ? must(await c.rpc('admin_flags')) : [];
+      data.refusals = WALLET.admin ? must(await c.rpc('admin_refusals')) || [] : [];
       if (SELLING) await Promise.all(Object.keys(PAY).map(picture));
       data.loaded = true; data.error = '';
     } catch (e) { data.error = 'Could not reach the shop. Close this and try again.' }
@@ -95,6 +96,7 @@ const SHOP = (() => {
     const packs = data.packs.map((p: any) => `<div class="row"><span class="n">💎</span><span>${p.gems} for ${esc(p.price)}</span><button class="b alt" data-a="packdel|${p.id}">Remove</button></div>`).join('');
     return { t: 'Developer', s: 'Only your account sees this', h: `${SELLING || data.pending.length ? `<h3 class="sec" style="margin-top:0">Payments to check</h3><p class="note">Check your bank or PayPal first. A reference number alone proves nothing.</p>${waiting}` : ''}
       <h3 class="sec">Flagged companies</h3>${data.flags.map((f: any) => `<div class="row"><span class="n">⚠️</span><span>${esc(f.email)}<br><small>Net worth ${fmt(+f.worth)}</small></span><button class="b alt" data-a="unflag|${f.user_id}">Allow back</button></div>`).join('') || '<p class="note">None. A company is flagged when its worth jumps further than play can explain.</p>'}
+      <h3 class="sec">Refused saves, last 7 days</h3>${data.refusals.map((f: any) => `<div class="row"><span class="n">🛡️</span><span>${esc(f.email)}<br><small>${esc(f.why)}</small></span><b class="num">×${f.times}</b></div>`).join('') || '<p class="note">None. The server refuses a save when money or buildings appear that play cannot explain.</p>'}
       ${SELLING ? `<h3 class="sec">Payment QR</h3>${qr}
       <h3 class="sec">Gem packs</h3>${packs}<div class="good">${field('gems', 'Gems', 'type="text" inputmode="numeric" maxlength="6"')}${field('price', 'Price, as players see it (for example RM 5)', 'type="text" maxlength="40"')}<p><button class="b" data-a="packadd">Add pack</button></p></div>` : ''}
       <h3 class="sec">Give gems</h3><div class="good">${field('email', 'Player email', 'type="email" autocomplete="off"')}${field('amount', 'Gems (a minus number takes back)', 'type="text" maxlength="7"')}<p><button class="b" data-a="give">Give gems</button></p></div>` };

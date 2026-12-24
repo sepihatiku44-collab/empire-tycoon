@@ -64,35 +64,34 @@ const CLOUD = (() => {
     } catch (e) { fail(e); setTimeout(() => { if (user === who && !ready && !clash) sync() }, 30000) }
   }
 
+  /* Nothing is written straight to the database. The server checks every save against the last one with the game's own
+     rules (src/guard.ts) and keeps it only if the company could really have grown that much. */
   async function write(force = false) {
     const d = local();
     if (!user || !ready || clash || busy || !d || !d.started) return;
     busy = true; last = Date.now();
-    const next = { user_id: user.id, saved: d.saved, data: JSON.stringify(d) }, m = mark();
+    const m = mark();
     try {
-      let other: any = null;
-      if (force) must(await table().upsert(next));
-      else {
-        /* only replace the row we last saw, so another device is never overwritten */
-        const hit = m ? must(await table().update(next).eq('user_id', user.id).eq('saved', m.saved).select('saved')) : [];
-        if (!hit.length) {
-          const c = await fetchRow();
-          if (c && parse(c) && c.saved !== next.saved) other = c;
-          else must(await table().upsert(next));
-        }
-      }
-      if (other) { clash = other; ready = false; ask() }
-      else { setMark(next.saved); if (S.set.share) publish().catch(() => {}); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
+      const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
+      if (error) throw error;
+      if (r.refused) refused(r);
+      else if (r.clash) { clash = r; ready = false; ask() }
+      else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
   }
+  /* the server did not believe this save: go back to the last one it accepted */
+  function refused(r: any) {
+    if (!r.data || !parse(r)) { ready = false; return say('The server could not accept this company.') }
+    try { sessionStorage.setItem('empire-tycoon-refused', r.refused) } catch {}
+    apply(r);
+  }
 
-  /* the public leaderboard row exists only while the player has switched it on */
+  /* the public leaderboard row exists only while the player has switched it on; the server writes it from the checked save */
   async function publish() {
     if (!user || !playing) return;
     if (!S.set.share) { must(await sb.from('players').delete().eq('user_id', user.id)); return }
-    const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-    must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+    save(); await write();
   }
 
   function newPassword() {
@@ -170,6 +169,7 @@ const CLOUD = (() => {
     });
   }
   start();
+  try { const why = sessionStorage.getItem('empire-tycoon-refused'); if (why) { sessionStorage.removeItem('empire-tycoon-refused'); setTimeout(() => toast(`Save not accepted (${why}). Back to your last checked save`, 'bad'), 2500) } } catch {}
 
   return {
     signIn,

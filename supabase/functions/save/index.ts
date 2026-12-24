@@ -1,7 +1,7 @@
 // The only way a company reaches the cloud. Checks each save against the last one with the game's own rules.
 // rules.js is built from src/ by build.sh; the import is pinned to a commit so what runs here never changes by itself.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { rules } from "https://cdn.jsdelivr.net/gh/sepihatiku44-collab/empire-tycoon@__COMMIT__/supabase/functions/save/rules.js";
+import { rules } from "https://cdn.jsdelivr.net/gh/sepihatiku44-collab/empire-tycoon@484cf022e8bed3891e5f02937181f9a50b1227a6/supabase/functions/save/rules.js";
 
 const guard = rules();
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });

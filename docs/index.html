@@ -5972,37 +5972,28 @@ const CLOUD = (() => {
                 sync(); }, 30000);
         }
     }
+    /* Nothing is written straight to the database. The server checks every save against the last one with the game's own
+       rules (src/guard.ts) and keeps it only if the company could really have grown that much. */
     async function write(force = false) {
         const d = local();
         if (!user || !ready || clash || busy || !d || !d.started)
             return;
         busy = true;
         last = Date.now();
-        const next = { user_id: user.id, saved: d.saved, data: JSON.stringify(d) }, m = mark();
+        const m = mark();
         try {
-            let other = null;
-            if (force)
-                must(await table().upsert(next));
-            else {
-                /* only replace the row we last saw, so another device is never overwritten */
-                const hit = m ? must(await table().update(next).eq('user_id', user.id).eq('saved', m.saved).select('saved')) : [];
-                if (!hit.length) {
-                    const c = await fetchRow();
-                    if (c && parse(c) && c.saved !== next.saved)
-                        other = c;
-                    else
-                        must(await table().upsert(next));
-                }
-            }
-            if (other) {
-                clash = other;
+            const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
+            if (error)
+                throw error;
+            if (r.refused)
+                refused(r);
+            else if (r.clash) {
+                clash = r;
                 ready = false;
                 ask();
             }
             else {
-                setMark(next.saved);
-                if (S.set.share)
-                    publish().catch(() => { });
+                setMark(d.saved);
                 say('Saved to cloud at ' + new Date().toLocaleTimeString());
             }
         }
@@ -6011,7 +6002,19 @@ const CLOUD = (() => {
         }
         busy = false;
     }
-    /* the public leaderboard row exists only while the player has switched it on */
+    /* the server did not believe this save: go back to the last one it accepted */
+    function refused(r) {
+        if (!r.data || !parse(r)) {
+            ready = false;
+            return say('The server could not accept this company.');
+        }
+        try {
+            sessionStorage.setItem('empire-tycoon-refused', r.refused);
+        }
+        catch { }
+        apply(r);
+    }
+    /* the public leaderboard row exists only while the player has switched it on; the server writes it from the checked save */
     async function publish() {
         if (!user || !playing)
             return;
@@ -6019,8 +6022,8 @@ const CLOUD = (() => {
             must(await sb.from('players').delete().eq('user_id', user.id));
             return;
         }
-        const city = S.set.shareCity ? { hq: S.hq, dist: S.dist, maps: S.maps, b: Object.fromEntries(Object.entries(S.b).map(([id, b]) => [id, [b.k, b.l]])) } : null;
-        must(await sb.from('players').upsert({ user_id: user.id, name: S.name.slice(0, 24) || 'Company', worth: Math.round(netWorth()), score: score(), city, updated_at: new Date().toISOString() }));
+        save();
+        await write();
     }
     function newPassword() {
         if (document.getElementById('cloudpw'))
@@ -6130,6 +6133,14 @@ const CLOUD = (() => {
         });
     }
     start();
+    try {
+        const why = sessionStorage.getItem('empire-tycoon-refused');
+        if (why) {
+            sessionStorage.removeItem('empire-tycoon-refused');
+            setTimeout(() => toast(`Save not accepted (${why}). Back to your last checked save`, 'bad'), 2500);
+        }
+    }
+    catch { }
     return {
         signIn,
         available: () => !!sb,
@@ -7881,7 +7892,7 @@ HOOKS.push(dt => {
 const SELLING = false;
 const SHOP = (() => {
     const PAY = { bank: 'Bank QR', paypal: 'PayPal QR' };
-    const data = { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false, error: '' };
+    const data = { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false, error: '' };
     const draft = { ref: '', method: 'bank', gems: '', price: '', email: '', amount: '' };
     let busy = false, armed = 0;
     const must = (r) => { if (r.error)
@@ -7891,7 +7902,7 @@ const SHOP = (() => {
     const redrawShop = () => { if (on('gems', 'pay', 'dev', 'menu', 'life'))
         render(); };
     const bad = (e) => { sfx.no(); toast(e && e.message && e.code === 'P0001' ? e.message : 'That did not work. Check your connection.', 'bad'); };
-    function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], qr: {}, loaded: false }); }
+    function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false }); }
     async function wallet() {
         const c = db();
         if (!c)
@@ -7921,6 +7932,7 @@ const SHOP = (() => {
             data.mine = must(await c.from('topups').select('id,gems,price,method,status').eq('user_id', me).order('id', { ascending: false }).limit(5));
             data.pending = WALLET.admin ? must(await c.rpc('admin_pending')) : [];
             data.flags = WALLET.admin ? must(await c.rpc('admin_flags')) : [];
+            data.refusals = WALLET.admin ? must(await c.rpc('admin_refusals')) || [] : [];
             if (SELLING)
                 await Promise.all(Object.keys(PAY).map(picture));
             data.loaded = true;
@@ -8004,6 +8016,7 @@ const SHOP = (() => {
         const packs = data.packs.map((p) => `<div class="row"><span class="n">💎</span><span>${p.gems} for ${esc(p.price)}</span><button class="b alt" data-a="packdel|${p.id}">Remove</button></div>`).join('');
         return { t: 'Developer', s: 'Only your account sees this', h: `${SELLING || data.pending.length ? `<h3 class="sec" style="margin-top:0">Payments to check</h3><p class="note">Check your bank or PayPal first. A reference number alone proves nothing.</p>${waiting}` : ''}
       <h3 class="sec">Flagged companies</h3>${data.flags.map((f) => `<div class="row"><span class="n">⚠️</span><span>${esc(f.email)}<br><small>Net worth ${fmt(+f.worth)}</small></span><button class="b alt" data-a="unflag|${f.user_id}">Allow back</button></div>`).join('') || '<p class="note">None. A company is flagged when its worth jumps further than play can explain.</p>'}
+      <h3 class="sec">Refused saves, last 7 days</h3>${data.refusals.map((f) => `<div class="row"><span class="n">🛡️</span><span>${esc(f.email)}<br><small>${esc(f.why)}</small></span><b class="num">×${f.times}</b></div>`).join('') || '<p class="note">None. The server refuses a save when money or buildings appear that play cannot explain.</p>'}
       ${SELLING ? `<h3 class="sec">Payment QR</h3>${qr}
       <h3 class="sec">Gem packs</h3>${packs}<div class="good">${field('gems', 'Gems', 'type="text" inputmode="numeric" maxlength="6"')}${field('price', 'Price, as players see it (for example RM 5)', 'type="text" maxlength="40"')}<p><button class="b" data-a="packadd">Add pack</button></p></div>` : ''}
       <h3 class="sec">Give gems</h3><div class="good">${field('email', 'Player email', 'type="email" autocomplete="off"')}${field('amount', 'Gems (a minus number takes back)', 'type="text" maxlength="7"')}<p><button class="b" data-a="give">Give gems</button></p></div>` };
