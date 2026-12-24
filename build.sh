@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 mkdir -p gen docs
 python3 tools/gen_models.py gen/meshes.js
 npx tsc
+# the same rules, as a module for the save guard on the server
+{ echo 'export function rules() {'; cat build/economy.js build/trade.js build/risk.js build/guard.js; echo 'return { check: GUARD.check, fresh };'; echo '}'; } > supabase/functions/save/rules.js
 { cat src/page.html
   for f in gen/meshes.js build/economy.js build/trade.js build/risk.js build/materials.js build/models.js build/smooth.js build/buildings.js build/flyers.js build/physics.js build/astra.js build/world.js build/cloud.js build/game.js build/extras.js build/sinks.js build/shop.js build/mayor.js build/calendar.js build/upgrades.js build/upkeep.js build/orbit.js build/globe.js build/disaster.js build/command.js; do echo '<script>'; cat $f; echo '</script>'; done
   echo '</body></html>'; } > docs/index.html

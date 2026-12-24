@@ -351,3 +351,22 @@ test('Rocket HQ floors, Mars stages and the command centre', () => {
   g.PLOTS[9].filter(p => p.zone === 'F' && p.size === 1).slice(0, 3).forEach(p => S.b[p.id] = { k: 'digcu', l: 1, v: 1e5 }); assert.strictEqual(g.surveyAll(), 3); assert.strictEqual(g.idleMines().length, 0);
   const p = g.PLOTS[1].find(p => p.zone === 'C' && p.size === 1); S.dis.lost = [{ id: p.id, k: 'shop1', l: 2, v: 1e4 }]; assert.strictEqual(g.rebuildAll().length, 1); assert.strictEqual(S.dis.lost.length, 0);
 });
+
+test('the server guard lets honest play through and turns cheats away', () => {
+  const ctx = vm.createContext({ Math, Date, JSON, console });
+  vm.runInContext(['economy', 'trade', 'risk', 'guard'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n') + '\nglobalThis.q={GUARD,fresh,PLOTS,fits,GOODS}', ctx);
+  const q = ctx.q, T = 1.8e12, copy = o => JSON.parse(JSON.stringify(o)), min = 6e4;
+  const base = copy(q.fresh()); base.started = true; base.t = 3000; base.cash = 1e6; const lots = q.PLOTS[1].filter(p => q.fits('shop1', p)).slice(0, 10); lots.forEach(p => base.b[p.id] = { k: 'shop1', l: 2, v: 12e3 });
+  const first = q.GUARD.check(null, copy(base), null, T); assert.strictEqual(first.why, ''); assert.ok(first.trusted);
+  const step = (f, dt = 60, gone = min) => { const n = copy(base); n.t += dt; f(n); return q.GUARD.check(copy(base), n, first.meta, T + gone).why };
+  assert.strictEqual(step(n => n.cash += 2000), ''); assert.strictEqual(step(n => { n.cash -= 5e5; delete n.b[lots[0].id] }), '', 'losing money is always fine');
+  const cheats = {
+    cash: n => n.cash += 1e8, trillion: n => n.cash = 1e13, 'free tower': n => { const p = q.PLOTS[1].find(p => q.fits('mall', p)); for (const p of q.PLOTS[1].filter(p => q.fits('mall', p))) n.b[p.id] = { k: 'mall', l: 5, v: 0 } },
+    'free levels': n => lots.forEach(p => n.b[p.id].l = 5) || (n.cash += 1e7), hq: n => n.hq = 4, islands: n => n.maps = [1, 2, 3, 4, 5], 'level 9': n => n.b[lots[0].id].l = 9, 'made-up building': n => n.b['1:0'] = { k: 'palace', l: 1, v: 1 },
+    'infinite cash': n => n.cash = null, stock: n => n.stock.jewel = 1e6, shares: n => n.port = { titan: { q: 9e9, cost: 0 } }, 'share price': n => n.mkt = { titan: [9e9] }, mars: n => { n.hq = 4; n.mars.st = 6 }, order: n => n.orders = [{ g: 'grain', m: 2, q: 1, pay: 1e12, left: 1, total: 20 }], research: n => n.rd = { brand: 99 }
+  };
+  for (const k in cheats) assert.notStrictEqual(step(cheats[k]), '', k);
+  assert.strictEqual(step(() => {}, 5000), 'time ran too fast'); 
+  let drip = copy(base), meta = first.meta, t = T; for (let i = 0; i < 60; i++) { t += min; const n = copy(drip); n.t += 60; n.cash += 1.5e5; const r = q.GUARD.check(copy(drip), n, meta, t); if (!r.why) { drip = n; meta = r.meta } } assert.ok(drip.cash < base.cash + 2e6, 'dripping money in does not work either: ' + drip.cash);
+  const rich = copy(base); rich.cash = 9e9; assert.strictEqual(q.GUARD.check(null, rich, null, T).trusted, false, 'a rich guest save is kept but not trusted');
+});

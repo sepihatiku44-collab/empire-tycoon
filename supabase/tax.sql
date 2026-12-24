@@ -43,7 +43,7 @@ returns json language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); a public.tax_accounts; given numeric := greatest(coalesce(donated, 0), 0); full_bill numeric; bill numeric;
 begin
   if me is null then raise exception 'Sign in first'; end if;
-  perform public.tax_see(me, tax_sync.worth);
+  perform public.tax_see(me, public.tax_worth(tax_sync.worth));
   select * into a from public.tax_accounts where user_id = me for update;
   if not a.adopted then  -- first time only: keep a bill the player already had before signing in
     update public.tax_accounts set adopted = true, gave = given,

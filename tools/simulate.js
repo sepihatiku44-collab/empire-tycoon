@@ -4,7 +4,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const ctx = vm.createContext({ console });
 if (process.env.HQ) ctx.HQ_TRY = process.env.HQ.split(',').map(Number);
 if (process.env.MAPC) ctx.MAP_TRY = process.env.MAPC.split(',').map(Number);
-vm.runInContext(['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(__dirname, '../build', f + '.js'), 'utf8')).join('\n').replace(/PAYBACK = \d+/, m => process.env.P ? 'PAYBACK = ' + process.env.P : m).replace(/\*\* \.25\) \*/, m => process.env.E ? '** ' + process.env.E + ') *' : m) + `
+vm.runInContext(['economy', 'trade', 'risk', ...(process.env.GUARD ? ['guard'] : [])].map(f => fs.readFileSync(path.join(__dirname, '../build', f + '.js'), 'utf8')).join('\n').replace(/PAYBACK = \d+/, m => process.env.P ? 'PAYBACK = ' + process.env.P : m).replace(/\*\* \.25\) \*/, m => process.env.E ? '** ' + process.env.E + ') *' : m) + `
 let T = 0; Date.now = () => T; let report = null;
 function away(sec) { const t = Math.min(sec, 7200); const v = (bizIncome() + logiIncome()) * t * .5; S.cash += v; S.earned += v; finishBuilds(); }
 const commercial = Object.keys(KINDS).filter(k => ['Commercial', 'Office'].includes(KINDS[k].cat));
@@ -32,15 +32,17 @@ function act() {
   }
 }
 function simulate(days) {
-  const reached = {}, log = [];
+  const reached = {}, log = []; let old = null, meta = null, worst = 0, no = 0; const copy = () => JSON.parse(JSON.stringify(S));
+  const watch = () => { if (typeof GUARD === 'undefined') return; const n = copy(), r = GUARD.check(old, n, meta, T); if (r.why) { if (no++ < 8) console.log('REFUSED', T / 864e5, r.why, fmt(GUARD.last.grew), fmt(GUARD.last.room)); return } if (old) worst = Math.max(worst, GUARD.last.grew / GUARD.last.room); old = n; meta = r.meta };
   for (let day = 1; day <= days; day++) {
     if (day > 1) { T += (86400 - 1500) * 1000; away(86400 - 1500); }
     /* daily gift and the three missions, roughly */
     taxStep(T); payTax(T); upkeepStep(CAL.day(T)); repairAll();
     const bonus = Math.max(2e4, bizIncome() * 1500); S.cash += bonus; S.earned += bonus;
-    for (let s = 0; s < 1500; s++) { T += 1000; tick(1, null); if (s % 600 === 0) { taxStep(T); payTax(T); } if (s % 5 === 0) act(); if (!reached[S.hq]) reached[S.hq] = day; }
+    watch(); for (let s = 0; s < 1500; s++) { if (s % 60 === 59) watch(); T += 1000; tick(1, null); if (s % 600 === 0) { taxStep(T); payTax(T); } if (s % 5 === 0) act(); if (!reached[S.hq]) reached[S.hq] = day; }
     if ([1, 3, 7, 14, 30, 60, 90].includes(day)) log.push([day, S.hq, netWorth(), bizIncome(), Object.keys(S.b).length]);
   }
+  if (typeof GUARD !== 'undefined') console.log('guard: refused', no, 'closest', worst.toFixed(2));
   return { reached, log };
 }
 if (typeof HQ_TRY !== 'undefined') HQ_TRY.forEach((c, i) => HQS[i + 1].cost = c);
