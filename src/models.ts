@@ -21,7 +21,7 @@ function meshData(name:string){if(unpacked[name])return unpacked[name];const m=M
  return unpacked[name]=out}
 
 class Geo{
- b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0;
+ b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0; walls:number[][]=[];
  constructor(){this.b={solid:[[],[],[],[]],glass:[[],[],[],[]],light:[[],[],[],[]],metal:[[],[],[],[]]};this.m=new THREE.Matrix4;this.st=[]}
  /** run f with every solid face given one surface texture */
  tex(type:number,f:(g:Geo)=>void){const was=this.surf;this.surf=type;f(this);this.surf=was;return this}
@@ -38,11 +38,13 @@ class Geo{
   const f=this.surf||SURF[col]||0;P.push(ax,ay,az,bx,by,bz,cx,cy,cz);for(let i=0;i<3;i++){N.push(nx,ny,nz);C.push(_c.r,_c.g,_c.b);S_.push(f)}return this}
  quad(a:P3,b:P3,c:P3,d:P3,col:string,m?:MatKey){return this.tri(a,b,c,col,m).tri(a,c,d,col,m)}
  /* box standing on y. t / tz shrink its top */
- box(x:number,y:number,z:number,w:number,h:number,d:number,col:string,o:{t?:number;tz?:number;m?:MatKey;top?:string;bot?:number}={}){const X=w/2,Z=d/2,T=X*(o.t??1),U=Z*(o.tz??o.t??1),Y=y+h,m=o.m;
+ box(x:number,y:number,z:number,w:number,h:number,d:number,col:string,o:{t?:number;tz?:number;m?:MatKey;top?:string;bot?:number}={}){if(h>=2&&w>=3&&d>=3)this.foot(x,y,z,w,d);const X=w/2,Z=d/2,T=X*(o.t??1),U=Z*(o.tz??o.t??1),Y=y+h,m=o.m;
   const a=[x-X,y,z-Z],b=[x+X,y,z-Z],c=[x+X,y,z+Z],e=[x-X,y,z+Z],A=[x-T,Y,z-U],B=[x+T,Y,z-U],C=[x+T,Y,z+U],E=[x-T,Y,z+U];
   this.quad(E,C,B,A,o.top||col,m).quad(e,c,C,E,col,m).quad(c,b,B,C,col,m).quad(b,a,A,B,col,m).quad(a,e,E,A,col,m);
   if(o.bot)this.quad(a,b,c,e,col,m);return this}
- cyl(x:number,y:number,z:number,r:number,R:number,h:number,col:string,o:{n?:number;m?:MatKey;f?:number;top?:string}={}){const n=o.n||12,m=o.m,f=o.f||0,k=(R,i,Y)=>[x+Math.cos(f+i/n*6.28319)*R,Y,z+Math.sin(f+i/n*6.28319)*R];
+ /* remember what stands on the ground, for its shadow and the paving around it */
+ foot(x:number,y:number,z:number,w:number,d:number){_v.set(x,y,z).applyMatrix4(this.m);if(_v.y>.6)return;const e=this.m.elements,W=Math.abs(e[0])*w+Math.abs(e[8])*d,D=Math.abs(e[2])*w+Math.abs(e[10])*d;this.walls.push([_v.x,_v.z,W,D])}
+ cyl(x:number,y:number,z:number,r:number,R:number,h:number,col:string,o:{n?:number;m?:MatKey;f?:number;top?:string}={}){if(h>=2&&R>=2)this.foot(x,y,z,r*1.8,r*1.8);const n=o.n||12,m=o.m,f=o.f||0,k=(R,i,Y)=>[x+Math.cos(f+i/n*6.28319)*R,Y,z+Math.sin(f+i/n*6.28319)*R];
   for(let i=0;i<n;i++){const a=k(r,i,y),b=k(r,i+1,y),c=k(R,i+1,y+h),d=k(R,i,y+h);
    if(R>.001)this.quad(d,c,b,a,col,m).tri([x,y+h,z],c,d,o.top||col,m);else this.tri([x,y+h,z],b,a,col,m)}return this}
  dome(x:number,y:number,z:number,r:number,h:number,col:string,o:{s?:number;n?:number;m?:MatKey}={}){const s=o.s||4;let R=r,Y=0;for(let i=1;i<=s;i++){const a=i/s*1.5708,r2=r*Math.cos(a),y2=h*Math.sin(a);this.cyl(x,y+Y,z,R,Math.max(r2,.0),y2-Y,col,{n:o.n||12,m:o.m});R=r2;Y=y2}return this}
@@ -59,12 +61,18 @@ class Geo{
   const was=this.surf;this.surf=SF.pane;for(let j=0;j<ny;j++){const Y=y+h*(j+.5)/ny,H=h/ny*fy/2;
    for(let i=0;i<nx;i++){const X=x-w/2+w*(i+.5)/nx,q=w/nx*fx/2,f=z+d/2+g,k=z-d/2-g;
     if(fc){const e=.09,a=f-.035,b=k+.035;this.quad([X-q-e,Y-H-e,a],[X+q+e,Y-H-e,a],[X+q+e,Y+H+e,a],[X-q-e,Y+H+e,a],fc).quad([X+q+e,Y-H-e,b],[X-q-e,Y-H-e,b],[X-q-e,Y+H+e,b],[X+q+e,Y+H+e,b],fc)}
+    if(fc){this.surf=was;const hi=HI();this.box(X,Y-H-.17,z+d/2+.11,q*2+.3,.13,.22,'#e8e4da',{bot:1}).box(X,Y-H-.17,z-d/2-.11,q*2+.3,.13,.22,'#e8e4da',{bot:1});
+     if(hi)this.box(X,Y+H+.07,z+d/2+.08,q*2+.24,.1,.16,fc,{bot:1}).box(X,Y+H+.07,z-d/2-.08,q*2+.24,.1,.16,fc,{bot:1});this.surf=SF.pane}
     this.quad([X-q,Y-H,f],[X+q,Y-H,f],[X+q,Y+H,f],[X-q,Y+H,f],cs[rnd()*cs.length|0],'glass');
     this.quad([X+q,Y-H,k],[X-q,Y-H,k],[X-q,Y+H,k],[X+q,Y+H,k],cs[rnd()*cs.length|0],'glass')}
    for(let i=0;i<nz;i++){const Z=z-d/2+d*(i+.5)/nz,q=d/nz*fx/2,f=x+w/2+g,k=x-w/2-g;
     if(fc){const e=.09,a=f-.035,b=k+.035;this.quad([a,Y-H-e,Z+q+e],[a,Y-H-e,Z-q-e],[a,Y+H+e,Z-q-e],[a,Y+H+e,Z+q+e],fc).quad([b,Y-H-e,Z-q-e],[b,Y-H-e,Z+q+e],[b,Y+H+e,Z+q+e],[b,Y+H+e,Z-q-e],fc)}
+    if(fc){this.surf=was;const hi=HI();this.box(x+w/2+.11,Y-H-.17,Z,.22,.13,q*2+.3,'#e8e4da',{bot:1}).box(x-w/2-.11,Y-H-.17,Z,.22,.13,q*2+.3,'#e8e4da',{bot:1});
+     if(hi)this.box(x+w/2+.08,Y+H+.07,Z,.16,.1,q*2+.24,fc,{bot:1}).box(x-w/2-.08,Y+H+.07,Z,.16,.1,q*2+.24,fc,{bot:1});this.surf=SF.pane}
     this.quad([f,Y-H,Z+q],[f,Y-H,Z-q],[f,Y+H,Z-q],[f,Y+H,Z+q],cs[rnd()*cs.length|0],'glass');
-    this.quad([k,Y-H,Z-q],[k,Y-H,Z+q],[k,Y+H,Z+q],[k,Y+H,Z-q],cs[rnd()*cs.length|0],'glass')}}this.surf=was;return this}
+    this.quad([k,Y-H,Z-q],[k,Y-H,Z+q],[k,Y+H,Z+q],[k,Y+H,Z-q],cs[rnd()*cs.length|0],'glass')}}this.surf=was;
+  /* a ledge over the top floor: only the rim, so roof details stay visible */
+  if(fc){const Y=y+h-.04;for(const q of[-1,1])this.box(x,Y,z+q*(d/2+.11),w+.44,.18,.22,'#e8e4da',{bot:1}).box(x+q*(w/2+.11),Y,z,.22,.18,d,'#e8e4da',{bot:1})}return this}
  geoms(){const o:Record<string,Geom3>={};for(const k in this.b){const[P,N,C,S_]=this.b[k];if(!P.length)continue;const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('surf',new THREE.Float32BufferAttribute(S_,1));o[k]=g}return o}
  mesh(cast=true,recv=true):Group3{const g=new THREE.Group,q=this.geoms();for(const k in q){const m=new THREE.Mesh(q[k],MAT[k]);m.castShadow=cast&&k!=='light';m.receiveShadow=recv&&(k==='solid'||k==='metal');g.add(m)}return g}}
 const free=o=>{o.traverse(c=>{if(c.geometry&&!c.geometry.keep)c.geometry.dispose();if(c.isInstancedMesh)c.dispose()});o.parent&&o.parent.remove(o)};
@@ -188,3 +196,21 @@ const works=(col,roof,good,chim?:number)=>(g,l)=>{const h=3.4+l*.35;g.box(0,0,0,
 const plant=(col,roof,good)=>(g,l)=>{const h=5+l*.6;g.box(0,0,0,30,.1,30,'#bdb9ab').box(-3,0,-4,21,h,15,col).win(-3,1.2,-4,21,h-1.8,15,9,2,6);saw(g,-3,h,-4,21,15,5,roof);for(let i=0;i<Math.min(4,1+l);i++)chimney(g,11.5,-11+i*3.6,h+4+l*.5);for(let i=0;i<3;i++)g.box(-9+i*6,0,3.6,3.4,3,.2,'#46555c');for(let i=0;i<Math.min(8,2+l*1.5|0);i++){const x=-11.5+(i%4)*3.6,z=8+Math.floor(i/4)*4;if(good==='car')g.box(x,.45,z,2.6,.8,1.5,pick(CCOL,i)).box(x-.2,1.25,z,1.4,.65,1.4,'#8fd0e6').box(x-.8,.1,z,.55,.55,1.7,'#22282b').box(x+.8,.1,z,.55,.55,1.7,'#22282b');else goodsStack(g,x-1,z,6,GOODS[good].c)}g.cyl(11,0,7,2.4,2.4,4+l*.4,'#dce4e2',{n:14}).cyl(11,4+l*.4,7,2.5,0,1.2,'#8b979a',{n:14})};
 Object.assign(B,{foodp:works('#eee6d4','#3fa765','food'),furnw:works('#d39a6a','#8b5f3d','furn'),glassw:works('#cfe3e8','#2aa6a0','glass',1),mill:works('#9aa5a6','#6d5140','steel',1),refin:works('#e9e4d8','#d9447a','plastic',1),
  machf:plant('#e8c9a0','#e2542c','mach'),elecf:plant('#dbe6ea','#2f86d6','elec'),carf:plant('#d8d4ea','#8a56c9','car')});
+
+/* what surrounds a building on its lot: paving and a path for shops and offices, a fence for industry */
+function lotDetails(g:Geo,cat:string,size:number,seed:number){const half=size/2-.45,walls=g.walls.slice();if(!walls.length)return;
+ const x0=Math.max(-half,Math.min(...walls.map(w=>w[0]-w[2]/2))-1.1),x1=Math.min(half,Math.max(...walls.map(w=>w[0]+w[2]/2))+1.1),
+  z0=Math.max(-half,Math.min(...walls.map(w=>w[1]-w[3]/2))-1.1),z1=Math.min(half,Math.max(...walls.map(w=>w[1]+w[3]/2))+1.1);
+ const clear=(x:number,z:number)=>!walls.some(w=>Math.abs(x-w[0])<w[2]/2+.9&&Math.abs(z-w[1])<w[3]/2+.9);
+ if(cat==='Commercial'||cat==='Office'){
+  g.tex(SF.paving,g=>{g.box((x0+x1)/2,0,(z0+z1)/2,x1-x0,.045,z1-z0,'#d9d3c6');if(half-z1>.3)g.box(0,0,(z1+half)/2,2.6,.05,half-z1+.2,'#efe3c4')});
+  /* parking bays beside the building, where the lot has room */
+  if(half-x1>3.2){const w=Math.min(4,half-x1-.3),x=x1+.2+w/2;g.tex(SF.asphalt,g=>g.box(x,0,0,w,.05,size*.55,'#565c60'));for(let i=0;i<=4;i++)g.box(x,.055,-size*.26+i*size*.13,w-.5,.01,.12,'#e8e6de')}
+  /* a low clipped hedge round the lot, open at the front */
+  const n=Math.round(half*2/1.6),step=half*2/n;for(let i=0;i<n;i++){const t=-half+step*(i+.5);for(const[x,z,along]of[[-half,t,0],[half,t,0],[t,-half,1],[t,half,1]])
+   if(clear(x,z)&&!(z===half&&Math.abs(x)<2.2))g.box(x,0,z,along?step:.34,.36,along?.34:step,(i+seed)&1?'#3d8a45':'#418f49',{t:along?1:.8,tz:along?.8:1})}}
+ else if(cat==='Industry'){for(let t=-half;t<=half+.01;t+=2.4)for(const[x,z]of[[-half,t],[half,t],[t,-half],[t,half]])if(clear(x,z)&&!(z===half&&Math.abs(x)<2.6))
+   {g.box(x,0,z,.2,.9,.2,'#7d8b8f');if(z===t){if(t+2.4<=half+.01)g.box(x,.55,z+1.2,.07,.1,2.4,'#9aa5a6')}else if(t+2.4<=half+.01&&!(z===half&&Math.abs(x+1.2)<3.6))g.box(x+1.2,.55,z,2.4,.1,.07,'#9aa5a6')}}
+}
+/* soft darkening where walls meet the ground */
+function contactShade(o:Group3,g:Geo){for(const[x,z,w,d]of g.walls){const s=blob(w,d);s.scale.set(w*1.6+1,1,d*1.6+1);s.position.set(x,.07,z);o.add(s)}}
