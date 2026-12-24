@@ -119,3 +119,8 @@ Hanya paparan, tak sentuh duit. Badan tegar (serpihan, syiling), habuk dan asap 
 
 ## Glob dan lanun (src/globe.ts, src/trade.ts)
 Butang Map membuka glob: 8 pulau, laluan kapal, penghantaran sebenar. Lanun menahan 30% penghantaran tanpa pengimbas (dua yang pertama selamat); 14% / 5% / 0% dengan pengimbas tahap 1-3. Pilihan: tebusan 25%, lawan (35% + 15% setiap tahap), atau biar (hilang separuh).
+
+## Sumber, satelit dan bencana (src/risk.ts, src/disaster.ts)
+Copper Ridge, Lithium Flats dan Deepwater Field (6 pelantar di laut). Lombong perlu tinjauan (4% nilai, 1 minit); deposit tahan lebih kurang 40 minit mengikut gred. Bateri = litium + tembaga; kereta elektrik = bateri + keluli + kaca.
+ASTRA: 6 jenis satelit (3 setiap satu) dan pusat penyelidikan dengan 6 naik taraf.
+Bencana setiap 10-15 minit bermain (gempa, taufan, kebakaran), amaran 60 saat, tidak berlaku semasa offline atau bawah 6 bangunan. Maksimum 3 bangunan dan kira-kira 10% nilai pulau. Insurans 24 jam bayar balik 70%; bina semula 85% nilai.

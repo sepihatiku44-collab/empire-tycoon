@@ -312,3 +312,50 @@ const HQ: ((g: Geo) => void)[] = [
   g.at(-11.5,1,0,0,g=>{for(const x of[-1.6,1.6])for(const z of[-1.6,1.6])g.box(x,0,z,.45,64,.45,'#d1462b');for(let i=0;i<16;i++){g.box(0,i*4,0,3.6,.3,3.6,'#d1462b');if(i%2)g.box(0,i*4+.3,0,.5,.5,.5,'#ffb03a',{m:'light'})}for(const h of[18,36,54])g.box(4,h,0,6,1.5,1.6,'#f4f1e8').box(4,h+.4,.85,5,.7,.06,'#7fe3ff',{m:'light'});g.box(0,64,0,.8,.8,.8,'#ff5a4a',{m:'light'})});
   for(const[x,z]of[[-13,-13],[13,-13],[13,13],[-13,13]]){P.pine(g,x,z,1.1);P.bush(g,x*.93,z*1.1)}},
 ];
+
+/* ---------- mines and rigs ---------- */
+/** A tracked excavator, facing +x. */
+const digger = (g: Geo, x: number, y: number, z: number, ry: number, s = 1) => g.at(x, y, z, ry, g => {
+  for (const q of [-.75, .75]) g.box(0, 0, q, 2.7, .55, .5, '#2b2f31'); g.box(0, .55, 0, 1, .25, 1, '#3a4043').box(-.3, .8, 0, 2.1, .95, 1.7, '#d09a2a').box(-1.1, .85, 0, .5, .8, 1.5, '#4a5053').box(.45, .8, -.45, .95, 1.4, .75, '#d09a2a', { t: .85 }).box(.6, 1.25, -.45, .8, .75, .78, '#a9c4cc', { m: 'glass' });
+  strut(g, [.6, 1.3, .3], [2.7, 3, .3], .32, '#d09a2a'); strut(g, [2.7, 3, .3], [3.8, 1.2, .3], .25, '#d09a2a'); g.box(3.7, .5, .3, .7, .75, .9, '#4a5053', { t: .7, bot: 1 });
+}, s);
+Object.assign(B, {
+  /* open pit: benches cut down through coloured rock, with a digger and a truck at work */
+  digcu(g: Geo, l: number, s: number) {
+    g.box(0, 0, 0, 14, .12, 14, '#9a7f5e'); const n = 3 + (l > 2 ? 1 : 0), rock = ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'];
+    for (let i = 0; i < n; i++) { const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1); for (const q of [-1, 1]) g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, rock[i]) }
+    g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, '#6a4d3c').cyl(-3, .1, -3, 1.1, 0, .9, '#b8693d', { n: 9 }); digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
+    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++) g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? '#b8693d' : '#8c6a50', { n: 10 });
+    g.add('boxtruck', 5.6, .1, 2.6, 0, .72); if (l > 1) { strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a'); g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, '#b8693d', { n: 9 }) }
+    if (l > 3) block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
+  },
+  /* brine ponds that pale as they dry, a wellhead and piles of salt */
+  digli(g: Geo, l: number, s: number) {
+    g.box(0, 0, 0, 14, .12, 14, '#d8d2bd'); const col = ['#3f8f96', '#5fa9a6', '#8fc3b4', '#c9d6bf'], n = Math.min(6, 2 + l);
+    for (let i = 0; i < n; i++) { const x = -4.3 + (i % 3) * 4.1, z = -4.3 + Math.floor(i / 3) * 4.4; g.box(x, .1, z, 3.8, .35, 4, '#bfb79f').box(x, .44, z, 3.3, .04, 3.5, col[(i + s) % 4], { m: 'metal' }) }
+    for (let i = 0; i < Math.min(4, l); i++) g.cyl(-5.2 + i * 2.1, .1, 5, .95, 0, 1.2, '#f0eee6', { n: 10 });
+    digger(g, 3.8, .12, 4.6, 2.9, .72); g.cyl(5.6, .1, 1.2, .22, .22, 2.6, '#8c9497', { n: 8 }).box(5.6, 2.2, 1.2, 1.2, .2, .2, '#8c9497'); if (l > 2) g.cyl(5.4, .1, -1.6, 1, 1, 2.6, '#cfd3d0', { n: 16 }).cyl(5.4, 2.7, -1.6, 1.05, .2, .4, '#9aa1a3', { n: 16 });
+  },
+  /* offshore platform: braced legs in the sea, two decks, derrick, crane, quarters, helipad and flare */
+  rig(g: Geo, l: number) {
+    g.sea = true; const D = 7, red = '#a8482f', deck = '#8f989a';
+    for (const x of [-9, 9]) for (const z of [-9, 9]) g.cyl(x, -6, z, 1.1, 1, D + 6, '#c79a2e', { n: 14 }).cyl(x, -2, z, 1.35, 1.35, 1, '#6b4630', { n: 14 });
+    for (const q of [-9, 9]) for (const [a, b] of [[-9, 9], [9, -9]]) { strut(g, [a, -1, q], [b, D - .5, q], .45, '#c79a2e'); strut(g, [q, -1, a], [q, D - .5, b], .45, '#c79a2e') }
+    g.box(0, D, 0, 24, .8, 24, deck, { bot: 1 }).box(0, D + .8, 0, 24.2, .1, 24.2, '#5d6668'); for (const q of [-12, 12]) g.box(q, D + 1.7, 0, .1, .1, 24, '#c79a2e').box(0, D + 1.7, q, 24, .1, .1, '#c79a2e'); for (let i = 0; i <= 8; i++) for (const q of [-12, 12]) g.box(-12 + i * 3, D + .9, q, .1, .9, .1, '#c79a2e').box(q, D + .9, -12 + i * 3, .1, .9, .1, '#c79a2e');
+    lattice(g, 1, D + .9, -1, 18 + l * 2, 6, 1.6, 3.4, red, .32, .14); g.box(1, D + 18.6 + l * 2, -1, 2, .8, 2, '#4d565a').cyl(1, -6, -1, .3, .3, D + 10, '#4d565a', { n: 8 }).box(1, D + 19.6 + l * 2, -1, .4, .4, .4, '#ff5a4a', { m: 'light' });
+    block(g, [-8, D + .9, -6.5, 6, 9], 3, 2.1, '#d3d6d2', SF.clad, () => ({ bay: 1.6, sill: .8, head: .5, pier: .8, frame: '#2b3134' }));
+    g.cyl(-8, D + 7.4, -6.5, 5, 5, .4, '#4f585b', { n: 8 }).cyl(-8, D + 7.82, -6.5, 3.4, 3.4, .03, '#d9d9d2', { n: 24 }).cyl(-8, D + 7.86, -6.5, 3, 3, .03, '#4f585b', { n: 24 }).box(-8.8, D + 7.9, -6.5, .4, .03, 2.4, '#d9d9d2').box(-7.2, D + 7.9, -6.5, .4, .03, 2.4, '#d9d9d2').box(-8, D + 7.9, -6.5, 1.4, .03, .4, '#d9d9d2');
+    for (let i = 0; i < Math.min(4, 1 + l); i++) g.cyl(-7.6 + i * 3.4, D + .9, 7.6, 1.35, 1.35, 3 + l * .2, '#dfe2df', { n: 18 }).cyl(-7.6 + i * 3.4, D + 3.9 + l * .2, 7.6, 1.4, .3, .5, '#9aa1a3', { n: 18 });
+    for (const z of [2.6, 3.4]) strut(g, [-8, D + 1.7, z], [8, D + 1.7, z], .28, '#5b7d3f'); g.cyl(8.6, D + .9, 7, .7, .6, 5, '#c79a2e', { n: 12 }); strut(g, [8.6, D + 5.7, 7], [17, D + 12, 11], .45, '#c79a2e'); strut(g, [8.6, D + 8.4, 7], [17, D + 12, 11], .1, '#4d565a'); g.box(8.6, D + 5.6, 7, 1.8, 1.4, 1.8, '#d3d6d2').box(17, D + 6, 11, .06, 6, .06, '#2b2f31');
+    strut(g, [11, D + 1, -10], [20, D + 8, -17], .5, '#7d8486'); strut(g, [11, D + 2.6, -10], [20, D + 8, -17], .16, '#7d8486'); g.cyl(20, D + 8, -17, .35, 0, 2.6, '#ff9a3a', { n: 8, m: 'light' }); _v.set(20, D + 10.4, -17).applyMatrix4(g.m); g.vents.push([_v.x, _v.y, _v.z]); g.box(9, D + .9, -5, 4, 2.6, 5, '#8f989a').box(9, D + .9, -1, 3, 1.8, 1.6, '#5b7d3f');
+  },
+  battw(g: Geo, l: number) {
+    const h = 4 + l * .4; g.box(0, 0, 0, 13.6, .1, 13.6, '#bdb9ab'); block(g, [-1.4, .1, -2, 9.6, 7.8], 1, h, '#c9cecc', SF.clad, (_, s) => ({ bay: 1.9, sill: h - 1.7, head: .6, pier: .4 })); g.box(-1.4, h - .1, -2, 9.9, .35, 8.1, '#3f6b57', { bot: 1 }); P.roof(g, -1.4, h + .25, -2, 9.8, 8, l, '#c9cecc'); for (const x of [-4, .6]) shutter(g, x, .1, 1.98, 2.3, 2.3);
+    for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++) g.cyl(5.2, .1, -5 + i * 2.6, 1, 1, 3.4 + l * .3, '#dfe2df', { n: 16 }).cyl(5.2, 3.5 + l * .3, -5 + i * 2.6, 1.05, .3, .45, '#9aa1a3', { n: 16 }); goodsStack(g, -5, 4.7, Math.min(9, 2 + l), '#3f7a5c'); g.add('boxtruck', 3.4, .1, 4.3, 0, .78);
+  },
+  evf(g: Geo, l: number) {
+    const h = 5.4 + l * .5; g.box(0, 0, 0, 30, .1, 30, '#bdb9ab'); block(g, [-3, .1, -5, 22, 15], 1, h, '#d2d5d2', SF.clad, (_, s) => ({ bay: 2.2, sill: h - 2.3, head: .8, pier: .35 })); g.box(-3, h, -5, 22.4, .4, 15.4, '#5a6062', { bot: 1 }); P.roof(g, -3, h + .4, -5, 22.2, 15.2, l, '#d2d5d2'); curtain(g, -9, .1, 3.4, 9, 3, 4.4, '#4f6872', { ch: 2.2, cw: 1.2, fins: 1 }); g.box(-9, 4.5, 3.4, 9.6, .3, 3.6, '#5a6062', { bot: 1 }); signboard(g, -9, 4.9, 4.6, 5, .9, '#24506e', l + 2);
+    for (const x of [1, 5.4]) shutter(g, x, .1, 2.6, 3.4, 3.2); for (let i = 0; i < 4 + l; i++) for (let j = 0; j < 2; j++) g.quad([-13 + i * 2.2, h + .6, -4 - j * 4], [-11.2 + i * 2.2, h + .6, -4 - j * 4], [-11.2 + i * 2.2, h + 1.5, -6.4 - j * 4], [-13 + i * 2.2, h + 1.5, -6.4 - j * 4], '#1f2f45', 'metal');
+    for (let i = 0; i < Math.min(10, 3 + l * 1.5 | 0); i++) { const x = -11 + (i % 5) * 4, z = 8.6 + Math.floor(i / 5) * 4; g.add('sedan', x, .1, z, 1.5708, .78, pick(CCOL, i)); g.box(x + 1.9, .1, z, .3, 1.3, .3, '#e6e8e5').box(x + 1.9, 1, z + .16, .2, .2, .04, '#59d98a', { m: 'light' }) }
+  },
+});

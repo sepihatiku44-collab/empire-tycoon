@@ -2,11 +2,14 @@
 const GOODS:Record<string,{n:string;p:number;c:string;export?:boolean}>={
  grain:{n:'Grain',p:60,c:'#e3b93c'},wood:{n:'Timber',p:70,c:'#9a6a3c'},sand:{n:'Sand',p:50,c:'#d9c592'},iron:{n:'Iron ore',p:90,c:'#8d6a62'},oil:{n:'Crude oil',p:110,c:'#2f3b40'},
  food:{n:'Packaged food',p:320,c:'#6cc04a'},furn:{n:'Furniture',p:400,c:'#c0703a'},glass:{n:'Glass',p:280,c:'#7cc7e0'},steel:{n:'Steel',p:450,c:'#8b979a'},plastic:{n:'Plastic',p:520,c:'#d9447a'},
- mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9',export:true},drone:{n:'Drones',p:5000,c:'#1c6e8c',export:true},fuel:{n:'Fuel and gas',p:1200,c:'#f2782a'}};
+ mach:{n:'Machines',p:5000,c:'#e2542c'},elec:{n:'Electronics',p:6000,c:'#2f86d6'},car:{n:'Cars',p:10000,c:'#8a56c9',export:true},drone:{n:'Drones',p:5000,c:'#1c6e8c',export:true},fuel:{n:'Fuel and gas',p:1200,c:'#f2782a'},
+ copper:{n:'Copper ore',p:130,c:'#b8693d'},lithium:{n:'Lithium',p:180,c:'#a9c7c4'},batt:{n:'Batteries',p:1500,c:'#4c9f70'},ev:{n:'Electric cars',p:16000,c:'#3c7fc0',export:true}};
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS:Record<number,Record<string,number>>={
  1:{food:1.2,furn:1.1},2:{drone:1.1,fuel:1.35,iron:.8,steel:.75,furn:1.35,food:1.3},3:{drone:1.35,food:1.4,furn:1.45,elec:1.35,car:1.25},4:{drone:1.2,fuel:1.25,oil:1.3,grain:1.25,mach:1.35,car:1.35},
- 5:{drone:1.5,grain:.9,glass:1.35,elec:1.6,car:1.55},6:{drone:1.15,wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{drone:1.1,fuel:1.3,iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{fuel:.8,oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3}};
+ 5:{drone:1.5,grain:.9,glass:1.35,elec:1.6,car:1.55},6:{drone:1.15,wood:.65,grain:.7,glass:1.25,steel:1.35,mach:1.3},7:{drone:1.1,fuel:1.3,iron:.65,sand:.7,wood:1.35,food:1.5,plastic:1.25},8:{fuel:.8,oil:.65,plastic:.75,sand:.75,food:1.5,glass:1.45,steel:1.3},
+ 9:{copper:.65,food:1.5,mach:1.4,fuel:1.35},10:{lithium:.65,food:1.6,glass:1.3,mach:1.4},11:{oil:.6,food:1.7,steel:1.45,mach:1.5}};
+for(const[m,w]of Object.entries({2:{copper:1.25,batt:1.1},3:{ev:1.45,batt:1.2},4:{copper:1.3,lithium:1.3,ev:1.3},5:{ev:1.6,batt:1.45,lithium:1.35}}))Object.assign(WANTS[+m],w);
 const SHIP_SLOTS=3;
 const bigM=()=>Math.max(...S.maps.map(m=>MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
@@ -46,13 +49,16 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
   for(const id of ids){const b=S.b[id],K=KINDS[b.k],out=K.out;
    let q=factoryRate(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*boostOf(b)*(b.promo>S.t?2:1)*dt;
    q=Math.min(q,Math.max(0,cap-have(out)));let state=q>0?'Running':'Storage full';
+   /* mines work only a surveyed deposit */
+   if(K.dig){q*=1+.15*orbLv('drill');const left=b.dep?b.dep.left:0;if(left<=0){factoryState[id]=b.sv?'Surveying':b.dep?'Deposit is empty: survey again':'Needs a survey';continue}q=Math.min(q,left)}
+   else if(K.out==='batt'||K.out==='ev')q*=1+.15*orbLv('cell');
    for(const g in K.in||{}){const need=q*K.in[g];
     if(S.autoBuy[g]&&have(g)<need){const extra=Math.min(need-have(g),S.cash/(GOODS[g].p*1.25));if(extra>0){S.cash-=extra*GOODS[g].p*1.25;S.stock[g]=have(g)+extra}}
     if(have(g)<need-1e-9){q=Math.min(q,have(g)/K.in[g]);state='Waiting for '+GOODS[g].n.toLowerCase()}}
    const cost=unitCost(b.k);if(q*cost>S.cash+1e-9){q=Math.max(0,S.cash)/cost;state='Stopped: not enough cash'}
    S.cash=Math.max(0,S.cash-q*cost);
    for(const g in K.in||{})S.stock[g]=Math.max(0,have(g)-q*K.in[g]);
-   S.stock[out]=have(out)+q;factoryState[id]=state;
+   S.stock[out]=have(out)+q;factoryState[id]=state;if(K.dig&&b.dep)b.dep.left=Math.max(0,b.dep.left-q);
    /* the local dealer takes anything above half the storage, at a lower price */
    for(const g of [out,...Object.keys(K.in||{})])if(S.autoSell[g]&&have(g)>cap/2){soldGoods(g,have(g)-cap/2,(have(g)-cap/2)*GOODS[g].p*.75);S.stock[g]=cap/2}}}
  const keep=Math.exp(-dt/900);for(const k in S.press)S.press[k]*=keep}
@@ -60,7 +66,8 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
 const SCANS=[{n:'No scanner',cost:0,risk:.3},{n:'Satellite scanner',cost:1e5,risk:.14},{n:'Twin satellite scanners',cost:5e6,risk:.05},{n:'Full ocean watch',cost:5e8,risk:0}];
 const RAID_TIME=60;
 /* the first two shipments of a new company always get through */
-const raidRisk=(luck:number)=>S.sea.safe<2?(S.sea.safe++,false):luck<SCANS[S.sea.scan].risk;
+const raidRisk=(luck:number)=>S.sea.safe<2?(S.sea.safe++,false):luck<seaRisk();
+const seaRisk=(lvl=S.sea.scan)=>SCANS[lvl].risk*(1-.2*(S.space.sats.sea||0));
 const raidOrder=()=>S.orders.find(o=>o.held);
 const fightOdds=()=>.35+.15*S.sea.scan;
 /* 'pay' the ransom, 'fight', or 'ignore' them: half the cargo goes */
@@ -74,7 +81,7 @@ function endRaid(how:string,luck=Math.random()){const r=S.sea.raid;if(!r)return 
  if(o)delete o.held;S.sea.lost+=lost;return{how,won,lost,kind:r.kind}}
 /* the company's own cargo ships are watched too: now and then one is stopped on the open sea */
 function stepSea(luck=Math.random()){const s=S.sea,fleet=units.filter(u=>u.mode==='ship');if(s.raid){return S.t>s.raid.end?endRaid('ignore'):null}
- if(!fleet.length||S.t<s.next)return null;const first=!s.next;s.next=S.t+240+luck*180;if(first||luck>=SCANS[s.scan].risk*1.6)return null;
+ if(!fleet.length||S.t<s.next)return null;const first=!s.next;s.next=S.t+240+luck*180;if(first||luck>=seaRisk()*1.6)return null;
  const u=fleet[Math.floor(luck*997)%fleet.length],v=payOf(SHIPS[u.k],'ship');s.raid={kind:'fleet',key:u.key,end:S.t+RAID_TIME,ransom:Math.ceil(v),loss:Math.ceil(v*2.5)};return null}
 function buyScan(){const n=SCANS[S.sea.scan+1];if(!n||!pay(n.cost))return false;S.sea.scan++;return true}
 /* shipments on their way; returns the ones that have just been paid */

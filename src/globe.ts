@@ -1,6 +1,6 @@
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
 /* where each island lies: latitude, longitude in degrees */
-const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66] };
+const WHERE: Record<number, [number, number]> = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22] };
 const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -13,14 +13,14 @@ const n2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m: number) {
   const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : 1.25;
-  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
+  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25;
+  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) {
     const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
     const inland = Math.max(0, 1 - k), hill = n2(x * 2.6 + m * 7, z * 2.6) * .65 + n2(x * 6 + 3, z * 6 + m) * .35, ridge = Math.pow(Math.max(0, hill - .25), 1.3);
     const h = k >= 1 ? -.06 * (k - 1) / .12 - .004 : Math.min(.05, inland * .34) + ridge * peak * Math.min(1, inland * 2.4) * 2;
     const a = r / GR, v = new THREE.Vector3(Math.cos(t) * Math.sin(a), Math.cos(a), Math.sin(t) * Math.sin(a)).multiplyScalar(GR + h).applyQuaternion(q); P1.push(v.x, v.y, v.z);
-    const speck = .86 + .28 * n2(x * 14, z * 14 + m); c.copy(sand).lerp(grass, Math.min(1, Math.max(0, (inland - .09) * 14))); if (h > .16) c.lerp(rock, Math.min(1, (h - .16) * 9)); if (m === 7 && h > .4) c.lerp(snow, Math.min(1, (h - .4) * 9)); if (m === 8) c.lerp(sand, .65); C1.push(c.r * speck, c.g * speck, c.b * speck);
+    const speck = .86 + .28 * n2(x * 14, z * 14 + m); c.copy(sand).lerp(grass, Math.min(1, Math.max(0, (inland - .09) * 14))); if (h > .16) c.lerp(rock, Math.min(1, (h - .16) * 9)); if (m === 7 && h > .4) c.lerp(snow, Math.min(1, (h - .4) * 9)); if (m === 8 || m === 10) c.lerp(sand, .65); if (m === 9) c.lerp(rock, .3); C1.push(c.r * speck, c.g * speck, c.b * speck);
     if (i < N && j < K) { const e = i * (K + 1) + j, f = e + K + 1; I.push(e, e + 1, f, e + 1, f + 1, f) }
   }
   const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(P1, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C1, 3)); g.setIndex(I); g.computeVertexNormals();
@@ -35,6 +35,9 @@ function islandMesh(m: number) {
   if (m === 6) { wood(42, 3, 27, 2.3); put(-2, 3, g => B.timber(g, 3, 0)) }
   if (m === 7) { put(12, 14, g => B.mine(g, 4, 0), .9); put(-14, 13, g => B.mine(g, 3, 0), .8); for (let i = 0; i < 16; i++) { const a = i * .39; P.pine(w, Math.cos(a) * 25, Math.sin(a) * 25, 2) } }
   if (m === 8) { put(-9, 0, g => B.well(g, 5, 0)); put(10, -6, g => B.well(g, 3, 0)); put(5, 13, g => { lattice(g, 0, 0, 0, 16, 5, 1.4, 4, '#4d565a', .4, .2) }); for (let i = 0; i < 6; i++) w.add('palm', Math.cos(i * 1.05) * 24, 0, Math.sin(i * 1.05) * 24, i, 2) }
+  if (m === 9) { put(-9, -2, g => B.digcu(g, 5, 0)); put(10, 6, g => B.digcu(g, 3, 1)); put(2, -16, g => B.digcu(g, 2, 1)); wood(7, 22, 27) }
+  if (m === 10) { put(-9, 0, g => B.digli(g, 5, 0)); put(8, 4, g => B.digli(g, 4, 1)); put(0, -16, g => B.digli(g, 3, 1)); put(1, 17, g => B.digli(g, 3, 2)) }
+  if (m === 11) { put(0, 0, g => B.ware(g, 3, 1)); wood(6, 8, 13, 1.4); for (const [x, z] of [[-34, -30], [6, -44], [42, -24]]) put(x, z, g => B.rig(g, 3, 1), .8) }
   const s = w.mesh(false, false); s.scale.setScalar(.031); s.position.copy(up).multiplyScalar(GR + .035); s.quaternion.copy(q); o.add(s);
   return o;
 }
@@ -72,7 +75,7 @@ function globeBuild() {
   GL.cam = new THREE.PerspectiveCamera(32, 1, .5, 400);
   GL.sun = new THREE.DirectionalLight('#fff0d8', 3); sc.add(GL.sun, GL.sun.target, new THREE.HemisphereLight('#cfe2ff', '#6f7f8c', 1.15));
   const isles = Object.keys(WHERE).map(m => { const v = onGlobe(+m); return new THREE.Vector4(v.x, v.y, v.z, 1.5) }), sunDir = GL.sunDir = { value: new THREE.Vector3(1, 1, 1) };
-  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[8];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<8;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m };
+  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[11];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<11;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m };
   sphere(GR, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);
     float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);
     vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),smoothstep(.05,-.28,near)*.5);
@@ -172,7 +175,7 @@ function raidCard() {
     <div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${S.maps.includes(+i) ? '' : '🔒 '}${MAPS[i].n}</button>`).join('')}</div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
-    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(s.risk * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(next.risk * 100)}%`) : ''}</div>
+    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${m === S.map ? `<h3 class="sec">Island plan</h3>${miniKey()}${jumpChips()}` : ''}${m === 1 && S.map === 1 ? districtList() : ''}`, f: go };
 };
 const baseSail = ACT.sail;

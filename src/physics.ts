@@ -209,6 +209,7 @@ function stepFalling(dt: number) {
 const JOLT = { y: 0, v: 0 };
 function bump(k: number) { JOLT.v -= Math.min(.5, k) * 14 }
 function stepJolt(dt: number) { for (let i = 0; i < 4; i++) { JOLT.v += (-520 * JOLT.y - 16 * JOLT.v) * dt / 4; JOLT.y += JOLT.v * dt / 4 } if (Math.abs(JOLT.y) > .002) cam.position.y += JOLT.y;
+  if (quakeT > 0 && !calm) { const k = Math.min(1, quakeT / 1.5) * Math.min(1, (6 - quakeT) * 2); cam.position.x += Math.sin(elapsed * 47) * k * .5; cam.position.y += Math.sin(elapsed * 59 + 2) * k * .35 }
   if (shake > .002 && !calm) { const t = elapsed; cam.position.x += Math.sin(t * 71) * Math.sin(t * 23) * shake; cam.position.y += Math.sin(t * 83 + 1) * Math.sin(t * 31) * shake } }
 const thud = (vol: number, len = .28) => { beep(58, len, vol, 'sine'); beep(41, len * 1.3, vol * .8, 'triangle') };
 

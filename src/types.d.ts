@@ -1,12 +1,12 @@
 /* Shape of the game data. Shared by every script file. */
 type Cat = 'Commercial' | 'Office' | 'Logistics' | 'Industry';
-type Zone = 'C' | 'I' | 'P' | 'H' | 'F' | 'O';
+type Zone = 'C' | 'I' | 'P' | 'H' | 'F' | 'O' | 'W';
 type Mode = 'truck' | 'train' | 'ship';
-type SatKey = 'com' | 'nav' | 'biz';
+type SatKey = string;
 type MatKey = 'solid' | 'glass' | 'light' | 'metal' | 'skin';
 
-interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[] }
-interface Biz { k: string; l: number; v: number; done?: number; dur?: number; p?: number; prest?: number; wear?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }
+interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[]; dig?: number }
+interface Biz { k: string; l: number; v: number; done?: number; dur?: number; p?: number; prest?: number; wear?: number; dep?: { left: number; total: number; g: number }; sv?: number; sg?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }
 interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number }
 interface Plot { id: string; map: number; d: string; x: number; z: number; size: number; zone: Zone; r: number; c: number; no: number }
 interface Haul { n: string; cost: number; load: number; t: number }
@@ -19,6 +19,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
+  dis: { next: number; now: any; ins: number; lost: any[]; count: number; last: any };
   sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number };
   up: { day: number; owed: number }; deep: { st: number; sb: number; moon: number; boost: number; trips: number; ast: { end: number; cost: number; i: number } | null };
   auc: { w: number; price: number; max: number; done: number }; trophies: string[];
@@ -36,7 +37,7 @@ interface State {
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };
-  space: { built: number; sats: Record<SatKey, number>; m: { k: SatKey; ready: number; cost: number } | null; spent: number };
+  space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; m: { k: SatKey; ready: number; cost: number } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
   set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; shareCity?: boolean };

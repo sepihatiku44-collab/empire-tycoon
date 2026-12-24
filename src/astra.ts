@@ -107,6 +107,12 @@ function buildPad() {
     for (let i = 0; i < 5; i++) if (i !== 1) g.add('sedan', -16 + i * 2.4, .2, 21.6, 0, .62, pick(CCOL, i)); P.planter(g, -13.5, 24, 3); P.planter(g, -6.5, 24, 3); P.flag(g, .4, 24.4, 6, HQ_TINT());
   } else lot(-10, 29, 18, 9);
 
+  if (S.space.lab) { // orbital research centre: a white laboratory block, a glass wing and a telescope dome
+    const x = 9, z = -31; g.tex(SF.paving, () => g.box(x, .14, z, 21, .06, 13, '#bdb8ab')); block(g, [x - 3.4, .2, z, 11, 9], 2, 2.7, '#cfd2cf', SF.clad, (f, s) => ({ bay: 1.8, sill: f ? .7 : .3, head: .5, pier: .5, door: !f && !s ? 2 : -1, frame: '#22282b' })); P.roof(g, x - 3.4, 5.6, z, 11, 9, 6, '#cfd2cf');
+    curtain(g, x + 5.6, .2, z, 7, 7, 4.2, '#4f6872', { ch: 2.1, cw: 1.1, fins: 1 }); g.box(x + 5.6, 4.4, z, 7.6, .35, 7.6, '#d2cfc5', { bot: 1 }).cyl(x + 5.6, 4.7, z, 2.5, 2.5, 1, '#e3e6e3', { n: 28 });
+    const d = new Soft, p: number[][] = []; for (let i = 0; i <= 9; i++) { const a = i / 9 * 1.5708; p.push([Math.cos(a) * 2.5, 5.7 + Math.sin(a) * 2.4]) } d.lathe(x + 5.6, 0, z, p, (_, j) => j % 36 < 3 ? '#39444a' : '#eceeec', 36); o.add(d.mesh(MAT.skin, true)); P.flag(g, x - 9.6, z + 5, 6, HQ_TINT());
+  }
+
   for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, r = 38.5 + (i * 7 % 5) * .7; if (Math.abs(Math.sin(a) - 1) < .14 || (Math.cos(a) > .3 && Math.abs(Math.sin(a)) < .85)) continue; i % 3 ? P.tree(g, Math.cos(a) * r, Math.sin(a) * r, .75 + i % 4 * .12) : P.bush(g, Math.cos(a) * r, Math.sin(a) * r, 1) }
   o.add(g.mesh(true, true)); if (!n) { const s = sprite('astra', ['ASTRA'], '#23345c', '#fff', 6); s.position.set(-22, 6, 2); o.add(s) }
   const r = makeRocket(HQ_TINT()); r.o.position.set(PADX, DECK, 0); o.add(r.o);

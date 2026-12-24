@@ -4,7 +4,7 @@ function careCard(id: string) {
   const b = S.b[id];
   const worn = b.wear ? `<div class="box"><div class="top"><h3>Wear ${b.wear}%</h3><b class="num">-${b.wear / 2}%</b></div><p>This building earns less until it is repaired.</p><button class="b ${S.cash < repairCost(id) ? 'off' : ''}" data-a="repair|${id}">Repair ${fmt(repairCost(id))}</button></div>` : '';
   const star = canPrestige(id) ? `<p class="note">Prestige ★${(b.p || 0) + 1} (level ${6 + (b.p || 0)}) adds 15% to this building.</p>` : '';
-  return worn + star;
+  return digCard(id) + worn + star;
 }
 
 (V as any).costs = () => {

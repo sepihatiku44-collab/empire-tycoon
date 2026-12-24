@@ -4,7 +4,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 const ctx = vm.createContext({ console });
 if (process.env.HQ) ctx.HQ_TRY = process.env.HQ.split(',').map(Number);
 if (process.env.MAPC) ctx.MAP_TRY = process.env.MAPC.split(',').map(Number);
-vm.runInContext(['economy', 'trade'].map(f => fs.readFileSync(path.join(__dirname, '../build', f + '.js'), 'utf8')).join('\n').replace(/PAYBACK = \d+/, m => process.env.P ? 'PAYBACK = ' + process.env.P : m).replace(/\*\* \.25\) \*/, m => process.env.E ? '** ' + process.env.E + ') *' : m) + `
+vm.runInContext(['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(__dirname, '../build', f + '.js'), 'utf8')).join('\n').replace(/PAYBACK = \d+/, m => process.env.P ? 'PAYBACK = ' + process.env.P : m).replace(/\*\* \.25\) \*/, m => process.env.E ? '** ' + process.env.E + ') *' : m) + `
 let T = 0; Date.now = () => T; let report = null;
 function away(sec) { const t = Math.min(sec, 7200); const v = (bizIncome() + logiIncome()) * t * .5; S.cash += v; S.earned += v; finishBuilds(); }
 const commercial = Object.keys(KINDS).filter(k => ['Commercial', 'Office'].includes(KINDS[k].cat));

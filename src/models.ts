@@ -22,7 +22,7 @@ function meshData(name:string){if(unpacked[name])return unpacked[name];const m=M
 
 const LEAFY=new Set(['oak','maple','pine','bush','palm','blossom']);
 class Geo{
- b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0; walls:number[][]=[]; pn:number[]=[]; vents:number[][]=[]; solids:number[][]=[];
+ b:Record<string,[number[],number[],number[],number[]]>; m:Mat4; st:Mat4[]; surf=0; walls:number[][]=[]; pn:number[]=[]; vents:number[][]=[]; sea=false; solids:number[][]=[];
  constructor(){this.b={solid:[[],[],[],[]],glass:[[],[],[],[]],light:[[],[],[],[]],metal:[[],[],[],[]]};this.m=new THREE.Matrix4;this.st=[]}
  /** run f with every solid face given one surface texture */
  tex(type:number,f:(g:Geo)=>void){const was=this.surf;this.surf=type;f(this);this.surf=was;return this}
@@ -160,7 +160,7 @@ Object.assign(B,{foodp:works('#cfc7b4','#7d8f82','food'),furnw:works('#9a6b50','
  machf:plant('#a5785c','#7a6a60','mach'),elecf:plant('#c3cacc','#647a8a','elec'),carf:plant('#b9bab8','#6c6f78','car')});
 
 /* what surrounds a building on its lot: paving and a path for shops and offices, a fence for industry */
-function lotDetails(g:Geo,cat:string,size:number,seed:number){const half=size/2-.45,walls=g.walls.slice();if(!walls.length)return;
+function lotDetails(g:Geo,cat:string,size:number,seed:number){if(g.sea)return;const half=size/2-.45,walls=g.walls.slice();if(!walls.length)return;
  const x0=Math.max(-half,Math.min(...walls.map(w=>w[0]-w[2]/2))-1.1),x1=Math.min(half,Math.max(...walls.map(w=>w[0]+w[2]/2))+1.1),
   z0=Math.max(-half,Math.min(...walls.map(w=>w[1]-w[3]/2))-1.1),z1=Math.min(half,Math.max(...walls.map(w=>w[1]+w[3]/2))+1.1);
  const clear=(x:number,z:number)=>!walls.some(w=>Math.abs(x-w[0])<w[2]/2+.9&&Math.abs(z-w[1])<w[3]/2+.9);

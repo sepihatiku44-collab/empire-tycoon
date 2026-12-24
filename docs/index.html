@@ -52,7 +52,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 <div class="hud" id="top"><button id="who" data-a="open|menu"><span id="lvl"><small>Lv</small><i id="lv" style="font-style:normal">1</i></span><span><h1 id="co"></h1><p><b class="num" id="nw"></b> · rank <b class="num" id="rk"></b></p></span></button>
 <div id="cash"><b class="num" id="ca"></b><span class="num" id="in"></span></div>
 <div id="tools"><button data-a="open|menu" aria-label="Menu"><svg class="i"><use href="#menu"/></svg><i id="giftdot" hidden></i></button></div></div>
-<div class="hud" id="stack"><div id="live"><button class="chip" id="evc" data-a="open|ev" hidden><span><b id="evn"></b><b class="num" id="evt"></b></span></button><button class="chip" id="coc" data-a="con" hidden><span><b id="con"></b><b class="num" id="cot"></b></span><i class="bar"><i id="cob"></i></i></button></div><button id="goal" data-a="goal"><svg class="i"><use href="#flag"/></svg><div><span>Next goal</span><div id="gt"></div></div></button></div>
+<div class="hud" id="stack"><div id="live"><button class="chip bad" id="disc" data-a="open|dis" hidden><span><b id="disn"></b><b class="num" id="dist"></b></span></button><button class="chip" id="evc" data-a="open|ev" hidden><span><b id="evn"></b><b class="num" id="evt"></b></span></button><button class="chip" id="coc" data-a="con" hidden><span><b id="con"></b><b class="num" id="cot"></b></span><i class="bar"><i id="cob"></i></i></button></div><button id="goal" data-a="goal"><svg class="i"><use href="#flag"/></svg><div><span>Next goal</span><div id="gt"></div></div></button></div>
 <nav class="hud" id="nav"><button data-a="open|build"><svg class="i"><use href="#crane"/></svg>Build</button><button data-a="open|biz"><svg class="i"><use href="#shop"/></svg>Business</button><button data-a="open|trade"><svg class="i"><use href="#trade"/></svg>Trade</button><button data-a="open|map"><svg class="i"><use href="#map"/></svg>Map</button><button data-a="open|hq"><svg class="i"><use href="#hq"/></svg>HQ</button></nav>
 </div>
 <div class="hud" id="toast" role="status"></div>
@@ -143,6 +143,11 @@ const KINDS = {
     carf: { n: 'Car plant', cat: 'Industry', zone: 'F', size: 2, price: 12e5, inc: 0, work: 260, out: 'car', rate: .25, in: { steel: 3, glass: 2, plastic: 1 }, d: 'A full assembly line.' },
     dronef: { n: 'Drone company', cat: 'Industry', zone: 'F', size: 2, price: 6e5, inc: 0, work: 120, out: 'drone', rate: .3, in: { plastic: 2, steel: 1 }, d: 'Designs and builds drones. Sells to every state.' },
     oilgas: { n: 'Oil and gas terminal', cat: 'Industry', zone: 'O', size: 2, price: 8e5, inc: 0, work: 160, out: 'fuel', rate: .8, in: { oil: 2 }, d: 'A seaside plant that refines crude into fuel and gas.' },
+    digcu: { n: 'Copper excavation', cat: 'Industry', zone: 'F', size: 1, price: 4e4, inc: 0, work: 24, out: 'copper', rate: .9, maps: [9], dig: 1, d: 'An open pit. Survey the ground, then dig the deposit out.' },
+    digli: { n: 'Lithium field', cat: 'Industry', zone: 'F', size: 1, price: 6e4, inc: 0, work: 18, out: 'lithium', rate: .8, maps: [10], dig: 1, d: 'Brine wells and drying ponds over a surveyed deposit.' },
+    rig: { n: 'Offshore oil rig', cat: 'Industry', zone: 'W', size: 2, price: 3e5, inc: 0, work: 90, out: 'oil', rate: 7, maps: [11], dig: 1, d: 'Drills a surveyed field under the sea. Huge output.' },
+    battw: { n: 'Battery plant', cat: 'Industry', zone: 'F', size: 1, price: 12e4, inc: 0, work: 60, out: 'batt', rate: .4, in: { lithium: 2, copper: 2 }, hq: 2, d: 'Turns lithium and copper into batteries.' },
+    evf: { n: 'Electric car plant', cat: 'Industry', zone: 'F', size: 2, price: 2e6, inc: 0, work: 240, out: 'ev', rate: .25, in: { batt: 3, steel: 3, glass: 2 }, hq: 2, d: 'Electric cars, sold in every state.' },
 };
 const INC = [1, 2, 3.5, 6, 10], UPC = [1.4, 3.2, 7, 16]; // income multiple per level, upgrade cost as a multiple of price
 const HQS = [
@@ -161,6 +166,9 @@ const MAPS = {
     6: { n: 'Timber Coast', cost: 6e4, hq: 0, m: 1, trade: 1, free: 1, d: 'Forests and farms. Cheap timber and grain.' },
     7: { n: 'Iron Highlands', cost: 25e4, hq: 1, m: 2, trade: 1, free: 1, d: 'The only iron mines.' },
     8: { n: 'Oil Desert Bay', cost: 15e5, hq: 1, m: 4, trade: 1, free: 1, d: 'The only oil wells.' },
+    9: { n: 'Copper Ridge', cost: 4e6, hq: 1, m: 5, trade: 1, free: 1, d: 'Open pits rich in copper' },
+    10: { n: 'Lithium Flats', cost: 4e7, hq: 2, m: 10, trade: 1, free: 1, d: 'Salt flats over lithium brine' },
+    11: { n: 'Deepwater Field', cost: 2e8, hq: 2, m: 15, trade: 1, free: 1, d: 'A service base for oil rigs out at sea' },
 };
 const DIST = {
     F: { n: 'Factory Belt', cost: 3e4, hq: 0 }, A: { n: 'Starter Town', cost: 0, hq: 0 }, B: { n: 'Commercial City', cost: 2e4, hq: 0 }, C: { n: 'Downtown', cost: 4e5, hq: 1 },
@@ -191,13 +199,16 @@ const LAYOUT = {
     5: ['AL At AL Ap AL At', 'AL At AL As AL At', 'AL AL As Ap As AL', 'AL At AL As AL At', 'AL Ap AY AP Ai Ap'],
     6: ['Tf Tf TF Tf TF', 'Tf Tf TF Tf Th', 'Tf Ts Tp Tf TF', 'Tf Th TP TP Tk'],
     7: ['Mf Mf MF Mf MF', 'Mf Mf TF Mf Mk', 'Mf Mf Mh Mf MF', 'Mf Mi MP MP Mh'],
-    8: ['OO Of OF Of OF', 'OO Of OF Of Ok', 'OO Of Os OF Of', 'OO Oi OP OP Oh']
+    8: ['OO Of OF Of OF', 'OO Of OF Of Ok', 'OO Of Os OF Of', 'OO Oi OP OP Oh'],
+    9: ['Kf Kf KF Kf', 'Kf Ks Kf KF', 'Kh Kf KP Ki'], 10: ['Lf Lf LF Lf', 'LF Lf Ls Lf', 'Lh Ki LP Lf'], 11: ['Wh Ws WF', 'Wi WP Wf']
 };
 /* how each map has grown. Every step added rows on top and columns on the left and right; lots are
    numbered oldest step first, so buildings saved before a step keep their lot. Newest step comes first. */
 const GROWN = { 1: [{ top: 1, left: 1, right: 0 }, { top: 1, left: 0, right: 2 }] };
 for (const m of [2, 3, 4, 5, 6, 7, 8])
     GROWN[m] = [{ top: 1, left: 1, right: 0 }];
+for (const m of [9, 10, 11])
+    GROWN[m] = [];
 const PITCH = 40;
 function plotsOf(map) {
     const rows = LAYOUT[map].map(r => r.split(' ')), R = rows.length, C = rows[0].length, out = [];
@@ -232,6 +243,12 @@ function plotsOf(map) {
         else if (k === 'F')
             add(x, z, 2, 'F');
     });
+    /* oil rigs stand in open water north of the service base */
+    if (map === 11)
+        for (let i = 0; i < 6; i++) {
+            const x = -88 + (i % 3) * 88, z = -R * PITCH / 2 - (i < 3 ? 78 : 140);
+            out.push({ id: map + ':' + out.length, map, d: 'R', x, z, size: 2, zone: 'W', r: 0, c: 0, no: i + 1 });
+        }
     return out;
 }
 const PLOTS = {};
@@ -246,7 +263,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -323,8 +340,10 @@ const EVENTS = {
 const evOn = k => !!S.ev && S.ev.k === k && S.ev.end > S.t, evMul = on => S.ev && S.ev.end > S.t && on && EVENTS[S.ev.k].on === on ? EVENTS[S.ev.k].f : 1;
 /* ASTRA, the company's own space agency (fictional). Three buildings, then satellite missions. */
 const PADS = [{ n: 'Rocket hangar', cost: 1e9, d: 'Where the rocket is put together.' }, { n: 'Launch tower', cost: 2e9, d: 'Holds the rocket on the pad and fuels it.' }, { n: 'Mission control', cost: 15e8, d: 'Runs the countdown and tracks the flight.' }];
-const SATS = { com: { n: 'Communication satellite', b: .05, cat: 'Commercial', d: 'shops and malls' }, nav: { n: 'Navigation satellite', b: .1, cat: 'Logistics', d: 'every delivery' }, biz: { n: 'Business data satellite', b: .05, cat: 'Office', d: 'offices and towers' } };
-const LOADING = 30, satCount = () => Object.values(S.space.sats).reduce((a, b) => a + b, 0), missionCost = () => 2e9 * (1 + satCount());
+const SATS = { com: { n: 'Communication satellite', b: .05, cat: 'Commercial', d: 'shops and malls', x: 1, t: '+5% on shops and malls' }, nav: { n: 'Navigation satellite', b: .1, cat: 'Logistics', d: 'every delivery', x: 1, t: '+10% on every delivery' }, biz: { n: 'Business data satellite', b: .05, cat: 'Office', d: 'offices and towers', x: 1, t: '+5% on offices and towers' },
+    met: { n: 'Weather satellite', b: 0, cat: '', d: '', x: .6, t: '10 more seconds of disaster warning, 10% less damage' }, geo: { n: 'Resource mapper', b: 0, cat: '', d: '', x: .8, t: '+15% in every deposit you survey' }, sea: { n: 'Ocean watch satellite', b: 0, cat: '', d: '', x: .7, t: '20% fewer pirate raids' } };
+const LOADING = 30, satCount = () => Object.values(S.space.sats).reduce((a, b) => a + b, 0), missionCost = (k = 'com') => Math.ceil(2e9 * (1 + satCount() * .6) * SATS[k].x * (1 - .08 * orbLv('engine')));
+const tripShare = () => 1 - .1 * orbLv('drive');
 /* Deep space: the station (permanent), moon trips (a day of bonus) and asteroid probes (a gamble). All timed by CLOCK. */
 const MODULES = [['Power module', 3e9, 1], ['Living quarters', 5e9, 2], ['Science lab', 8e9, 4], ['Docking ring', 12e9, 6], ['Observatory', 18e9, 8]];
 const ROCKS = [[.45, .2, 'Mostly dust'], [.32, 1, 'Iron and nickel'], [.18, 2, 'Rich platinum vein'], [.05, 4, 'Jackpot: a solid gold rock']];
@@ -334,17 +353,17 @@ const deepOpen = () => S.hq >= 4 && S.space.built >= 3 && CLOCK.ready;
 const moonCost = () => Math.max(2e9, Math.floor(bizIncome() * 86400 * .1));
 const probeCost = () => Math.max(5e8, Math.floor(netWorth() * .01));
 function addModule() { const m = MODULES[S.deep.st]; if (!deepOpen() || !m || S.deep.sb || !pay(m[1]))
-    return false; S.space.spent += m[1]; S.deep.sb = CLOCK.now() + m[2] * HOUR; return true; }
+    return false; S.space.spent += m[1]; S.deep.sb = CLOCK.now() + m[2] * HOUR * tripShare(); return true; }
 function stationStep() { const d = S.deep; if (!d.sb || !CLOCK.ready || CLOCK.now() < d.sb)
     return false; d.sb = 0; d.st++; return true; }
 function moonGo() { const d = S.deep; if (!deepOpen() || d.moon || d.boost - CLOCK.now() > MOON_TIME || !pay(moonCost()))
-    return false; d.moon = CLOCK.now() + MOON_TIME; return true; }
+    return false; d.moon = CLOCK.now() + MOON_TIME * tripShare(); return true; }
 function moonBack() { const d = S.deep; if (!d.moon || !CLOCK.ready || CLOCK.now() < d.moon)
     return false; d.moon = 0; d.trips++; d.boost = CLOCK.now() + MOON_BOOST; return true; }
 /* the rock is decided at launch and saved, so reloading cannot reroll it */
 function probeGo(r = Math.random()) { const d = S.deep, cost = probeCost(); if (!deepOpen() || d.ast || !pay(cost))
     return false; let i = 0, q = r; while (i < ROCKS.length - 1 && q >= ROCKS[i][0])
-    q -= ROCKS[i++][0]; d.ast = { end: CLOCK.now() + PROBE_TIME, cost, i }; return true; }
+    q -= ROCKS[i++][0]; d.ast = { end: CLOCK.now() + PROBE_TIME * tripShare(), cost, i }; return true; }
 function probeBack() { const a = S.deep.ast; if (!a || !CLOCK.ready || CLOCK.now() < a.end)
     return null; S.deep.ast = null; const got = Math.floor(a.cost * ROCKS[a.i][1]); S.cash += got; return { got, cost: a.cost, n: ROCKS[a.i][2] }; }
 const satMul = cat => { for (const k in SATS)
@@ -602,7 +621,8 @@ const A = {
         return false; S.maps.push(m); return true; },
     pad() { const n = PADS[S.space.built]; if (S.hq < 4 || !n || !pay(n.cost))
         return false; S.space.built++; S.space.spent += n.cost; return true; },
-    load(k) { const c = missionCost(); if (S.space.built < 3 || S.space.m || S.space.sats[k] >= 3 || !pay(c))
+    load(k) { if (!SATS[k])
+        return false; const c = missionCost(k); if (S.space.built < 3 || S.space.m || S.space.sats[k] >= 3 || !pay(c))
         return false; S.space.m = { k, ready: S.t + LOADING, cost: c }; return true; },
     orbit() { const m = S.space.m; if (!m || m.ready > S.t)
         return null; S.space.sats[m.k]++; S.space.spent += m.cost; S.space.m = null; return m.k; },
@@ -994,13 +1014,17 @@ function stepSinks(dt) {
 const GOODS = {
     grain: { n: 'Grain', p: 60, c: '#e3b93c' }, wood: { n: 'Timber', p: 70, c: '#9a6a3c' }, sand: { n: 'Sand', p: 50, c: '#d9c592' }, iron: { n: 'Iron ore', p: 90, c: '#8d6a62' }, oil: { n: 'Crude oil', p: 110, c: '#2f3b40' },
     food: { n: 'Packaged food', p: 320, c: '#6cc04a' }, furn: { n: 'Furniture', p: 400, c: '#c0703a' }, glass: { n: 'Glass', p: 280, c: '#7cc7e0' }, steel: { n: 'Steel', p: 450, c: '#8b979a' }, plastic: { n: 'Plastic', p: 520, c: '#d9447a' },
-    mach: { n: 'Machines', p: 5000, c: '#e2542c' }, elec: { n: 'Electronics', p: 6000, c: '#2f86d6' }, car: { n: 'Cars', p: 10000, c: '#8a56c9', export: true }, drone: { n: 'Drones', p: 5000, c: '#1c6e8c', export: true }, fuel: { n: 'Fuel and gas', p: 1200, c: '#f2782a' }
+    mach: { n: 'Machines', p: 5000, c: '#e2542c' }, elec: { n: 'Electronics', p: 6000, c: '#2f86d6' }, car: { n: 'Cars', p: 10000, c: '#8a56c9', export: true }, drone: { n: 'Drones', p: 5000, c: '#1c6e8c', export: true }, fuel: { n: 'Fuel and gas', p: 1200, c: '#f2782a' },
+    copper: { n: 'Copper ore', p: 130, c: '#b8693d' }, lithium: { n: 'Lithium', p: 180, c: '#a9c7c4' }, batt: { n: 'Batteries', p: 1500, c: '#4c9f70' }, ev: { n: 'Electric cars', p: 16000, c: '#3c7fc0', export: true }
 };
 /* how much each city wants each good: under 1 is a cheap place to buy, over 1 a good place to sell */
 const WANTS = {
     1: { food: 1.2, furn: 1.1 }, 2: { drone: 1.1, fuel: 1.35, iron: .8, steel: .75, furn: 1.35, food: 1.3 }, 3: { drone: 1.35, food: 1.4, furn: 1.45, elec: 1.35, car: 1.25 }, 4: { drone: 1.2, fuel: 1.25, oil: 1.3, grain: 1.25, mach: 1.35, car: 1.35 },
-    5: { drone: 1.5, grain: .9, glass: 1.35, elec: 1.6, car: 1.55 }, 6: { drone: 1.15, wood: .65, grain: .7, glass: 1.25, steel: 1.35, mach: 1.3 }, 7: { drone: 1.1, fuel: 1.3, iron: .65, sand: .7, wood: 1.35, food: 1.5, plastic: 1.25 }, 8: { fuel: .8, oil: .65, plastic: .75, sand: .75, food: 1.5, glass: 1.45, steel: 1.3 }
+    5: { drone: 1.5, grain: .9, glass: 1.35, elec: 1.6, car: 1.55 }, 6: { drone: 1.15, wood: .65, grain: .7, glass: 1.25, steel: 1.35, mach: 1.3 }, 7: { drone: 1.1, fuel: 1.3, iron: .65, sand: .7, wood: 1.35, food: 1.5, plastic: 1.25 }, 8: { fuel: .8, oil: .65, plastic: .75, sand: .75, food: 1.5, glass: 1.45, steel: 1.3 },
+    9: { copper: .65, food: 1.5, mach: 1.4, fuel: 1.35 }, 10: { lithium: .65, food: 1.6, glass: 1.3, mach: 1.4 }, 11: { oil: .6, food: 1.7, steel: 1.45, mach: 1.5 }
 };
+for (const [m, w] of Object.entries({ 2: { copper: 1.25, batt: 1.1 }, 3: { ev: 1.45, batt: 1.2 }, 4: { copper: 1.3, lithium: 1.3, ev: 1.3 }, 5: { ev: 1.6, batt: 1.45, lithium: 1.35 } }))
+    Object.assign(WANTS[+m], w);
 const SHIP_SLOTS = 3;
 const bigM = () => Math.max(...S.maps.map(m => MAPS[m].m));
 /* storage for each good grows with warehouses, container yards and the islands you have reached */
@@ -1058,6 +1082,18 @@ function stepIndustry(dt) {
             let q = factoryRate(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * boostOf(b) * (b.promo > S.t ? 2 : 1) * dt;
             q = Math.min(q, Math.max(0, cap - have(out)));
             let state = q > 0 ? 'Running' : 'Storage full';
+            /* mines work only a surveyed deposit */
+            if (K.dig) {
+                q *= 1 + .15 * orbLv('drill');
+                const left = b.dep ? b.dep.left : 0;
+                if (left <= 0) {
+                    factoryState[id] = b.sv ? 'Surveying' : b.dep ? 'Deposit is empty: survey again' : 'Needs a survey';
+                    continue;
+                }
+                q = Math.min(q, left);
+            }
+            else if (K.out === 'batt' || K.out === 'ev')
+                q *= 1 + .15 * orbLv('cell');
             for (const g in K.in || {}) {
                 const need = q * K.in[g];
                 if (S.autoBuy[g] && have(g) < need) {
@@ -1082,6 +1118,8 @@ function stepIndustry(dt) {
                 S.stock[g] = Math.max(0, have(g) - q * K.in[g]);
             S.stock[out] = have(out) + q;
             factoryState[id] = state;
+            if (K.dig && b.dep)
+                b.dep.left = Math.max(0, b.dep.left - q);
             /* the local dealer takes anything above half the storage, at a lower price */
             for (const g of [out, ...Object.keys(K.in || {})])
                 if (S.autoSell[g] && have(g) > cap / 2) {
@@ -1098,7 +1136,8 @@ function stepIndustry(dt) {
 const SCANS = [{ n: 'No scanner', cost: 0, risk: .3 }, { n: 'Satellite scanner', cost: 1e5, risk: .14 }, { n: 'Twin satellite scanners', cost: 5e6, risk: .05 }, { n: 'Full ocean watch', cost: 5e8, risk: 0 }];
 const RAID_TIME = 60;
 /* the first two shipments of a new company always get through */
-const raidRisk = (luck) => S.sea.safe < 2 ? (S.sea.safe++, false) : luck < SCANS[S.sea.scan].risk;
+const raidRisk = (luck) => S.sea.safe < 2 ? (S.sea.safe++, false) : luck < seaRisk();
+const seaRisk = (lvl = S.sea.scan) => SCANS[lvl].risk * (1 - .2 * (S.space.sats.sea || 0));
 const raidOrder = () => S.orders.find(o => o.held);
 const fightOdds = () => .35 + .15 * S.sea.scan;
 /* 'pay' the ransom, 'fight', or 'ignore' them: half the cargo goes */
@@ -1146,7 +1185,7 @@ function stepSea(luck = Math.random()) {
         return null;
     const first = !s.next;
     s.next = S.t + 240 + luck * 180;
-    if (first || luck >= SCANS[s.scan].risk * 1.6)
+    if (first || luck >= seaRisk() * 1.6)
         return null;
     const u = fleet[Math.floor(luck * 997) % fleet.length], v = payOf(SHIPS[u.k], 'ship');
     s.raid = { kind: 'fleet', key: u.key, end: S.t + RAID_TIME, ransom: Math.ceil(v), loss: Math.ceil(v * 2.5) };
@@ -1182,6 +1221,158 @@ function stepOrders(dt) {
         S.orders = S.orders.filter(o => o.left > 0);
     return done;
 }
+</script>
+<script>
+/* ---------- RISK AND RESOURCES: surveyed deposits, orbital research, and disasters with insurance (rules only) ---------- */
+/* ---- digging: a mine works a deposit until it is empty, then the ground must be surveyed again ---- */
+const GRADES = [[.4, .6, 'Poor'], [.35, 1, 'Fair'], [.2, 1.8, 'Rich'], [.05, 3.5, 'Mother lode']];
+const SURVEY_TIME = 60;
+const digs = (id) => !!KINDS[S.b[id].k].dig;
+const surveyCost = (id) => Math.max(500, Math.ceil(S.b[id].v * .04));
+/* the find is decided when the crew sets out and saved, so reloading cannot change it */
+function survey(id, luck = Math.random()) {
+    const b = S.b[id];
+    if (!b || !digs(id) || b.fresh || b.sv || (b.dep && b.dep.left > 0) || !pay(surveyCost(id)))
+        return false;
+    let i = 0, q = luck;
+    while (i < GRADES.length - 1 && q >= GRADES[i][0])
+        q -= GRADES[i++][0];
+    b.sv = S.t + SURVEY_TIME;
+    b.sg = i;
+    return true;
+}
+function digStep() {
+    const found = [];
+    for (const id in S.b) {
+        const b = S.b[id];
+        if (!b.sv || S.t < b.sv)
+            continue;
+        /* about 40 minutes of digging at the level the mine has now, times the grade */
+        const total = Math.max(1, factoryRate(b.k, PLOT[id].map, b.l) * 2400 * GRADES[b.sg || 0][1] * (1 + .15 * (S.space.sats.geo || 0)));
+        b.dep = { left: total, total, g: b.sg || 0 };
+        delete b.sv;
+        delete b.sg;
+        found.push(id);
+    }
+    return found;
+}
+/* ---- the orbital research centre at ASTRA ---- */
+const LAB_COST = 25e8;
+const ORB = {
+    engine: { n: 'Rocket engines', d: 'Cheaper satellite launches.', base: 1e9, max: 5, now: l => `launches ${l * 8}% cheaper` },
+    drill: { n: 'Deep drills', d: 'Excavators and oil rigs dig faster.', base: 8e8, max: 5, now: l => `digging ${l * 15}% faster` },
+    cell: { n: 'Battery chemistry', d: 'Battery and electric car plants make more.', base: 1e9, max: 5, now: l => `output +${l * 15}%` },
+    frame: { n: 'Quake-proof frames', d: 'Fewer buildings are lost in disasters.', base: 12e8, max: 5, now: l => `losses ${l * 12}% lower` },
+    radar: { n: 'Early warning', d: 'More time to prepare for a disaster.', base: 6e8, max: 4, now: l => `${l * 15} more seconds of warning` },
+    drive: { n: 'Deep space drive', d: 'Station modules, Moon trips and probes take less time.', base: 15e8, max: 4, now: l => `trips ${l * 10}% shorter` }
+};
+const orbLv = (k) => (S.space.orb && S.space.orb[k]) || 0, orbCost = (k) => ORB[k].base * 2.5 ** orbLv(k);
+function buyLab() { if (S.space.built < 3 || S.space.lab || !pay(LAB_COST))
+    return false; S.space.lab = 1; S.space.spent += LAB_COST; return true; }
+function orbStudy(k) { const c = orbCost(k); if (!S.space.lab || !ORB[k] || orbLv(k) >= ORB[k].max || !pay(c))
+    return false; S.space.orb = { ...S.space.orb, [k]: orbLv(k) + 1 }; S.space.spent += c; return true; }
+/* ---- disasters: every 10 to 15 minutes of play, never while away, never before a company has six buildings ---- */
+const DISASTERS = {
+    quake: { n: 'Earthquake', d: 'Worn buildings are the first to fall.', tip: 'Repair worn buildings: wear makes them weaker.' },
+    typhoon: { n: 'Typhoon', d: 'Buildings near the shore take the worst of it.', tip: 'The middle of an island is the safest place.' },
+    fire: { n: 'Fire', d: 'A building will burn down unless it is put out.', tip: 'Send the fire brigade before the time runs out.' }
+};
+const DIS_GAP = 600, BURN_TIME = 45, INSURE_PAYS = .7, REBUILD = .85;
+const disGap = (luck) => DIS_GAP + luck * 300;
+const warnTime = () => 60 + 15 * orbLv('radar') + 10 * (S.space.sats.met || 0);
+const standingOn = (m) => Object.keys(S.b).filter(i => PLOT[i].map === m && !S.b[i].fresh);
+const worthOn = (m) => standingOn(m).reduce((a, i) => a + S.b[i].v, 0);
+const prepCost = () => Math.max(500, Math.ceil(worthOn(S.dis.now ? S.dis.now.map : S.map) * .004));
+const insureCost = () => Math.max(1000, Math.ceil(Object.values(S.b).reduce((a, b) => a + b.v, 0) * .02));
+const insured = () => CLOCK.ready && S.dis.ins > CLOCK.now();
+function insure() { if (!CLOCK.ready || insured() || !pay(insureCost()))
+    return false; S.dis.ins = CLOCK.now() + 864e5; return true; }
+function prepare() { const n = S.dis.now; if (!n || n.fire || n.prep || !pay(prepCost()))
+    return false; n.prep = 1; return true; }
+/* how hard it hits, after research, weather satellites and sandbags */
+const harm = () => (1 - .12 * orbLv('frame')) * (1 - .1 * (S.space.sats.met || 0)) * (S.dis.now && S.dis.now.prep ? .4 : 1);
+/* 0 in the middle of an island, 1 at the shore */
+const coast = (id) => { const p = PLOT[id], all = PLOTS[p.map], mx = Math.max(...all.map(q => Math.abs(q.x))), mz = Math.max(...all.map(q => Math.abs(q.z))); return Math.max(Math.abs(p.x) / mx, Math.abs(p.z) / mz); };
+/* call often; returns 'warn' when one is announced, or what it did when it strikes */
+function disStep(rand = Math.random) {
+    const d = S.dis, n = d.now;
+    if (n) {
+        if (S.t < n.at)
+            return null;
+        if (n.k === 'fire' && !n.fire) {
+            const pool = standingOn(n.map).filter(i => A.canSell(i));
+            if (!pool.length) {
+                d.now = null;
+                return null;
+            }
+            const small = pool.filter(i => S.b[i].v <= worthOn(n.map) * .15), from = small.length ? small : pool;
+            n.fire = from[Math.floor(rand() * from.length)];
+            n.at = S.t + BURN_TIME;
+            return { k: 'fire', start: n.fire };
+        }
+        return disHit(rand);
+    }
+    if (!d.next) {
+        d.next = S.t + disGap(rand());
+        return null;
+    }
+    if (S.t < d.next)
+        return null;
+    d.next = S.t + disGap(rand());
+    if (Object.keys(S.b).filter(i => !S.b[i].fresh).length < 6)
+        return null;
+    const maps = S.maps.slice().sort((a, b) => standingOn(b).length - standingOn(a).length), map = standingOn(S.map).length >= 4 ? S.map : maps[0], ks = Object.keys(DISASTERS);
+    d.now = { k: ks[Math.floor(rand() * ks.length)], map, at: S.t + warnTime(), prep: 0 };
+    return 'warn';
+}
+function disHit(rand) {
+    const d = S.dis, n = d.now, h = harm(), pool = standingOn(n.map).filter(i => A.canSell(i)), fell = [], hurt = [], all = worthOn(n.map);
+    let want = n.k === 'fire' ? 1 : Math.min(3, Math.round(pool.length * .04) + (rand() < .5 ? 1 : 0));
+    const weak = (i) => (n.k === 'quake' ? 1 + (S.b[i].wear || 0) / 20 : .3 + coast(i) ** 3 * 2) * (.4 + rand());
+    const order = n.k === 'fire' ? [n.fire].filter(i => S.b[i]) : pool.map(i => [weak(i), i]).sort((a, b) => b[0] - a[0]).map(q => q[1]);
+    /* never more than a tenth of what stands there, unless a fire was left to burn */
+    let budget = all * .1;
+    for (const i of order) {
+        if (want <= 0)
+            break;
+        const v = S.b[i].v;
+        if (n.k !== 'fire' && v > budget)
+            continue;
+        want--;
+        budget -= v;
+        if (rand() < (n.k === 'fire' ? 1 : .9 * h))
+            fell.push(i);
+    }
+    for (const i of pool)
+        if (!fell.includes(i) && (n.k === 'fire' ? S.b[n.fire] && Math.hypot(PLOT[i].x - PLOT[n.fire].x, PLOT[i].z - PLOT[n.fire].z) < 20 : rand() < .45 * (n.k === 'typhoon' ? .5 + coast(i) * .7 : 1))) {
+            S.b[i].wear = Math.min(50, (S.b[i].wear || 0) + Math.round((12 + 18 * rand()) * h));
+            hurt.push(i);
+        }
+    let lost = 0;
+    for (const i of fell) {
+        const b = S.b[i];
+        lost += b.v;
+        d.lost.unshift({ id: i, k: b.k, l: b.l, v: b.v, p: b.p || 0, mgr: b.mgr || 0 });
+        delete S.b[i];
+    }
+    d.lost = d.lost.slice(0, 8);
+    const paid = insured() ? Math.floor(lost * INSURE_PAYS) : 0;
+    S.cash += paid;
+    d.now = null;
+    d.count++;
+    d.last = { k: n.k, map: n.map, fell: fell.length, hurt: hurt.length, lost, paid };
+    return { k: n.k, map: n.map, fell, hurt, lost, paid };
+}
+/* the fire brigade: the building stands, though scorched */
+const douseCost = () => S.dis.now && S.b[S.dis.now.fire] ? Math.max(300, Math.ceil(S.b[S.dis.now.fire].v * .1 * harm())) : 0;
+function douse() { const n = S.dis.now; if (!n || !n.fire || !S.b[n.fire] || !pay(douseCost()))
+    return false; S.b[n.fire].wear = Math.min(50, (S.b[n.fire].wear || 0) + 15); S.dis.now = null; S.dis.count++; return true; }
+const rebuildCost = (q) => Math.ceil(q.v * REBUILD);
+/* puts a lost building back as it was, on the same lot */
+function rebuild(i) { const q = S.dis.lost[i]; if (!q || !vacant(PLOT[q.id]) || !freeBuilders() || !pay(rebuildCost(q)))
+    return false; const b = { k: q.k, l: q.l, v: q.v, fresh: 1 }; if (q.p)
+    b.p = q.p; if (q.mgr)
+    b.mgr = q.mgr; S.b[q.id] = b; startWork(b, rebuildCost(q)); S.dis.lost.splice(i, 1); return true; }
 </script>
 <script>
 /* ---------- MATERIALS: textures are made in code; shaders add surface detail in world space ---------- */
@@ -1505,6 +1696,7 @@ class Geo {
     walls = [];
     pn = [];
     vents = [];
+    sea = false;
     solids = [];
     constructor() { this.b = { solid: [[], [], [], []], glass: [[], [], [], []], light: [[], [], [], []], metal: [[], [], [], []] }; this.m = new THREE.Matrix4; this.st = []; }
     /** run f with every solid face given one surface texture */
@@ -1918,6 +2110,8 @@ Object.assign(B, { foodp: works('#cfc7b4', '#7d8f82', 'food'), furnw: works('#9a
     machf: plant('#a5785c', '#7a6a60', 'mach'), elecf: plant('#c3cacc', '#647a8a', 'elec'), carf: plant('#b9bab8', '#6c6f78', 'car') });
 /* what surrounds a building on its lot: paving and a path for shops and offices, a fence for industry */
 function lotDetails(g, cat, size, seed) {
+    if (g.sea)
+        return;
     const half = size / 2 - .45, walls = g.walls.slice();
     if (!walls.length)
         return;
@@ -2672,6 +2866,124 @@ const HQ = [
         }
     },
 ];
+/* ---------- mines and rigs ---------- */
+/** A tracked excavator, facing +x. */
+const digger = (g, x, y, z, ry, s = 1) => g.at(x, y, z, ry, g => {
+    for (const q of [-.75, .75])
+        g.box(0, 0, q, 2.7, .55, .5, '#2b2f31');
+    g.box(0, .55, 0, 1, .25, 1, '#3a4043').box(-.3, .8, 0, 2.1, .95, 1.7, '#d09a2a').box(-1.1, .85, 0, .5, .8, 1.5, '#4a5053').box(.45, .8, -.45, .95, 1.4, .75, '#d09a2a', { t: .85 }).box(.6, 1.25, -.45, .8, .75, .78, '#a9c4cc', { m: 'glass' });
+    strut(g, [.6, 1.3, .3], [2.7, 3, .3], .32, '#d09a2a');
+    strut(g, [2.7, 3, .3], [3.8, 1.2, .3], .25, '#d09a2a');
+    g.box(3.7, .5, .3, .7, .75, .9, '#4a5053', { t: .7, bot: 1 });
+}, s);
+Object.assign(B, {
+    /* open pit: benches cut down through coloured rock, with a digger and a truck at work */
+    digcu(g, l, s) {
+        g.box(0, 0, 0, 14, .12, 14, '#9a7f5e');
+        const n = 3 + (l > 2 ? 1 : 0), rock = ['#7c5a45', '#96694a', '#a97a53', '#8d8f7a'];
+        for (let i = 0; i < n; i++) {
+            const r = 3 + i * .9, R_ = r + 1, h = .55 * (i + 1);
+            for (const q of [-1, 1])
+                g.box(-1.8, .1, -1.6 + q * (r + R_) / 2, R_ * 2, h, 1, rock[i]).box(-1.8 + q * (r + R_) / 2, .1, -1.6, 1, h, r * 2, rock[i]);
+        }
+        g.box(-1.8, .12, -1.6, 5.8, .05, 5.8, '#6a4d3c').cyl(-3, .1, -3, 1.1, 0, .9, '#b8693d', { n: 9 });
+        digger(g, -1.6, .15, -.6, s % 2 ? .6 : 2.4, .72);
+        for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++)
+            g.cyl(-4.4 + i * 2.6, .1, 5.3, 1.25, 0, 1.1, i % 2 ? '#b8693d' : '#8c6a50', { n: 10 });
+        g.add('boxtruck', 5.6, .1, 2.6, 0, .72);
+        if (l > 1) {
+            strut(g, [3.2, .5, -5], [6, 3.2, -5], .5, '#4d565a');
+            g.box(6, 0, -5, .4, 3.1, .4, STEEL).cyl(6.2, .1, -5, 1, 0, 1.3, '#b8693d', { n: 9 });
+        }
+        if (l > 3)
+            block(g, [5.2, .1, -1.4, 2.6, 2.6], 1, 2.2, '#a9b0ae', SF.clad, () => ({ n: 1, sill: .8, head: .5, pier: .8 }));
+    },
+    /* brine ponds that pale as they dry, a wellhead and piles of salt */
+    digli(g, l, s) {
+        g.box(0, 0, 0, 14, .12, 14, '#d8d2bd');
+        const col = ['#3f8f96', '#5fa9a6', '#8fc3b4', '#c9d6bf'], n = Math.min(6, 2 + l);
+        for (let i = 0; i < n; i++) {
+            const x = -4.3 + (i % 3) * 4.1, z = -4.3 + Math.floor(i / 3) * 4.4;
+            g.box(x, .1, z, 3.8, .35, 4, '#bfb79f').box(x, .44, z, 3.3, .04, 3.5, col[(i + s) % 4], { m: 'metal' });
+        }
+        for (let i = 0; i < Math.min(4, l); i++)
+            g.cyl(-5.2 + i * 2.1, .1, 5, .95, 0, 1.2, '#f0eee6', { n: 10 });
+        digger(g, 3.8, .12, 4.6, 2.9, .72);
+        g.cyl(5.6, .1, 1.2, .22, .22, 2.6, '#8c9497', { n: 8 }).box(5.6, 2.2, 1.2, 1.2, .2, .2, '#8c9497');
+        if (l > 2)
+            g.cyl(5.4, .1, -1.6, 1, 1, 2.6, '#cfd3d0', { n: 16 }).cyl(5.4, 2.7, -1.6, 1.05, .2, .4, '#9aa1a3', { n: 16 });
+    },
+    /* offshore platform: braced legs in the sea, two decks, derrick, crane, quarters, helipad and flare */
+    rig(g, l) {
+        g.sea = true;
+        const D = 7, red = '#a8482f', deck = '#8f989a';
+        for (const x of [-9, 9])
+            for (const z of [-9, 9])
+                g.cyl(x, -6, z, 1.1, 1, D + 6, '#c79a2e', { n: 14 }).cyl(x, -2, z, 1.35, 1.35, 1, '#6b4630', { n: 14 });
+        for (const q of [-9, 9])
+            for (const [a, b] of [[-9, 9], [9, -9]]) {
+                strut(g, [a, -1, q], [b, D - .5, q], .45, '#c79a2e');
+                strut(g, [q, -1, a], [q, D - .5, b], .45, '#c79a2e');
+            }
+        g.box(0, D, 0, 24, .8, 24, deck, { bot: 1 }).box(0, D + .8, 0, 24.2, .1, 24.2, '#5d6668');
+        for (const q of [-12, 12])
+            g.box(q, D + 1.7, 0, .1, .1, 24, '#c79a2e').box(0, D + 1.7, q, 24, .1, .1, '#c79a2e');
+        for (let i = 0; i <= 8; i++)
+            for (const q of [-12, 12])
+                g.box(-12 + i * 3, D + .9, q, .1, .9, .1, '#c79a2e').box(q, D + .9, -12 + i * 3, .1, .9, .1, '#c79a2e');
+        lattice(g, 1, D + .9, -1, 18 + l * 2, 6, 1.6, 3.4, red, .32, .14);
+        g.box(1, D + 18.6 + l * 2, -1, 2, .8, 2, '#4d565a').cyl(1, -6, -1, .3, .3, D + 10, '#4d565a', { n: 8 }).box(1, D + 19.6 + l * 2, -1, .4, .4, .4, '#ff5a4a', { m: 'light' });
+        block(g, [-8, D + .9, -6.5, 6, 9], 3, 2.1, '#d3d6d2', SF.clad, () => ({ bay: 1.6, sill: .8, head: .5, pier: .8, frame: '#2b3134' }));
+        g.cyl(-8, D + 7.4, -6.5, 5, 5, .4, '#4f585b', { n: 8 }).cyl(-8, D + 7.82, -6.5, 3.4, 3.4, .03, '#d9d9d2', { n: 24 }).cyl(-8, D + 7.86, -6.5, 3, 3, .03, '#4f585b', { n: 24 }).box(-8.8, D + 7.9, -6.5, .4, .03, 2.4, '#d9d9d2').box(-7.2, D + 7.9, -6.5, .4, .03, 2.4, '#d9d9d2').box(-8, D + 7.9, -6.5, 1.4, .03, .4, '#d9d9d2');
+        for (let i = 0; i < Math.min(4, 1 + l); i++)
+            g.cyl(-7.6 + i * 3.4, D + .9, 7.6, 1.35, 1.35, 3 + l * .2, '#dfe2df', { n: 18 }).cyl(-7.6 + i * 3.4, D + 3.9 + l * .2, 7.6, 1.4, .3, .5, '#9aa1a3', { n: 18 });
+        for (const z of [2.6, 3.4])
+            strut(g, [-8, D + 1.7, z], [8, D + 1.7, z], .28, '#5b7d3f');
+        g.cyl(8.6, D + .9, 7, .7, .6, 5, '#c79a2e', { n: 12 });
+        strut(g, [8.6, D + 5.7, 7], [17, D + 12, 11], .45, '#c79a2e');
+        strut(g, [8.6, D + 8.4, 7], [17, D + 12, 11], .1, '#4d565a');
+        g.box(8.6, D + 5.6, 7, 1.8, 1.4, 1.8, '#d3d6d2').box(17, D + 6, 11, .06, 6, .06, '#2b2f31');
+        strut(g, [11, D + 1, -10], [20, D + 8, -17], .5, '#7d8486');
+        strut(g, [11, D + 2.6, -10], [20, D + 8, -17], .16, '#7d8486');
+        g.cyl(20, D + 8, -17, .35, 0, 2.6, '#ff9a3a', { n: 8, m: 'light' });
+        _v.set(20, D + 10.4, -17).applyMatrix4(g.m);
+        g.vents.push([_v.x, _v.y, _v.z]);
+        g.box(9, D + .9, -5, 4, 2.6, 5, '#8f989a').box(9, D + .9, -1, 3, 1.8, 1.6, '#5b7d3f');
+    },
+    battw(g, l) {
+        const h = 4 + l * .4;
+        g.box(0, 0, 0, 13.6, .1, 13.6, '#bdb9ab');
+        block(g, [-1.4, .1, -2, 9.6, 7.8], 1, h, '#c9cecc', SF.clad, (_, s) => ({ bay: 1.9, sill: h - 1.7, head: .6, pier: .4 }));
+        g.box(-1.4, h - .1, -2, 9.9, .35, 8.1, '#3f6b57', { bot: 1 });
+        P.roof(g, -1.4, h + .25, -2, 9.8, 8, l, '#c9cecc');
+        for (const x of [-4, .6])
+            shutter(g, x, .1, 1.98, 2.3, 2.3);
+        for (let i = 0; i < Math.min(3, 1 + (l >> 1)); i++)
+            g.cyl(5.2, .1, -5 + i * 2.6, 1, 1, 3.4 + l * .3, '#dfe2df', { n: 16 }).cyl(5.2, 3.5 + l * .3, -5 + i * 2.6, 1.05, .3, .45, '#9aa1a3', { n: 16 });
+        goodsStack(g, -5, 4.7, Math.min(9, 2 + l), '#3f7a5c');
+        g.add('boxtruck', 3.4, .1, 4.3, 0, .78);
+    },
+    evf(g, l) {
+        const h = 5.4 + l * .5;
+        g.box(0, 0, 0, 30, .1, 30, '#bdb9ab');
+        block(g, [-3, .1, -5, 22, 15], 1, h, '#d2d5d2', SF.clad, (_, s) => ({ bay: 2.2, sill: h - 2.3, head: .8, pier: .35 }));
+        g.box(-3, h, -5, 22.4, .4, 15.4, '#5a6062', { bot: 1 });
+        P.roof(g, -3, h + .4, -5, 22.2, 15.2, l, '#d2d5d2');
+        curtain(g, -9, .1, 3.4, 9, 3, 4.4, '#4f6872', { ch: 2.2, cw: 1.2, fins: 1 });
+        g.box(-9, 4.5, 3.4, 9.6, .3, 3.6, '#5a6062', { bot: 1 });
+        signboard(g, -9, 4.9, 4.6, 5, .9, '#24506e', l + 2);
+        for (const x of [1, 5.4])
+            shutter(g, x, .1, 2.6, 3.4, 3.2);
+        for (let i = 0; i < 4 + l; i++)
+            for (let j = 0; j < 2; j++)
+                g.quad([-13 + i * 2.2, h + .6, -4 - j * 4], [-11.2 + i * 2.2, h + .6, -4 - j * 4], [-11.2 + i * 2.2, h + 1.5, -6.4 - j * 4], [-13 + i * 2.2, h + 1.5, -6.4 - j * 4], '#1f2f45', 'metal');
+        for (let i = 0; i < Math.min(10, 3 + l * 1.5 | 0); i++) {
+            const x = -11 + (i % 5) * 4, z = 8.6 + Math.floor(i / 5) * 4;
+            g.add('sedan', x, .1, z, 1.5708, .78, pick(CCOL, i));
+            g.box(x + 1.9, .1, z, .3, 1.3, .3, '#e6e8e5').box(x + 1.9, 1, z + .16, .2, .2, .04, '#59d98a', { m: 'light' });
+        }
+    },
+});
 </script>
 <script>
 /* ---------- FLYERS: the private helicopter and the flying cars of Rocket HQ ---------- */
@@ -3259,6 +3571,11 @@ function stepJolt(dt) {
     }
     if (Math.abs(JOLT.y) > .002)
         cam.position.y += JOLT.y;
+    if (quakeT > 0 && !calm) {
+        const k = Math.min(1, quakeT / 1.5) * Math.min(1, (6 - quakeT) * 2);
+        cam.position.x += Math.sin(elapsed * 47) * k * .5;
+        cam.position.y += Math.sin(elapsed * 59 + 2) * k * .35;
+    }
     if (shake > .002 && !calm) {
         const t = elapsed;
         cam.position.x += Math.sin(t * 71) * Math.sin(t * 23) * shake;
@@ -3658,6 +3975,22 @@ function buildPad() {
     }
     else
         lot(-10, 29, 18, 9);
+    if (S.space.lab) { // orbital research centre: a white laboratory block, a glass wing and a telescope dome
+        const x = 9, z = -31;
+        g.tex(SF.paving, () => g.box(x, .14, z, 21, .06, 13, '#bdb8ab'));
+        block(g, [x - 3.4, .2, z, 11, 9], 2, 2.7, '#cfd2cf', SF.clad, (f, s) => ({ bay: 1.8, sill: f ? .7 : .3, head: .5, pier: .5, door: !f && !s ? 2 : -1, frame: '#22282b' }));
+        P.roof(g, x - 3.4, 5.6, z, 11, 9, 6, '#cfd2cf');
+        curtain(g, x + 5.6, .2, z, 7, 7, 4.2, '#4f6872', { ch: 2.1, cw: 1.1, fins: 1 });
+        g.box(x + 5.6, 4.4, z, 7.6, .35, 7.6, '#d2cfc5', { bot: 1 }).cyl(x + 5.6, 4.7, z, 2.5, 2.5, 1, '#e3e6e3', { n: 28 });
+        const d = new Soft, p = [];
+        for (let i = 0; i <= 9; i++) {
+            const a = i / 9 * 1.5708;
+            p.push([Math.cos(a) * 2.5, 5.7 + Math.sin(a) * 2.4]);
+        }
+        d.lathe(x + 5.6, 0, z, p, (_, j) => j % 36 < 3 ? '#39444a' : '#eceeec', 36);
+        o.add(d.mesh(MAT.skin, true));
+        P.flag(g, x - 9.6, z + 5, 6, HQ_TINT());
+    }
     for (let i = 0; i < 26; i++) {
         const a = i / 26 * 6.283, r = 38.5 + (i * 7 % 5) * .7;
         if (Math.abs(Math.sin(a) - 1) < .14 || (Math.cos(a) > .3 && Math.abs(Math.sin(a)) < .85))
@@ -3750,7 +4083,8 @@ const rnd = (() => { let s = 7; const f = () => { s = (s * 1103515245 + 12345) &
 const THEME = {
     1: { g: '#6d9842', s: '#dcc48c', w: '#bdb7aa', tr: ['#57a63f', '#2f7d4f'] }, 2: { g: '#858d50', s: '#c7ac78', w: '#a9a49a', tr: ['#7f9c48', '#5d7a3a'] },
     3: { g: '#649558', s: '#d5c291', w: '#c4c0b7', tr: ['#479a58', '#2f7256'] }, 4: { g: '#769c50', s: '#d0b882', w: '#b0aea8', tr: ['#57a04f', '#3d7a46'] }, 5: { g: '#5c9b78', s: '#e0d2b2', w: '#cbc9c2', tr: ['#3fa078', '#d9789c'] },
-    6: { g: '#4f8a3c', s: '#cdb784', w: '#b3ac9c', tr: ['#3f8f36', '#256b3c'] }, 7: { g: '#8b8a66', s: '#b9a68a', w: '#a8a59e', tr: ['#6d8a4a', '#4f6b3c'] }, 8: { g: '#c9ad6a', s: '#ead29a', w: '#c2b89e', tr: ['#8a9a44', '#6f7f34'] }
+    6: { g: '#4f8a3c', s: '#cdb784', w: '#b3ac9c', tr: ['#3f8f36', '#256b3c'] }, 7: { g: '#8b8a66', s: '#b9a68a', w: '#a8a59e', tr: ['#6d8a4a', '#4f6b3c'] }, 8: { g: '#c9ad6a', s: '#ead29a', w: '#c2b89e', tr: ['#8a9a44', '#6f7f34'] },
+    9: { g: '#9a7f5e', s: '#c39a72', w: '#b0a394', tr: ['#7a8a48', '#5d6f38'] }, 10: { g: '#cfc9b4', s: '#e8e2cf', w: '#c9c5b8', tr: ['#8f9a68', '#737f4e'] }, 11: { g: '#6f8f5a', s: '#cdbd95', w: '#aeb0ac', tr: ['#5f9048', '#477a42'] }
 };
 for (const k in THEME) {
     const t = THEME[k];
@@ -3759,7 +4093,7 @@ for (const k in THEME) {
     surfOf(SF.paving, t.w);
 }
 /* leaves: the Python meshes are one green, so each island nudges it with a per-tree tint */
-const LEAF = { 1: '#ffffff', 2: '#e6dcae', 3: '#dff2e4', 4: '#f0f0d8', 5: '#d6f5ea', 6: '#c8e6b0', 7: '#dcd8c0', 8: '#e8dc9a' };
+const LEAF = { 1: '#ffffff', 2: '#e6dcae', 3: '#dff2e4', 4: '#f0f0d8', 5: '#d6f5ea', 6: '#c8e6b0', 7: '#dcd8c0', 8: '#e8dc9a', 9: '#dccfa0', 10: '#e4dfc0', 11: '#e2ead8' };
 const HAZE = new THREE.Color('#b9d6e8'), DUSK = new THREE.Color('#eea57d'), NIGHTC = new THREE.Color('#14233f');
 const sky = new THREE.Color;
 function initWorld(canvas) {
@@ -4200,7 +4534,7 @@ function loadMap(id) {
     // neighbour islands on the horizon
     w.isles = [];
     Object.keys(MAPS).map(Number).filter(m => m !== id).forEach((m, i) => {
-        const a = -2.85 + i * .4, q = new Geo, t = THEME[m];
+        const a = -2.85 + i * .3, q = new Geo, t = THEME[m];
         q.cyl(0, -2, 0, 46, 38, 3, t.s, { n: 14 }).cyl(0, 1, 0, 37, 33, 2, t.g, { n: 14 });
         for (let j = 0; j < 16; j++) {
             const b = j * 2.4, d = 4 + j * 1.7, h = (5 + (j * 7 % 5) * 4) * (m == 5 ? 2 : m == 3 ? 1.6 : 1) * (1 - d / 50);
@@ -4209,7 +4543,8 @@ function loadMap(id) {
         for (let j = 0; j < 9; j++)
             P.tree(q, Math.cos(j * .7) * 30, Math.sin(j * .7) * 30, 2.4, t.tr[0]);
         const o = q.mesh(false, false);
-        o.position.set(Math.cos(a) * (hw + (i % 2 ? 300 : 210)), 0, Math.sin(a) * (hd + (i % 2 ? 280 : 190)));
+        const off = id === 11 ? 150 : 0;
+        o.position.set(Math.cos(a) * (hw + off + (i % 2 ? 300 : 210)), 0, Math.sin(a) * (hd + off + (i % 2 ? 280 : 190)));
         w.g.add(o);
         const s = sprite('isle' + m + S.maps.includes(m), [MAPS[m].n, S.maps.includes(m) ? 'Open' : fmt(MAPS[m].cost)], S.maps.includes(m) ? '#12a05c' : '#16343c', '#fff', 17);
         s.position.set(o.position.x, 56, o.position.z);
@@ -4304,7 +4639,8 @@ function buildPlot(id, pop) {
         else {
             B[b.k](g, b.l, seed);
             lotDetails(g, KINDS[b.k].cat, sz, seed);
-            levelTrim(g, b.l, sz, b.p);
+            if (!g.sea)
+                levelTrim(g, b.l, sz, b.p);
         }
         if (b.done)
             workSite(g, sz);
@@ -4340,6 +4676,17 @@ function buildPlot(id, pop) {
         const s = sprite('rv' + r.r, [r.r], c, '#fff', 2.6);
         s.position.y = e.top + 2.4;
         o.add(s);
+    }
+    else if (p.zone === 'W') {
+        const g = new Geo;
+        for (const a of [-1, 1])
+            for (const b of [-1, 1])
+                g.cyl(a * 12, -2.4, b * 12, 1.1, .8, 1.6, '#c8452f', { n: 12 }).cyl(a * 12, -.8, b * 12, .12, .1, 2.4, '#59666c', { n: 6 }).ball(a * 12, 1.9, b * 12, .28, '#ffd76a', { n: 8 });
+        g.box(0, -2.2, 0, 4, .8, 4, '#8b979a');
+        const s = sprite('saleW', ['OIL FIELD'], '#1c5a7a', '#fff', 3.4);
+        s.position.y = 4.6;
+        o.add(s, g.mesh(false));
+        e.top = 5;
     }
     else {
         const g = new Geo, lk = !plotOpen(p), c = p.zone === 'C' ? '#d9b98a' : p.zone === 'O' ? '#8fa3a8' : '#a9a89c';
@@ -4523,7 +4870,7 @@ function stepMover(m, dt) {
         }
     }
 }
-const mine = (f) => Object.keys(S.b).filter(i => PLOT[i].map === W.id && f(S.b[i].k)).map(i => nodeOf(PLOT[i]));
+const mine = (f) => Object.keys(S.b).filter(i => PLOT[i].map === W.id && PLOT[i].zone !== 'W' && f(S.b[i].k)).map(i => nodeOf(PLOT[i]));
 const randNode = () => [rnd() * (W.CN + 1) | 0, rnd() * (W.RN + 1) | 0];
 const stopsPlan = m => { const l = mine(() => true); return l.length > 1 && rnd() < .85 ? pick(l, rnd() * l.length | 0) : randNode(); };
 const haulPlan = m => { m.leg = ((m.leg ?? -1) + 1) % 3; const w = mine(k => k === 'ware'), y = mine(k => k === 'yard'); return m.leg === 0 ? (w.length ? pick(w, rnd() * w.length | 0) : randNode()) : m.leg === 1 && y.length ? pick(y, rnd() * y.length | 0) : dockNode(); };
@@ -4735,7 +5082,7 @@ function animate(dt) {
     sun.color.set('#ffe6bd').lerp(_c.set('#8fb0ff'), night).lerp(_c.set('#ff9a5c'), dusk * .6);
     hemi.intensity = 1.6 - .85 * night;
     hemi.color.set('#d4e8ff').lerp(_c.set('#6d8ad8'), night);
-    storm += ((evOn('storm') ? 1 : 0) - storm) * Math.min(1, dt * 1.5);
+    storm += ((evOn('storm') || galeOn() ? 1 : 0) - storm) * Math.min(1, dt * 1.5);
     if (storm > .01) {
         sky.lerp(_c.set('#6b8290').multiplyScalar(1 - .6 * night), storm * .8);
         scene.fog.color.copy(sky);
@@ -4757,7 +5104,7 @@ function animate(dt) {
 }
 /* camera */
 const C = { x: 0, z: 0, d: 120, yaw: .62, pit: .86, tx: 0, tz: 0, td: 120, tyaw: .62, tpit: .86 }, LIM = { min: 34, max: 330 };
-function camLimits() { C.tx = Math.max(W.id === 1 && megaValue() ? -W.hw - 110 : -W.hw - 10, Math.min(W.hw + 10, C.tx)); C.tz = Math.max(W.id === 5 ? PADZ - 10 : W.id === 1 && resortIncome() ? -W.hd - 110 : -W.hd - 10, Math.min(W.hd + 44, C.tz)); C.td = Math.max(LIM.min, Math.min(LIM.max, C.td)); C.tpit = Math.max(.5, Math.min(1.3, C.tpit)); }
+function camLimits() { C.tx = Math.max(W.id === 1 && megaValue() ? -W.hw - 110 : -W.hw - 10, Math.min(W.hw + 10, C.tx)); C.tz = Math.max(W.id === 5 ? PADZ - 10 : W.id === 11 ? -W.hd - 160 : W.id === 1 && resortIncome() ? -W.hd - 110 : -W.hd - 10, Math.min(W.hd + 44, C.tz)); C.td = Math.max(LIM.min, Math.min(LIM.max, C.td)); C.tpit = Math.max(.5, Math.min(1.3, C.tpit)); }
 function goTo(x, z, d) { C.tx = x; C.tz = z; if (d)
     C.td = d; camLimits(); }
 let insetY = 0, insetT = 0, insetX = 0, insetXT = 0; // keep the focus clear of an open panel
@@ -5800,9 +6147,9 @@ const V = {
                 h += `<div class="box good" style="margin-top:12px"><h3>${SATS[m.k].n}</h3><p>${live('fill')}</p><i class="bar" style="margin-top:10px"><i data-fill="1"></i></i></div>`;
                 f = '<button class="b" id="golaunch" data-a="golaunch">Start countdown</button>';
             }
-            h += `<h3 class="sec">Satellites</h3>` + Object.keys(SATS).map(k => { const s = SATS[k], n = sp.sats[k]; return `<div class="box"><h3>${s.n}</h3><p>+${s.b * 100}% on ${s.d} for each one in orbit</p><div class="pips" aria-label="${n} of 3 in orbit">${[1, 2, 3].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</div><div class="act">${n >= 3 ? '<button class="b off" data-a="say|All three are in orbit">Complete</button>' : m ? '<button class="b off" data-a="say|One mission at a time">Pad in use</button>' : btn('load|' + k, 'Load rocket', missionCost())}</div></div>`; }).join('');
+            h += `<h3 class="sec">Satellites</h3>` + Object.keys(SATS).map(k => { const s = SATS[k], n = sp.sats[k]; return `<div class="box"><h3>${s.n}</h3><p>${s.t}, for each one in orbit</p><div class="pips" aria-label="${n} of 3 in orbit">${[1, 2, 3].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</div><div class="act">${n >= 3 ? '<button class="b off" data-a="say|All three are in orbit">Complete</button>' : m ? '<button class="b off" data-a="say|One mission at a time">Pad in use</button>' : btn('load|' + k, 'Buy and load', missionCost(k))}</div></div>`; }).join('');
         }
-        return { t: 'ASTRA launch site', s: `${satCount()} of 9 satellites in orbit`, h, f };
+        return { t: 'ASTRA launch site', s: `${satCount()} of ${Object.keys(SATS).length * 3} satellites in orbit`, h, f };
     },
     away() { const r = report, total = r.biz + r.logi; return { t: 'Welcome back', s: `You were away for ${span(r.away)}`, h: `<div class="box good" style="text-align:center"><p style="margin:0">Earned while you were away</p><b class="num" style="font-size:34px;color:var(--go)">+${fmt(total)}</b></div><div class="st"><div>Businesses<b class="num">${fmt(r.biz)}</b></div><div>Logistics<b class="num">${fmt(r.logi)}</b></div><div>Time counted<b>${span(r.paid)}</b></div><div>Cash now${live('cash')}</div></div><p class="note">Offline income is 50% of your normal rate, for up to 2 hours. It is already in your cash.</p>`, f: '<button class="b" data-a="close">Back to business</button>' }; },
     ev() { const e = S.ev, E = e && EVENTS[e.k]; if (!E)
@@ -6106,7 +6453,7 @@ const ACT = {
         return open('space'); if (S.map !== 5)
         sail(5); close(); goTo(4, PADZ - 22, innerWidth < innerHeight ? 250 : 165); C.tpit = .5; C.tyaw = .5; open("space"); },
     pad: () => { const p = PADS[S.space.built]; if (!p)
-        return; spend(A.pad(), p.cost, () => { sfx.big(); buildPad(); toast(p.n + ' built', 'good'); }); }, load: k => { const c = missionCost(); spend(A.load(k), c, () => { sfx.coin(); buildPad(); toast('Loading the rocket', 'good'); }); $('body').scrollTop = 0; },
+        return; spend(A.pad(), p.cost, () => { sfx.big(); buildPad(); toast(p.n + ' built', 'good'); }); }, load: k => { const c = missionCost(k); spend(A.load(k), c, () => { sfx.coin(); buildPad(); toast('Loading the rocket', 'good'); }); $('body').scrollTop = 0; },
     golaunch: () => { const m = S.space.m; if (!m || m.ready > S.t) {
         toast('The rocket is still loading', 'bad');
         return sfx.no();
@@ -6348,7 +6695,7 @@ function stepLaunch(dt) { if (launchT < 0)
 function endLaunch() { if (launchT < 0)
     return; launchT = -1; $('launch').hidden = true; $('play').hidden = false; $('pops').hidden = false; $('toast').hidden = false; const k = A.orbit(); if (k) {
     sfx.big();
-    toast(`${SATS[k].n} is in orbit: +${SATS[k].b * 100}% on ${SATS[k].d}`, 'good');
+    toast(`${SATS[k].n} is in orbit: ${SATS[k].t}`, 'good');
     save();
 } buildPad(); goTo(4, PADZ - 22, innerWidth < innerHeight ? 250 : 165); C.tpit = .5; C.tyaw = .5; open("space"); }
 /* never redraw a list while a finger is down on it, or the tap is lost */
@@ -6557,6 +6904,8 @@ addEventListener('pagehide', leave);
 document.addEventListener('visibilitychange', () => { if (document.hidden)
     leave(); });
 async function boot(data) {
+    if (document.readyState === 'loading')
+        await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
     try {
         initWorld(cv);
     }
@@ -7828,7 +8177,7 @@ function careCard(id) {
     const b = S.b[id];
     const worn = b.wear ? `<div class="box"><div class="top"><h3>Wear ${b.wear}%</h3><b class="num">-${b.wear / 2}%</b></div><p>This building earns less until it is repaired.</p><button class="b ${S.cash < repairCost(id) ? 'off' : ''}" data-a="repair|${id}">Repair ${fmt(repairCost(id))}</button></div>` : '';
     const star = canPrestige(id) ? `<p class="note">Prestige ★${(b.p || 0) + 1} (level ${6 + (b.p || 0)}) adds 15% to this building.</p>` : '';
-    return worn + star;
+    return digCard(id) + worn + star;
 }
 V.costs = () => {
     const owed = S.up.owed, fix = repairTotal(), worn = standing().filter(i => S.b[i].wear).length;
@@ -8042,7 +8391,7 @@ HOOKS.push(dt => {
 <script>
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
 /* where each island lies: latitude, longitude in degrees */
-const WHERE = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66] };
+const WHERE = { 1: [12, 0], 6: [33, -30], 7: [40, 22], 8: [6, 38], 2: [-12, -30], 3: [-24, 14], 4: [10, -62], 5: [-14, 66], 9: [38, 64], 10: [-34, 48], 11: [-46, -22] };
 const GR = 10, GL = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)); };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -8054,8 +8403,8 @@ const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v 
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m) {
     const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : 1.25;
-    const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
+    const N = 20, K = 72, P1 = [], C1 = [], I = [], R = m === 5 || m === 3 ? 1.45 : m === 1 ? 1.35 : m === 11 ? .72 : 1.25;
+    const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
     for (let i = 0; i <= N; i++)
         for (let j = 0; j <= K; j++) {
             const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
@@ -8069,8 +8418,10 @@ function islandMesh(m) {
                 c.lerp(rock, Math.min(1, (h - .16) * 9));
             if (m === 7 && h > .4)
                 c.lerp(snow, Math.min(1, (h - .4) * 9));
-            if (m === 8)
+            if (m === 8 || m === 10)
                 c.lerp(sand, .65);
+            if (m === 9)
+                c.lerp(rock, .3);
             C1.push(c.r * speck, c.g * speck, c.b * speck);
             if (i < N && j < K) {
                 const e = i * (K + 1) + j, f = e + K + 1;
@@ -8146,6 +8497,24 @@ function islandMesh(m) {
         for (let i = 0; i < 6; i++)
             w.add('palm', Math.cos(i * 1.05) * 24, 0, Math.sin(i * 1.05) * 24, i, 2);
     }
+    if (m === 9) {
+        put(-9, -2, g => B.digcu(g, 5, 0));
+        put(10, 6, g => B.digcu(g, 3, 1));
+        put(2, -16, g => B.digcu(g, 2, 1));
+        wood(7, 22, 27);
+    }
+    if (m === 10) {
+        put(-9, 0, g => B.digli(g, 5, 0));
+        put(8, 4, g => B.digli(g, 4, 1));
+        put(0, -16, g => B.digli(g, 3, 1));
+        put(1, 17, g => B.digli(g, 3, 2));
+    }
+    if (m === 11) {
+        put(0, 0, g => B.ware(g, 3, 1));
+        wood(6, 8, 13, 1.4);
+        for (const [x, z] of [[-34, -30], [6, -44], [42, -24]])
+            put(x, z, g => B.rig(g, 3, 1), .8);
+    }
     const s = w.mesh(false, false);
     s.scale.setScalar(.031);
     s.position.copy(up).multiplyScalar(GR + .035);
@@ -8212,7 +8581,7 @@ function globeBuild() {
     GL.sun = new THREE.DirectionalLight('#fff0d8', 3);
     sc.add(GL.sun, GL.sun.target, new THREE.HemisphereLight('#cfe2ff', '#6f7f8c', 1.15));
     const isles = Object.keys(WHERE).map(m => { const v = onGlobe(+m); return new THREE.Vector4(v.x, v.y, v.z, 1.5); }), sunDir = GL.sunDir = { value: new THREE.Vector3(1, 1, 1) };
-    const sphere = (r, frag, o = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[8];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<8;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m; };
+    const sphere = (r, frag, o = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[11];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<11;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m; };
     sphere(GR, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);
     float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);
     vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),smoothstep(.05,-.28,near)*.5);
@@ -8498,7 +8867,7 @@ V.map = () => {
     <div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${S.maps.includes(+i) ? '' : '🔒 '}${MAPS[i].n}</button>`).join('')}</div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
-    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(s.risk * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(next.risk * 100)}%`) : ''}</div>
+    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${m === S.map ? `<h3 class="sec">Island plan</h3>${miniKey()}${jumpChips()}` : ''}${m === 1 && S.map === 1 ? districtList() : ''}`, f: go };
 };
 const baseSail = ACT.sail;
@@ -8548,6 +8917,188 @@ HOOKS.push(dt => {
         }
         if (GL.on)
             redraw();
+    }
+});
+</script>
+<script>
+/* ---------- DISASTERS ON SCREEN: shaking ground, a waterspout, fire; the Disaster centre, mine surveys and orbital research panels ---------- */
+let quakeT = 0, gale = null;
+const ruins = [];
+const galeOn = () => !!gale || !!(S.dis.now && S.dis.now.k === 'typhoon' && S.dis.now.map === W.id && S.dis.now.at - S.t < 25);
+const FLAME = [1.7, .42, .04], SOOT = [.1, .1, .1];
+function stepDisaster(dt) {
+    if (quakeT > 0) {
+        quakeT -= dt;
+        const k = Math.min(1, quakeT / 1.5) * Math.min(1, (6 - quakeT) * 2);
+        let i = 0;
+        for (const id in W.plots) {
+            const e = W.plots[id];
+            if (!e.o || !S.b[id])
+                continue;
+            e.o.rotation.z = physOn() ? Math.sin(elapsed * 13 + i++) * .012 * k : 0;
+            if (quakeT <= 0)
+                e.o.rotation.z = 0;
+        }
+        if (physOn() && Math.random() < dt * 12)
+            puff((Math.random() - .5) * W.hw * 1.8, .5, (Math.random() - .5) * W.hd * 1.8, { r: 2, grow: 3, vy: 2, life: 2, a: .35 });
+    }
+    if (gale) {
+        const g = gale;
+        g.t += dt;
+        g.x += g.dx * dt;
+        g.z += g.dz * dt;
+        if (g.t > 13)
+            gale = null;
+        else if (physOn())
+            for (let i = 0; i < (HI() ? 8 : 3); i++) {
+                const h = Math.random() ** 1.3 * 46, r = 1.6 + h * .24, a = elapsed * 7 + Math.random() * 6.283, v = 15 + r;
+                puff(g.x + Math.cos(a) * r, h + .5, g.z + Math.sin(a) * r, { vx: -Math.sin(a) * v + g.dx, vz: Math.cos(a) * v + g.dz, vy: 5, r: 2 + h * .09, grow: 2, life: 1.3, a: .8, c: [.25, .27, .29] });
+                if (i === 0 && Math.random() < .2)
+                    addBody(g.x + Math.cos(a) * 3, 2, g.z + Math.sin(a) * 3, .5, .1, .7, { x: -Math.sin(a) * 9, y: 9, z: Math.cos(a) * 9 }, { c: new THREE.Color('#8a7a63'), life: 4 });
+            }
+    }
+    for (const r of ruins)
+        r.t -= dt;
+    for (let i = ruins.length - 1; i >= 0; i--)
+        if (ruins[i].t <= 0) {
+            const id = ruins[i].id;
+            ruins.splice(i, 1);
+            if (PLOT[id].map === W.id && !S.b[id]) {
+                collapse(id);
+                buildPlot(id, false);
+            }
+        }
+    const n = S.dis.now;
+    if (n && n.fire && n.map === W.id && W.plots[n.fire]) {
+        const e = W.plots[n.fire], half = e.p.size === 2 ? 9 : 4;
+        for (let i = 0; i < 2; i++)
+            if (Math.random() < dt * 34) {
+                const q = Math.random() < .5, u = Math.random() < .5 ? -1 : 1, v = Math.random() * 2 - 1, x = e.p.x + (q ? u : v) * half * 1.12, z = e.p.z + (q ? v : u) * half * 1.12, y = Math.random() ** 1.4 * e.top * .95 + 1;
+                puff(x, y, z, { vy: 5, lift: 5, r: 1.3 + Math.random() * 1.8, grow: .8, life: .75, a: .95, c: Math.random() < .35 ? [2.4, 1.15, .16] : FLAME });
+                if (Math.random() < .5)
+                    puff(x, e.top + 1, z, { vy: 5, lift: 4, r: 2.5, grow: 2.6, life: 3.4, a: .5, c: SOOT });
+            }
+    }
+}
+function strike(r) {
+    const here = r.map === W.id, name = DISASTERS[r.k].n;
+    if (here) {
+        if (r.k === 'quake') {
+            quakeT = 6;
+            rumble();
+        }
+        if (r.k === 'typhoon') {
+            const p = r.fell[0] ? PLOT[r.fell[0]] : { x: 0, z: 0 }, a = Math.random() * 6.283;
+            gale = { t: 0, x: p.x - Math.cos(a) * 60, z: p.z - Math.sin(a) * 60, dx: Math.cos(a) * 11, dz: Math.sin(a) * 11 };
+            rumble();
+        }
+        r.fell.forEach((id, i) => ruins.push({ id, t: r.k === 'fire' ? .1 : r.k === 'quake' ? 1.4 + i * 1.1 : 4.5 + i * 1.6 }));
+    }
+    if (here && r.fell[0] && !ui && !placing) {
+        const p = PLOT[r.fell[0]];
+        goTo(p.x, p.z, Math.min(C.td, 130));
+    }
+    toast(r.fell.length ? `${name}: ${r.fell.length} building${r.fell.length > 1 ? 's' : ''} lost${r.paid ? `, insurance paid ${fmt(r.paid)}` : ''}. See ☰ → Disaster centre` : `${name}: nothing fell. ${r.hurt.length} building${r.hurt.length === 1 ? '' : 's'} damaged`, r.fell.length ? 'bad' : '');
+    cranes();
+    save();
+    hud();
+    if (ui) {
+        if (ui.v === 'bld' && !S.b[ui.a])
+            close();
+        else
+            redraw();
+    }
+}
+LIVE.dis = () => S.dis.now ? clock(S.dis.now.at - S.t) : '';
+V.dis = () => {
+    const d = S.dis, n = d.now, D = n && DISASTERS[n.k], on = insured(), l = d.last;
+    const now = !n ? `<div class="good"><h3>All quiet</h3><p>A disaster comes every 10 to 15 minutes of play. You always get a warning first, and nothing happens while you are away.</p></div>`
+        : n.fire ? `<div class="box bad"><div class="top"><h3>Fire!</h3><b>${live('dis')}</b></div><p>${KINDS[S.b[n.fire].k].n}, ${pName(PLOT[n.fire])} burns down when the time runs out.</p><div class="act">${btn('douse', 'Send the fire brigade', douseCost())}</div></div>`
+            : `<div class="box bad"><div class="top"><h3>${D.n} warning</h3><b>${live('dis')}</b></div><p>${MAPS[n.map].n}. ${D.d}</p><div class="act">${n.k === 'fire' ? '<p class="note">Have cash ready for the fire brigade.</p>' : n.prep ? '<p><b>Buildings are secured ✓</b></p>' : btn('prep', 'Secure the buildings', prepCost(), '', 'Cuts the damage by 60%')}</div></div>`;
+    const last = l ? `<h3 class="sec">Last time</h3><div class="row"><span style="flex:1">${DISASTERS[l.k].n}, ${MAPS[l.map].n}<br><small>${l.fell} lost, ${l.hurt} damaged</small></span><b class="num">-${fmt(l.lost - l.paid)}</b></div>` : '';
+    const lost = d.lost.length ? `<h3 class="sec">Rebuild</h3>${d.lost.map((q, i) => { const free_ = vacant(PLOT[q.id]); return `<div class="good"><div class="top"><h3>${KINDS[q.k].n}</h3><b>Level ${q.l + (q.p || 0)}</b></div><p style="margin:0">${pName(PLOT[q.id])}</p>${!free_ ? '<p class="note" style="margin:0">The lot has been taken.</p>' : !freeBuilders() ? '<button class="b off" data-a="say|All builders are busy">Builders busy</button>' : btn('rebuild|' + i, 'Rebuild as it was', rebuildCost(q))}</div>`; }).join('')}` : '';
+    return { t: 'Disaster centre', s: on ? 'Insured' : 'Not insured', h: `${now}
+    <h3 class="sec">Insurance</h3><div class="${on ? 'good' : 'box'}"><div class="top"><h3>${on ? 'You are covered' : 'No cover'}</h3><b class="num">70%</b></div><p>${on ? `${span((d.ins - CLOCK.now()) / 1000)} left.` : 'Pays back 70% of the value of every building a disaster takes, for 24 hours.'}</p>${on ? '' : CLOCK.ready ? btn('insure', 'Insure everything', insureCost()) : '<p class="note">Needs the server time.</p>'}</div>${lost}${last}
+    <h3 class="sec">Stay safe</h3>${Object.values(DISASTERS).map(q => `<div class="row"><span><b>${q.n}</b><br><small>${q.tip}</small></span></div>`).join('')}<p class="note">Weather satellites and quake-proof frames at ASTRA cut the losses.</p>` };
+};
+/* on a mine's panel */
+LIVE.dep = (id) => { const b = S.b[id]; return !b ? '' : b.sv ? clock(b.sv - S.t) : b.dep ? `${num(b.dep.left)} of ${num(b.dep.total)} left` : ''; };
+function digCard(id) {
+    const b = S.b[id];
+    if (!digs(id) || b.fresh)
+        return '';
+    const good = GOODS[KINDS[b.k].out].n.toLowerCase();
+    if (b.sv)
+        return `<div class="box"><div class="top"><h3>Surveying</h3><b>${live('dep', id)}</b></div><p>The crew is mapping what lies below.</p></div>`;
+    if (b.dep && b.dep.left > 0)
+        return `<div class="good"><div class="top"><h3>${GRADES[b.dep.g][2]} deposit</h3><b>${Math.ceil(b.dep.left / b.dep.total * 100)}%</b></div><p style="margin:0">${live('dep', id)}</p><i class="bar"><i style="width:${b.dep.left / b.dep.total * 100}%"></i></i></div>`;
+    return `<div class="box"><h3>${b.dep ? 'The deposit is empty' : 'Survey the ground first'}</h3><p>A survey takes a minute and finds a new deposit of ${good}: ${GRADES.map(g => `${g[2].toLowerCase()} ${Math.round(g[0] * 100)}%`).join(', ')}.</p>${btn('survey|' + id, 'Survey', surveyCost(id))}</div>`;
+}
+/* the research centre, on the ASTRA panel */
+const spaceDeep = V.space;
+V.space = () => {
+    const r = spaceDeep();
+    if (S.hq < 4 || S.space.built < 3)
+        return r;
+    const lab = !S.space.lab ? `<div class="box"><h3>Orbital research centre</h3><p>Upgrades rockets, drills, batteries, disaster protection and deep space travel.</p>${btn('buylab', 'Build', LAB_COST)}</div>`
+        : Object.keys(ORB).map(k => { const d = ORB[k], l = orbLv(k); return `<div class="good"><div class="top"><h3>${d.n}</h3><b class="num">${l} <small>/ ${d.max}</small></b></div><i class="bar"><i style="width:${l / d.max * 100}%"></i></i><p style="margin:0">${d.d}${l ? ` Now <b>${d.now(l)}</b>.` : ''}</p>${l < d.max ? btn('orb|' + k, 'Research', orbCost(k)) : '<p style="margin:0"><b>Complete ✓</b></p>'}</div>`; }).join('');
+    r.h += `<h3 class="sec">Research centre</h3>${lab}`;
+    return r;
+};
+const menuDis = V.menu;
+V.menu = () => { const r = menuDis(); r.h = r.h.replace('<div class="menu">', `<div class="menu"><button data-a="go|dis"><svg class="i"><use href="#flag"/></svg><span>Disaster centre${S.dis.now ? '<i class="newdot"></i>' : ''}<small>Warnings, insurance and rebuilding</small></span></button>`); return r; };
+Object.assign(ACT, {
+    prep: () => { const c = prepCost(); spend(prepare(), c, () => { sfx.coin(); toast('Buildings secured', 'good'); }); },
+    insure: () => { const c = insureCost(); spend(insure(), c, () => { sfx.coin(); toast('Insured for 24 hours', 'good'); }); },
+    douse: () => { const c = douseCost(), id = S.dis.now && S.dis.now.fire; spend(douse(), c, () => { sfx.coin(); toast('The fire is out', 'good'); const p = PLOT[id]; if (p && p.map === W.id && physOn())
+        for (let i = 0; i < 24; i++)
+            puff(p.x + (Math.random() - .5) * 10, 2 + Math.random() * 6, p.z + (Math.random() - .5) * 10, { vy: 3, lift: 2, r: 2.5, grow: 3, life: 3, a: .55, c: [.9, .92, .94] }); }); },
+    rebuild: i => { const q = S.dis.lost[+i]; if (!q)
+        return; const c = rebuildCost(q); spend(rebuild(+i), c, () => { sfx.up(); if (PLOT[q.id].map === W.id)
+        buildPlot(q.id, true); toast('Rebuilding ' + KINDS[q.k].n.toLowerCase(), 'good'); }); },
+    survey: id => { const c = surveyCost(id); spend(survey(id), c, () => { sfx.coin(); toast('Survey crew sent', 'good'); }); },
+    buylab: () => spend(buyLab(), LAB_COST, () => { sfx.big(); buildPad(); toast('Research centre built', 'good'); }),
+    orb: k => { const c = orbCost(k); spend(orbStudy(k), c, () => { sfx.up(); toast(`${ORB[k].n}: ${ORB[k].now(orbLv(k))}`, 'good'); }); },
+});
+let disWait = 0;
+HOOKS.push(dt => {
+    stepDisaster(dt);
+    disWait += dt;
+    if (disWait < .25)
+        return;
+    disWait = 0;
+    for (const id of digStep()) {
+        const b = S.b[id];
+        sfx.up();
+        toast(`${GRADES[b.dep.g][2]} deposit of ${GOODS[KINDS[b.k].out].n.toLowerCase()} found`, 'good');
+        if (ui && ui.v === 'bld')
+            redraw();
+    }
+    if (launchT < 0) {
+        const r = disStep(), n = S.dis.now;
+        if (r === 'warn') {
+            sfx.no();
+            toast(`${DISASTERS[n.k].n} warning: ${MAPS[n.map].n}`, 'bad');
+            save();
+            if (ui && ui.v === 'dis')
+                redraw();
+        }
+        else if (r && r.start) {
+            sfx.no();
+            toast(`Fire at ${KINDS[S.b[r.start].k].n.toLowerCase()}! Send the fire brigade`, 'bad');
+            if (n.map === W.id && !ui)
+                goTo(PLOT[r.start].x, PLOT[r.start].z, Math.min(C.td, 110));
+            if (ui && ui.v === 'dis')
+                redraw();
+        }
+        else if (r)
+            strike(r);
+    }
+    const n = S.dis.now;
+    $('disc').hidden = !n;
+    if (n) {
+        put('disn', (n.fire ? 'Fire! Tap to put it out' : DISASTERS[n.k].n + ' warning'));
+        put('dist', clock(n.at - S.t));
     }
 });
 </script>

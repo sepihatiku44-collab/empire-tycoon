@@ -27,6 +27,11 @@ const KINDS:Record<string,Kind>={
  carf:{n:'Car plant',cat:'Industry',zone:'F',size:2,price:12e5,inc:0,work:260,out:'car',rate:.25,in:{steel:3,glass:2,plastic:1},d:'A full assembly line.'},
  dronef:{n:'Drone company',cat:'Industry',zone:'F',size:2,price:6e5,inc:0,work:120,out:'drone',rate:.3,in:{plastic:2,steel:1},d:'Designs and builds drones. Sells to every state.'},
  oilgas:{n:'Oil and gas terminal',cat:'Industry',zone:'O',size:2,price:8e5,inc:0,work:160,out:'fuel',rate:.8,in:{oil:2},d:'A seaside plant that refines crude into fuel and gas.'},
+ digcu:{n:'Copper excavation',cat:'Industry',zone:'F',size:1,price:4e4,inc:0,work:24,out:'copper',rate:.9,maps:[9],dig:1,d:'An open pit. Survey the ground, then dig the deposit out.'},
+ digli:{n:'Lithium field',cat:'Industry',zone:'F',size:1,price:6e4,inc:0,work:18,out:'lithium',rate:.8,maps:[10],dig:1,d:'Brine wells and drying ponds over a surveyed deposit.'},
+ rig:{n:'Offshore oil rig',cat:'Industry',zone:'W',size:2,price:3e5,inc:0,work:90,out:'oil',rate:7,maps:[11],dig:1,d:'Drills a surveyed field under the sea. Huge output.'},
+ battw:{n:'Battery plant',cat:'Industry',zone:'F',size:1,price:12e4,inc:0,work:60,out:'batt',rate:.4,in:{lithium:2,copper:2},hq:2,d:'Turns lithium and copper into batteries.'},
+ evf:{n:'Electric car plant',cat:'Industry',zone:'F',size:2,price:2e6,inc:0,work:240,out:'ev',rate:.25,in:{batt:3,steel:3,glass:2},hq:2,d:'Electric cars, sold in every state.'},
 };
 const INC=[1,2,3.5,6,10], UPC=[1.4,3.2,7,16];   // income multiple per level, upgrade cost as a multiple of price
 const HQS=[
@@ -45,6 +50,9 @@ const MAPS={
  6:{n:'Timber Coast',cost:6e4,hq:0,m:1,trade:1,free:1,d:'Forests and farms. Cheap timber and grain.'},
  7:{n:'Iron Highlands',cost:25e4,hq:1,m:2,trade:1,free:1,d:'The only iron mines.'},
  8:{n:'Oil Desert Bay',cost:15e5,hq:1,m:4,trade:1,free:1,d:'The only oil wells.'},
+ 9:{n:'Copper Ridge',cost:4e6,hq:1,m:5,trade:1,free:1,d:'Open pits rich in copper'},
+ 10:{n:'Lithium Flats',cost:4e7,hq:2,m:10,trade:1,free:1,d:'Salt flats over lithium brine'},
+ 11:{n:'Deepwater Field',cost:2e8,hq:2,m:15,trade:1,free:1,d:'A service base for oil rigs out at sea'},
 };
 const DIST={
  F:{n:'Factory Belt',cost:3e4,hq:0},A:{n:'Starter Town',cost:0,hq:0},B:{n:'Commercial City',cost:2e4,hq:0},C:{n:'Downtown',cost:4e5,hq:1},
@@ -71,11 +79,13 @@ const LAYOUT={
  5:['AL At AL Ap AL At','AL At AL As AL At','AL AL As Ap As AL','AL At AL As AL At','AL Ap AY AP Ai Ap'],
  6:['Tf Tf TF Tf TF','Tf Tf TF Tf Th','Tf Ts Tp Tf TF','Tf Th TP TP Tk'],
  7:['Mf Mf MF Mf MF','Mf Mf TF Mf Mk','Mf Mf Mh Mf MF','Mf Mi MP MP Mh'],
- 8:['OO Of OF Of OF','OO Of OF Of Ok','OO Of Os OF Of','OO Oi OP OP Oh']};
+ 8:['OO Of OF Of OF','OO Of OF Of Ok','OO Of Os OF Of','OO Oi OP OP Oh'],
+ 9:['Kf Kf KF Kf','Kf Ks Kf KF','Kh Kf KP Ki'],10:['Lf Lf LF Lf','LF Lf Ls Lf','Lh Ki LP Lf'],11:['Wh Ws WF','Wi WP Wf']};
 /* how each map has grown. Every step added rows on top and columns on the left and right; lots are
    numbered oldest step first, so buildings saved before a step keep their lot. Newest step comes first. */
 const GROWN:Record<number,{top:number;left:number;right:number}[]>={1:[{top:1,left:1,right:0},{top:1,left:0,right:2}]};
 for(const m of[2,3,4,5,6,7,8])GROWN[m]=[{top:1,left:1,right:0}];
+for(const m of[9,10,11])GROWN[m]=[];
 const PITCH=40;
 function plotsOf(map){const rows=LAYOUT[map].map(r=>r.split(' ')),R=rows.length,C=rows[0].length,out:Plot[]=[];let n:Record<string,number>={};
  const age=(r,c)=>{let top=0,left=0,right=C,gen=GROWN[map].length;for(const g of GROWN[map]){top+=g.top;left+=g.left;right-=g.right;if(r<top||c<left||c>=right)return gen;gen--}return 0},blocks=rows.flatMap((row,r)=>row.map((tok,c):[string,number,number]=>[tok,r,c]));
@@ -84,6 +94,8 @@ function plotsOf(map){const rows=LAYOUT[map].map(r=>r.split(' ')),R=rows.length,
   if(k==='s'||k==='i')for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(x+a*8,z+b*8,1,k==='s'?'C':'I');
   else if(k==='L')add(x,z,2,'C');else if(k==='Y')add(x,z,2,'I');else if(k==='P')add(x,z,2,'P');else if(k==='H')add(x,z,2,'H');else if(k==='O')add(x,z,2,'O');
   else if(k==='f')for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])add(x+a*8,z+b*8,1,'F');else if(k==='F')add(x,z,2,'F')});
+ /* oil rigs stand in open water north of the service base */
+ if(map===11)for(let i=0;i<6;i++){const x=-88+(i%3)*88,z=-R*PITCH/2-(i<3?78:140);out.push({id:map+':'+out.length,map,d:'R',x,z,size:2,zone:'W',r:0,c:0,no:i+1})}
  return out}
 const PLOTS:Record<string,Plot[]>={};for(const m in MAPS)PLOTS[m]=plotsOf(+m);
 const PLOT:Record<string,Plot>={};for(const m in PLOTS)for(const p of PLOTS[m])PLOT[p.id]=p;
@@ -94,7 +106,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -133,8 +145,10 @@ const evOn=k=>!!S.ev&&S.ev.k===k&&S.ev.end>S.t, evMul=on=>S.ev&&S.ev.end>S.t&&on
 
 /* ASTRA, the company's own space agency (fictional). Three buildings, then satellite missions. */
 const PADS=[{n:'Rocket hangar',cost:1e9,d:'Where the rocket is put together.'},{n:'Launch tower',cost:2e9,d:'Holds the rocket on the pad and fuels it.'},{n:'Mission control',cost:15e8,d:'Runs the countdown and tracks the flight.'}];
-const SATS={com:{n:'Communication satellite',b:.05,cat:'Commercial',d:'shops and malls'},nav:{n:'Navigation satellite',b:.1,cat:'Logistics',d:'every delivery'},biz:{n:'Business data satellite',b:.05,cat:'Office',d:'offices and towers'}};
-const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=()=>2e9*(1+satCount());
+const SATS:Record<string,{n:string;b:number;cat:string;d:string;x:number;t:string}>={com:{n:'Communication satellite',b:.05,cat:'Commercial',d:'shops and malls',x:1,t:'+5% on shops and malls'},nav:{n:'Navigation satellite',b:.1,cat:'Logistics',d:'every delivery',x:1,t:'+10% on every delivery'},biz:{n:'Business data satellite',b:.05,cat:'Office',d:'offices and towers',x:1,t:'+5% on offices and towers'},
+ met:{n:'Weather satellite',b:0,cat:'',d:'',x:.6,t:'10 more seconds of disaster warning, 10% less damage'},geo:{n:'Resource mapper',b:0,cat:'',d:'',x:.8,t:'+15% in every deposit you survey'},sea:{n:'Ocean watch satellite',b:0,cat:'',d:'',x:.7,t:'20% fewer pirate raids'}};
+const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=(k='com')=>Math.ceil(2e9*(1+satCount()*.6)*SATS[k].x*(1-.08*orbLv('engine')));
+const tripShare=()=>1-.1*orbLv('drive');
 /* Deep space: the station (permanent), moon trips (a day of bonus) and asteroid probes (a gamble). All timed by CLOCK. */
 const MODULES=[['Power module',3e9,1],['Living quarters',5e9,2],['Science lab',8e9,4],['Docking ring',12e9,6],['Observatory',18e9,8]] as [string,number,number][];
 const ROCKS=[[.45,.2,'Mostly dust'],[.32,1,'Iron and nickel'],[.18,2,'Rich platinum vein'],[.05,4,'Jackpot: a solid gold rock']] as [number,number,string][];
@@ -143,12 +157,12 @@ const deepMul=()=>(1+.03*S.deep.st)*(CLOCK.ready&&S.deep.boost>CLOCK.now()?1.15:
 const deepOpen=()=>S.hq>=4&&S.space.built>=3&&CLOCK.ready;
 const moonCost=()=>Math.max(2e9,Math.floor(bizIncome()*86400*.1));
 const probeCost=()=>Math.max(5e8,Math.floor(netWorth()*.01));
-function addModule(){const m=MODULES[S.deep.st];if(!deepOpen()||!m||S.deep.sb||!pay(m[1]))return false;S.space.spent+=m[1];S.deep.sb=CLOCK.now()+m[2]*HOUR;return true}
+function addModule(){const m=MODULES[S.deep.st];if(!deepOpen()||!m||S.deep.sb||!pay(m[1]))return false;S.space.spent+=m[1];S.deep.sb=CLOCK.now()+m[2]*HOUR*tripShare();return true}
 function stationStep(){const d=S.deep;if(!d.sb||!CLOCK.ready||CLOCK.now()<d.sb)return false;d.sb=0;d.st++;return true}
-function moonGo(){const d=S.deep;if(!deepOpen()||d.moon||d.boost-CLOCK.now()>MOON_TIME||!pay(moonCost()))return false;d.moon=CLOCK.now()+MOON_TIME;return true}
+function moonGo(){const d=S.deep;if(!deepOpen()||d.moon||d.boost-CLOCK.now()>MOON_TIME||!pay(moonCost()))return false;d.moon=CLOCK.now()+MOON_TIME*tripShare();return true}
 function moonBack(){const d=S.deep;if(!d.moon||!CLOCK.ready||CLOCK.now()<d.moon)return false;d.moon=0;d.trips++;d.boost=CLOCK.now()+MOON_BOOST;return true}
 /* the rock is decided at launch and saved, so reloading cannot reroll it */
-function probeGo(r=Math.random()){const d=S.deep,cost=probeCost();if(!deepOpen()||d.ast||!pay(cost))return false;let i=0,q=r;while(i<ROCKS.length-1&&q>=ROCKS[i][0])q-=ROCKS[i++][0];d.ast={end:CLOCK.now()+PROBE_TIME,cost,i};return true}
+function probeGo(r=Math.random()){const d=S.deep,cost=probeCost();if(!deepOpen()||d.ast||!pay(cost))return false;let i=0,q=r;while(i<ROCKS.length-1&&q>=ROCKS[i][0])q-=ROCKS[i++][0];d.ast={end:CLOCK.now()+PROBE_TIME*tripShare(),cost,i};return true}
 function probeBack(){const a=S.deep.ast;if(!a||!CLOCK.ready||CLOCK.now()<a.end)return null;S.deep.ast=null;const got=Math.floor(a.cost*ROCKS[a.i][1]);S.cash+=got;return{got,cost:a.cost,n:ROCKS[a.i][2]}}
 const satMul=cat=>{for(const k in SATS)if(SATS[k].cat===cat)return 1+SATS[k].b*S.space.sats[k];return 1};
 
@@ -288,7 +302,7 @@ const A={ // every way the player can change the company
  mapReady:m=>S.hq>=MAPS[m].hq&&(!!MAPS[m].free||S.maps.includes(m-1)),
  map(m){if(S.maps.includes(m)||!A.mapReady(m)||!pay(MAPS[m].cost))return false;S.maps.push(m);return true},
  pad(){const n=PADS[S.space.built];if(S.hq<4||!n||!pay(n.cost))return false;S.space.built++;S.space.spent+=n.cost;return true},
- load(k){const c=missionCost();if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};return true},
+ load(k){if(!SATS[k])return false;const c=missionCost(k);if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};return true},
  orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.spent+=m.cost;S.space.m=null;return m.k},
  war(id){const r=S.rv[id];if(!r||r.war||r.weak>S.t||!pay(warCost(id)))return false;r.war=S.t+45;return true},
  buyout(id){const r=S.rv[id];if(!r||r.war)return false;const v=rvValue(id);if(!pay(rvPrice(id)))return false;delete S.rv[id];S.rvV++;S.b[id]={k:r.k,l:r.l,v};return true},

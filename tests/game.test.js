@@ -3,8 +3,8 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
-  const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  const src = ['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
+  vm.runInContext(src + '\nglobalThis.g={survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -303,4 +303,27 @@ test('pirates stop unwatched shipments; ransom, fight, ignoring and scanners eac
   o = go(); g.endRaid('fight', 0); assert.ok(S.orders.includes(o)); o = go(); g.endRaid('fight', .99); assert.strictEqual(S.orders.length, 0);
   o = go(); g.stepOrders(600); assert.strictEqual(S.sea.raid, null, 'time away settles it');
   while (g.buyScan()); assert.strictEqual(S.sea.scan, 3); S.orders = []; assert.ok(!ship(0).at, 'full watch stops every raid');
+});
+
+test('mines need a survey, dig their deposit out and stop', () => {
+  const g = game(), S = g.S; S.cash = 1e9; S.maps = [1, 9]; const p = g.PLOTS[9].find(p => p.zone === 'F' && p.size === 1);
+  S.b[p.id] = { k: 'digcu', l: 1, v: 4e4 }; g.tick(1); assert.ok(!S.stock.copper, 'nothing before a survey');
+  assert.ok(g.survey(p.id, .5)); assert.ok(!g.survey(p.id, .5), 'one crew at a time'); S.t += 61; assert.strictEqual(g.digStep().length, 1); assert.strictEqual(S.b[p.id].dep.g, 1);
+  g.tick(10); assert.ok(S.stock.copper > 0); const d = S.b[p.id].dep; assert.ok(d.left < d.total); d.left = .001; g.tick(5); assert.strictEqual(d.left, 0);
+  const had = S.stock.copper; g.tick(5); assert.strictEqual(S.stock.copper, had, 'an empty pit makes nothing'); assert.ok(g.survey(p.id, 0));
+  assert.strictEqual(g.PLOTS[11].filter(p => g.fits('rig', p)).length, 6);
+});
+
+test('disasters come every 10 to 15 minutes, take little, insure and rebuild; research and satellites help', () => {
+  const g = game(), S = g.S; S.cash = 1e12; S.hq = 4; S.dist = ['A', 'B', 'C']; g.CLOCK.ready = true; let seed = 7; const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const lots = g.PLOTS[1].filter(p => g.fits('shop1', p)).slice(0, 40); const fill = () => lots.forEach(p => S.b[p.id] = { k: 'shop1', l: 3, v: 1e5 });
+  g.disStep(rand); const first = S.dis.next - S.t; assert.ok(first >= 600 && first <= 900); S.t = S.dis.next; assert.strictEqual(g.disStep(rand), null, 'too small to be hit');
+  fill(); let worst = 0, hits = 0, last = S.t;
+  for (let i = 0; i < 60; i++) { S.t = S.dis.next; assert.strictEqual(g.disStep(rand), 'warn'); const gap = S.dis.next - S.t; assert.ok(gap >= 600 && gap <= 900); assert.ok(S.dis.now.at - S.t >= 60);
+    let r = null; while (S.dis.now) { S.t = S.dis.now.at; r = g.disStep(rand) } worst = Math.max(worst, r.fell.length); hits += r.fell.length; assert.ok(r.fell.length <= 3); fill() }
+  assert.ok(hits > 20 && worst <= 3);
+  assert.ok(g.insure()); S.t = S.dis.next; g.disStep(rand); S.dis.now.k = 'fire'; S.t = S.dis.now.at; g.disStep(rand); const id = S.dis.now.fire, c = S.cash; S.t = S.dis.now.at; const r = g.disStep(rand); assert.deepStrictEqual([...r.fell], [id]); assert.strictEqual(S.cash, c + 7e4);
+  const q = S.dis.lost[0], cost = g.rebuildCost(q); assert.ok(cost > 7e4, 'insurance never makes a profit'); assert.ok(g.rebuild(0)); assert.strictEqual(S.b[id].l, 3);
+  const base = g.missionCost('com'), h = g.harm(), sea = g.seaRisk(); S.space.built = 3; assert.ok(g.buyLab()); assert.ok(g.orbStudy('engine') && g.orbStudy('frame') && g.orbStudy('radar')); assert.ok(g.missionCost('com') < base && g.harm() < h); assert.strictEqual(g.warnTime(), 75);
+  S.space.sats.sea = 1; assert.ok(g.seaRisk() < sea); assert.ok(g.missionCost('met') < g.missionCost('com'));
 });
