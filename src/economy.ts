@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -135,6 +135,21 @@ const evOn=k=>!!S.ev&&S.ev.k===k&&S.ev.end>S.t, evMul=on=>S.ev&&S.ev.end>S.t&&on
 const PADS=[{n:'Rocket hangar',cost:1e9,d:'Where the rocket is put together.'},{n:'Launch tower',cost:2e9,d:'Holds the rocket on the pad and fuels it.'},{n:'Mission control',cost:15e8,d:'Runs the countdown and tracks the flight.'}];
 const SATS={com:{n:'Communication satellite',b:.05,cat:'Commercial',d:'shops and malls'},nav:{n:'Navigation satellite',b:.1,cat:'Logistics',d:'every delivery'},biz:{n:'Business data satellite',b:.05,cat:'Office',d:'offices and towers'}};
 const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=()=>2e9*(1+satCount());
+/* Deep space: the station (permanent), moon trips (a day of bonus) and asteroid probes (a gamble). All timed by CLOCK. */
+const MODULES=[['Power module',3e9,1],['Living quarters',5e9,2],['Science lab',8e9,4],['Docking ring',12e9,6],['Observatory',18e9,8]] as [string,number,number][];
+const ROCKS=[[.45,.2,'Mostly dust'],[.32,1,'Iron and nickel'],[.18,2,'Rich platinum vein'],[.05,4,'Jackpot: a solid gold rock']] as [number,number,string][];
+const HOUR=36e5, MOON_TIME=4*HOUR, MOON_BOOST=24*HOUR, PROBE_TIME=2*HOUR;
+const deepMul=()=>(1+.03*S.deep.st)*(CLOCK.ready&&S.deep.boost>CLOCK.now()?1.15:1);
+const deepOpen=()=>S.hq>=4&&S.space.built>=3&&CLOCK.ready;
+const moonCost=()=>Math.max(2e9,Math.floor(bizIncome()*86400*.1));
+const probeCost=()=>Math.max(5e8,Math.floor(netWorth()*.01));
+function addModule(){const m=MODULES[S.deep.st];if(!deepOpen()||!m||S.deep.sb||!pay(m[1]))return false;S.space.spent+=m[1];S.deep.sb=CLOCK.now()+m[2]*HOUR;return true}
+function stationStep(){const d=S.deep;if(!d.sb||!CLOCK.ready||CLOCK.now()<d.sb)return false;d.sb=0;d.st++;return true}
+function moonGo(){const d=S.deep;if(!deepOpen()||d.moon||d.boost-CLOCK.now()>MOON_TIME||!pay(moonCost()))return false;d.moon=CLOCK.now()+MOON_TIME;return true}
+function moonBack(){const d=S.deep;if(!d.moon||!CLOCK.ready||CLOCK.now()<d.moon)return false;d.moon=0;d.trips++;d.boost=CLOCK.now()+MOON_BOOST;return true}
+/* the rock is decided at launch and saved, so reloading cannot reroll it */
+function probeGo(r=Math.random()){const d=S.deep,cost=probeCost();if(!deepOpen()||d.ast||!pay(cost))return false;let i=0,q=r;while(i<ROCKS.length-1&&q>=ROCKS[i][0])q-=ROCKS[i++][0];d.ast={end:CLOCK.now()+PROBE_TIME,cost,i};return true}
+function probeBack(){const a=S.deep.ast;if(!a||!CLOCK.ready||CLOCK.now()<a.end)return null;S.deep.ast=null;const got=Math.floor(a.cost*ROCKS[a.i][1]);S.cash+=got;return{got,cost:a.cost,n:ROCKS[a.i][2]}}
 const satMul=cat=>{for(const k in SATS)if(SATS[k].cat===cat)return 1+SATS[k].b*S.space.sats[k];return 1};
 
 const own=(k:string)=>Object.values(S.b).filter(b=>b.k===k&&!b.fresh), lv=k=>own(k).reduce((a,b)=>a+b.l,0);
@@ -143,7 +158,7 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1)*(calOn('contractor')?.8:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>taxMul()*(S.up.owed>0?.85:1)*(CLOCK.ready&&S.cal.boost===CAL.day(CLOCK.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
+const globalMul=()=>deepMul()*taxMul()*(S.up.owed>0?.85:1)*(CLOCK.ready&&S.cal.boost===CAL.day(CLOCK.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK=1200, FLEET_PACE=1/20;
 const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)**.45)*(mul(k,map))*INC[l-1]:0;

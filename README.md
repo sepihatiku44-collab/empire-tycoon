@@ -104,3 +104,6 @@ Hadiah harian, misi harian/mingguan dan pendapatan offline juga ikut jam server 
 
 ## Kos dan lelongan
 Prestige ★1-5 (level 6-10) selepas level 5: +15% setiap satu. Gaji harian 1% nilai bangunan (1.5% dengan pengurus); tak cukup duit = -15%. Haus 5% sehari (maksimum 50%), baiki dengan bayaran. Lelongan mingguan: 6 mercu tanda bergilir, bayar hanya jika menang.
+
+## Angkasa lepas (Rocket HQ)
+Stesen 5 modul (+3% setiap satu, kekal). Misi Bulan 4 jam (+15% pendapatan 24 jam). Lombong asteroid 2 jam, pulangan secara nasib (×0.2 hingga ×4, purata ×0.97). Semua ikut jam server.

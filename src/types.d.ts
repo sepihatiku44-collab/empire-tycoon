@@ -17,7 +17,8 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
-  up: { day: number; owed: number }; auc: { w: number; price: number; max: number; done: number }; trophies: string[];
+  up: { day: number; owed: number }; deep: { st: number; sb: number; moon: number; boost: number; trips: number; ast: { end: number; cost: number; i: number } | null };
+  auc: { w: number; price: number; max: number; done: number }; trophies: string[];
   seen: number;
   cal: { d: number; done: number; until: number; boost: number; base: { trips: number; don: number }; w: number; wdone: number; wbase: { cars: number; exp: number; built: number; goal: number } };
   tax: { next: number; due: number; issued: number; good: number; paid: number; gave: number; srv?: number };

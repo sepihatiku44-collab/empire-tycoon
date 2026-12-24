@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -275,4 +275,19 @@ test('prestige, wages, wear and the auction take money', () => {
   assert.strictEqual(S.trophies.length, 1);
   assert.strictEqual(S.cash, 1e12 - S.auc.price, 'only the winning bid is paid');
   assert.strictEqual(g.aucBid(), '');
+});
+
+test('deep space: station adds income, moon gives a day of bonus, the probe pays by its roll', () => {
+  const g = game(), S = g.S; S.hq = 4; S.space.built = 3; S.cash = 1e12; g.CLOCK.ready = true;
+  let t = 1e12; g.CLOCK.now = () => t;
+  assert.ok(g.addModule()); assert.ok(!g.addModule(), 'one at a time');
+  assert.ok(!g.stationStep()); t += 36e5; assert.ok(g.stationStep()); assert.strictEqual(S.deep.st, 1);
+  assert.ok(Math.abs(g.deepMul() - 1.03) < 1e-9);
+  assert.ok(g.moonGo()); assert.ok(!g.moonBack()); t += 4 * 36e5; assert.ok(g.moonBack());
+  assert.ok(Math.abs(g.deepMul() - 1.03 * 1.15) < 1e-9);
+  assert.ok(!g.moonGo(), 'not while the bonus is fresh'); t += 25 * 36e5; assert.ok(Math.abs(g.deepMul() - 1.03) < 1e-9);
+  const cost = g.probeCost(), had = S.cash; assert.ok(g.probeGo(.999)); assert.strictEqual(S.deep.ast.i, 3);
+  assert.strictEqual(g.probeBack(), null); t += 2 * 36e5; assert.strictEqual(g.probeBack().got, cost * 4); assert.strictEqual(S.cash, had + cost * 3);
+  const back = g.ROCKS.reduce((a, r) => a + r[0] * r[1], 0); assert.ok(back < 1, 'the probe is not a money printer');
+  assert.ok(Math.abs(g.ROCKS.reduce((a, r) => a + r[0], 0) - 1) < 1e-9);
 });
