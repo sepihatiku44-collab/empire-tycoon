@@ -127,7 +127,7 @@ const KINDS = {
     ware: { n: 'Warehouse', cat: 'Logistics', zone: 'I', size: 1, price: 12e4, inc: 900, work: 20, hq: 1, d: '+4% cargo value per level. Unlocks better cargo.' },
     yard: { n: 'Container yard', cat: 'Logistics', zone: 'I', size: 2, price: 6e5, inc: 4200, work: 35, hq: 1, d: '+8% cargo value per level.' },
     term: { n: 'Train terminal', cat: 'Logistics', zone: 'I', size: 2, price: 9e5, inc: 3500, work: 60, hq: 1, d: 'Runs 1 cargo train per level.' },
-    port: { n: 'Port facility', cat: 'Logistics', zone: 'P', size: 2, price: 6e5, inc: 6000, work: 140, hq: 2, d: 'Cranes on the quay. Runs 1 cargo ship per level.' },
+    port: { n: 'Port facility', cat: 'Logistics', zone: 'P', size: 2, price: 6e5, inc: 6000, work: 140, hq: 2, d: 'Cranes on the quay. Runs 1 cargo ship per level, up to 5 of each kind.' },
     farm: { n: 'Grain farm', cat: 'Industry', zone: 'F', size: 1, price: 8e3, inc: 0, work: 8, out: 'grain', rate: .8, maps: [1, 6], d: 'Fields, a barn and a silo.' },
     timber: { n: 'Timber camp', cat: 'Industry', zone: 'F', size: 1, price: 1e4, inc: 0, work: 10, out: 'wood', rate: .8, maps: [1, 6], d: 'Fells and stacks logs.' },
     quarry: { n: 'Sand quarry', cat: 'Industry', zone: 'F', size: 1, price: 9e3, inc: 0, work: 9, out: 'sand', rate: .9, maps: [1, 7, 8], d: 'Digs and sorts sand for glass.' },
@@ -561,6 +561,16 @@ const cargoOpen = c => lv('ware') >= CARGO[c].need;
 const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
 const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 : 1;
 const vehCount = () => Object.values(S.veh).reduce((a, b) => a + b, 0), shipCount = () => Object.values(S.ships).reduce((a, b) => a + b, 0);
+/* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
+const SHIP_MAX = 5;
+function trimShips(d) { let n = 0, back = 0; for (const k in SHIPS) {
+    const x = (d.ships[k] || 0) - SHIP_MAX;
+    if (x > 0) {
+        d.ships[k] = SHIP_MAX;
+        n += x;
+        back += x * SHIPS[k].cost;
+    }
+} d.cash += back; return { n, back }; }
 const slots = { veh: () => lv('garage') * 4, train: () => lv('term'), ship: () => lv('port') };
 function logiIncome() {
     let s = 0;
@@ -624,7 +634,7 @@ const A = {
         return false; S.veh[k]++; return true; },
     train() { if (S.trains >= slots.train() || !pay(TRAIN.cost))
         return false; S.trains++; return true; },
-    ship(k) { if (shipCount() >= slots.ship() || !pay(SHIPS[k].cost))
+    ship(k) { if (shipCount() >= slots.ship() || S.ships[k] >= SHIP_MAX || !pay(SHIPS[k].cost))
         return false; S.ships[k]++; return true; },
     hqReady: () => S.hq < 4 && (!HQS[S.hq + 1].map || S.maps.includes(HQS[S.hq + 1].map)),
     hq() { if (!A.hqReady() || !pay(HQS[S.hq + 1].cost))
@@ -6329,8 +6339,14 @@ function readSave(alt) {
     for (const id in d.rv)
         if (!PLOT[id] || d.b[id] || !KINDS[d.rv[id].k] || !BRAND[d.rv[id].r])
             delete d.rv[id];
+    const cut = trimShips(d);
+    if (cut.n)
+        shipsCut = cut;
     return d;
 }
+let shipsCut = null;
+HOOKS.push(() => { if (!shipsCut || !playing)
+    return; const c = shipsCut; shipsCut = null; save(); toast(`New limit: 5 ships of each kind. ${c.n} sold back for ${fmt(c.back)}`, 'good'); });
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
 let report = null;
 function awayPay(sec) {
@@ -6392,14 +6408,15 @@ const FLEET = { truck: { n: 'Trucks', home: 'garage', slot: 'spaces', thumb: 'va
 let fleetOpen = 'truck', cargoPick = false;
 const seenOffers = new Set();
 const newOffers = () => !S.con && fleetRate() > 0 && S.offers.some(o => o && !o.taken && !seenOffers.has(o.id));
-const usedSlots = (m) => m === 'truck' ? vehCount() : m === 'train' ? S.trains : shipCount(), allSlots = (m) => m === 'truck' ? slots.veh() : m === 'train' ? slots.train() : slots.ship();
+const usedSlots = (m) => m === 'truck' ? vehCount() : m === 'train' ? S.trains : shipCount(), allSlots = (m) => m === 'truck' ? slots.veh() : m === 'train' ? slots.train() : Math.min(slots.ship(), SHIP_MAX * Object.keys(SHIPS).length);
 const perSec = (d, m) => d.load ? payOf(d, m) / d.t * speedOf(m) : 0;
 const haulsOf = (m) => m === 'truck' ? Object.keys(VEH).map(k => [k, VEH[k], S.veh[k], 'veh|' + k]) : m === 'train' ? [['train', TRAIN, S.trains, 'train']] : Object.keys(SHIPS).map(k => [k, SHIPS[k], S.ships[k], 'ship|' + k]);
 const haulOf = (m, k) => haulsOf(m).find(h => h[0] === k);
 /* how many "Fill slots" would buy: as far as free slots and cash go */
 const fillCount = (m, k) => { const h = haulOf(m, k); if (!h)
     return 0; let n = Math.min(allSlots(m) - usedSlots(m), Math.floor(S.cash / h[1].cost)); if (!h[1].load)
-    n = Math.min(n, 10 - h[2]); return Math.max(0, n); };
+    n = Math.min(n, 10 - h[2]); if (m === 'ship')
+    n = Math.min(n, SHIP_MAX - h[2]); return Math.max(0, n); };
 function modeCard(m) {
     const F = FLEET[m], on = fleetOpen === m, used = usedSlots(m), max = allSlots(m), locked = m === 'ship' && S.hq < 2, rate = haulsOf(m).reduce((a, h) => a + perSec(h[1], m) * h[2], 0);
     const head = `<button class="modehead" data-a="fleet|${m}" aria-expanded="${on}"><span><b>${F.n}</b><small>${locked ? 'Needs Corporate HQ' : max ? `${used} of ${max} ${F.slot} · ${CARGO[S.cargo[m]].n}` : 'No ' + KINDS[F.home].n.toLowerCase() + ' yet'}</small></span><b class="num">${fmt(rate)}/s</b><i aria-hidden="true">${on ? '▲' : '▼'}</i></button>`;
@@ -6408,8 +6425,8 @@ function modeCard(m) {
     if (locked)
         return `<div class="mode">${head}<p class="note">Cargo ships need a Corporate HQ, the Port district and a port facility.</p>${btn('open|hq', 'Go to HQ')}</div>`;
     const cargo = `<div class="cargoline"><span>Carrying <b>${CARGO[S.cargo[m]].n}</b> · <span class="num">${fmt(CARGO[S.cargo[m]].v * trade())}</span> a container</span><button class="b alt" data-a="cargopick">${cargoPick ? 'Close' : 'Change'}</button></div>` + (cargoPick ? `<div class="chips">${Object.keys(CARGO).map(k => `<button class="${cargoOpen(k) ? '' : 'lk'}" data-a="${cargoOpen(k) ? `cargo|${m}|${k}` : `say|Needs ${CARGO[k].need} warehouse level${CARGO[k].need > 1 ? 's' : ''} in total`}" aria-pressed="${S.cargo[m] === k}">${CARGO[k].n}<small class="num">${cargoOpen(k) ? fmt(CARGO[k].v * trade()) + ' a container' : CARGO[k].need + ' warehouse level' + (CARGO[k].need > 1 ? 's' : '')}</small></button>`).join('')}</div>` : '');
-    const rows = haulsOf(m).map(([k, d, n, a]) => { const full = used >= max || (!d.load && n >= 10), fill = fillCount(m, k); return `<div class="veh"><img alt="" src="${THUMB[k]}"><div><h4>${d.n} <span class="num">×${n}</span></h4><p>${d.load ? `<b class="num">${fmt(perSec(d, m))}/s</b> each<br>${d.load < 1 ? '¼' : d.load} cont. every ${d.t}s` : '<b>+2% income</b> each<br>up to 10 cars'}</p></div><div class="vbuy">${full ? '<span class="note">Full</span>' : btn(a, 'Buy', d.cost) + (fill > 1 ? `<button class="b alt" data-a="fill|${m}|${k}">Fill ×${fill} <span class="num">${fmt(fill * d.cost)}</span></button>` : '')}</div></div>`; }).join('');
-    return `<div class="mode on">${head}${max ? cargo + rows + (used >= max ? `<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>` : '') : btn('place|' + F.home, 'Build a ' + KINDS[F.home].n.toLowerCase())}</div>`;
+    const rows = haulsOf(m).map(([k, d, n, a]) => { const top = m === 'ship' && n >= SHIP_MAX, full = used >= max || top || (!d.load && n >= 10), fill = fillCount(m, k); return `<div class="veh"><img alt="" src="${THUMB[k]}"><div><h4>${d.n} <span class="num">×${n}${m === 'ship' ? ` of ${SHIP_MAX}` : ''}</span></h4><p>${d.load ? `<b class="num">${fmt(perSec(d, m))}/s</b> each<br>${d.load < 1 ? '¼' : d.load} cont. every ${d.t}s` : '<b>+2% income</b> each<br>up to 10 cars'}</p></div><div class="vbuy">${full ? `<span class="note">${top ? 'Limit reached' : 'Full'}</span>` : btn(a, 'Buy', d.cost) + (fill > 1 ? `<button class="b alt" data-a="fill|${m}|${k}">Fill ×${fill} <span class="num">${fmt(fill * d.cost)}</span></button>` : '')}</div></div>`; }).join('');
+    return `<div class="mode on">${head}${max ? cargo + rows + (m === 'ship' && max >= SHIP_MAX * 3 ? `<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>` : used >= max ? `<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>` : '') : btn('place|' + F.home, 'Build a ' + KINDS[F.home].n.toLowerCase())}</div>`;
 }
 const V = {
     plot(id) {

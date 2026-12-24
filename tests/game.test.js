@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={goodsGroups,laneRisk,steer,steerCost,towerUp,towerStep,towerCost,MARS,marsLoad,marsGo,marsStep,marsShort,surveyAll,idleMines,rebuildAll,globalMul,stockCap,explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={trimShips,goodsGroups,laneRisk,steer,steerCost,towerUp,towerStep,towerCost,MARS,marsLoad,marsGo,marsStep,marsShort,surveyAll,idleMines,rebuildAll,globalMul,stockCap,explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -386,4 +386,9 @@ test('auto-sell and auto-buy work at once, also with little stock or no factory'
 
 test('the market lists every good exactly once', () => {
   const g = game(), l = g.goodsGroups().flatMap(q => q[1]); assert.strictEqual(l.length, Object.keys(g.GOODS).length); assert.strictEqual(new Set(l).size, l.length);
+});
+
+test('five ships of each kind at most; extra ones in an old save are paid back', () => {
+  const g = game(), S = g.S; S.cash = 1e9; S.ships.mega = 66; S.ships.freight = 7; const w = g.netWorth ? g.netWorth() : 0, c = S.cash, r = g.trimShips(S);
+  assert.strictEqual(S.ships.mega, 5); assert.strictEqual(S.ships.freight, 5); assert.strictEqual(r.n, 63); assert.strictEqual(S.cash - c, 61 * 4e7 + 2 * 4e6); if (w) assert.strictEqual(g.netWorth(), w); assert.strictEqual(g.trimShips(S).n, 0);
 });

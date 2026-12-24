@@ -11,7 +11,7 @@ const KINDS:Record<string,Kind>={
  ware:{n:'Warehouse',cat:'Logistics',zone:'I',size:1,price:12e4,inc:900,work:20,hq:1,d:'+4% cargo value per level. Unlocks better cargo.'},
  yard:{n:'Container yard',cat:'Logistics',zone:'I',size:2,price:6e5,inc:4200,work:35,hq:1,d:'+8% cargo value per level.'},
  term:{n:'Train terminal',cat:'Logistics',zone:'I',size:2,price:9e5,inc:3500,work:60,hq:1,d:'Runs 1 cargo train per level.'},
- port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:6e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level.'},
+ port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:6e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level, up to 5 of each kind.'},
  farm:{n:'Grain farm',cat:'Industry',zone:'F',size:1,price:8e3,inc:0,work:8,out:'grain',rate:.8,maps:[1,6],d:'Fields, a barn and a silo.'},
  timber:{n:'Timber camp',cat:'Industry',zone:'F',size:1,price:1e4,inc:0,work:10,out:'wood',rate:.8,maps:[1,6],d:'Fells and stacks logs.'},
  quarry:{n:'Sand quarry',cat:'Industry',zone:'F',size:1,price:9e3,inc:0,work:9,out:'sand',rate:.9,maps:[1,7,8],d:'Digs and sorts sand for glass.'},
@@ -281,6 +281,9 @@ const cargoOpen=c=>lv('ware')>=CARGO[c].need;
 const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*taxMul()*trade()*evMul(mode)*satMul('Logistics');
 const speedOf=mode=>evOn('storm')&&mode==='ship'?.35:1;
 const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
+/* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
+const SHIP_MAX=5;
+function trimShips(d:any){let n=0,back=0;for(const k in SHIPS){const x=(d.ships[k]||0)-SHIP_MAX;if(x>0){d.ships[k]=SHIP_MAX;n+=x;back+=x*SHIPS[k].cost}}d.cash+=back;return{n,back}}
 const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
 function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],'truck')/VEH[k].t;
  s+=S.trains*payOf(TRAIN,'train')/TRAIN.t;for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],'ship')*speedOf('ship')/SHIPS[k].t;return s}
@@ -310,7 +313,7 @@ const A={ // every way the player can change the company
  promo(id){const b=S.b[id];if((b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;return true},
  veh(k){if(vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
  train(){if(S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
- ship(k){if(shipCount()>=slots.ship()||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
+ ship(k){if(shipCount()>=slots.ship()||S.ships[k]>=SHIP_MAX||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
  hqReady:()=>S.hq<4&&(!HQS[S.hq+1].map||S.maps.includes(HQS[S.hq+1].map)),
  hq(){if(!A.hqReady()||!pay(HQS[S.hq+1].cost))return false;S.hq++;return true},
  dist(d){if(S.dist.includes(d)||S.hq<DIST[d].hq||!pay(DIST[d].cost))return false;S.dist.push(d);return true},
