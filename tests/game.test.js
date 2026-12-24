@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={towerUp,towerStep,towerCost,MARS,marsLoad,marsGo,marsStep,marsShort,surveyAll,idleMines,rebuildAll,globalMul,stockCap,explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -341,4 +341,13 @@ test('aluminium feeds the drone and electric car plants, and both still add valu
   for (const k of ['dronef', 'evf']) { const K = g.KINDS[k]; assert.ok(K.in.alum); const cost = Object.entries(K.in).reduce((a, [q, n]) => a + n * g.GOODS[q].p, 0); assert.ok(cost < g.GOODS[K.out].p * .7, k) }
   const p = g.PLOTS[1].find(p => g.fits('dronef', p)); S.b[p.id] = { k: 'dronef', l: 1, v: 6e5 }; S.stock.plastic = 20; g.tick(5); assert.ok(!S.stock.drone);
   S.autoBuy = { alum: true }; g.tick(5); assert.ok(S.stock.drone > 0, 'buys aluminium by itself');
+});
+
+test('Rocket HQ floors, Mars stages and the command centre', () => {
+  const g = game(), S = g.S; S.cash = 1e14; S.hq = 4; S.space.built = 3; S.deep.st = 3; S.maps = [1, 5, 9]; g.CLOCK.ready = true; let t = 1e12; g.CLOCK.now = () => t;
+  const m0 = g.globalMul(); for (let i = 0; i < 5; i++) { assert.ok(g.towerUp()); assert.ok(!g.towerUp()); t += 1e9; assert.ok(g.towerStep()) } assert.ok(!g.towerUp()); assert.ok(Math.abs(g.globalMul() / m0 - 1.25) < 1e-9);
+  for (const s of g.MARS) { for (const k in s.need) assert.ok(s.need[k] <= g.stockCap(), k + ' fits in storage'); S.stock = {}; assert.ok(!g.marsGo()); for (const k in s.need) S.stock[k] = s.need[k] / 2; g.marsLoad(); assert.ok(g.marsShort().length); for (const k in s.need) S.stock[k] = s.need[k]; g.marsLoad(); assert.strictEqual(g.marsShort().length, 0); assert.ok(g.marsGo()); assert.ok(!g.marsStep()); t += 1e9; assert.ok(g.marsStep()) }
+  assert.strictEqual(S.mars.st, 6); assert.ok(!g.marsGo());
+  g.PLOTS[9].filter(p => p.zone === 'F' && p.size === 1).slice(0, 3).forEach(p => S.b[p.id] = { k: 'digcu', l: 1, v: 1e5 }); assert.strictEqual(g.surveyAll(), 3); assert.strictEqual(g.idleMines().length, 0);
+  const p = g.PLOTS[1].find(p => p.zone === 'C' && p.size === 1); S.dis.lost = [{ id: p.id, k: 'shop1', l: 2, v: 1e4 }]; assert.strictEqual(g.rebuildAll().length, 1); assert.strictEqual(S.dis.lost.length, 0);
 });

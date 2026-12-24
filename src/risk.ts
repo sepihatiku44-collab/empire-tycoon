@@ -78,3 +78,31 @@ const knownMaps=()=>Object.keys(MAPS).map(Number).filter(known);
 const exploreCost=(m:number)=>Math.ceil(MAPS[m].cost*.1), exploreTime=(m:number)=>(MAPS as any)[m].trip*6e4;
 function explore(m:number){if(!CLOCK.ready||S.exp.trip||!MAPS[m]||known(m)||!pay(exploreCost(m)))return false;S.exp.trip={m,from:S.map,at:CLOCK.now(),end:CLOCK.now()+exploreTime(m)};return true}
 function exploreStep(){const t=S.exp.trip;if(!t||!CLOCK.ready||CLOCK.now()<t.end)return 0;S.exp.trip=null;S.exp.known=[...S.exp.known,t.m];return t.m}
+
+/* ---- Rocket HQ grows taller: levels 6 to 10, each for good and each twice the price of the last ---- */
+const TOWER_MAX=5, towerCost=(n=S.tower.lv)=>3e10*2**n, towerTime=(n=S.tower.lv)=>(n+1)*2*HOUR;
+function towerUp(){if(S.hq<4||!CLOCK.ready||S.tower.end||S.tower.lv>=TOWER_MAX||!pay(towerCost()))return false;S.tower.end=CLOCK.now()+towerTime();return true}
+function towerStep(){if(!S.tower.end||!CLOCK.ready||CLOCK.now()<S.tower.end)return false;S.tower={lv:S.tower.lv+1,end:0};return true}
+
+/* ---- the Mars colony: every stage takes goods from storage, then cash and a voyage ---- */
+const MARS=[
+ {n:'Landing site',d:'A pad, a beacon and the first supplies.',cost:5e10,h:2,need:{alum:800,fuel:400}},
+ {n:'Solar field',d:'Power for everything that follows.',cost:8e10,h:4,need:{batt:800,chip:200}},
+ {n:'Habitat domes',d:'Room for the first hundred settlers.',cost:12e10,h:6,need:{glass:2000,alum:1500}},
+ {n:'Greenhouses',d:'Fresh food on the red planet.',cost:18e10,h:8,need:{food:2000,plastic:1500}},
+ {n:'Mars factory',d:'Builds with what the ground gives.',cost:25e10,h:12,need:{mach:500,steel:2000,chip:500}},
+ {n:'Mars City',d:'A second home for your company.',cost:4e11,h:24,need:{ev:200,drone:400,jewel:50}}] as {n:string;d:string;cost:number;h:number;need:Record<string,number>}[];
+const marsOpen=()=>S.hq>=4&&S.space.built>=3&&S.deep.st>=3;
+const marsShort=()=>{const m=MARS[S.mars.st];return m?Object.keys(m.need).filter(g=>(S.mars.got[g]||0)<m.need[g]):[]};
+/* loads whatever storage holds towards this stage; returns how many units went aboard */
+function marsLoad(){const m=MARS[S.mars.st];if(!marsOpen()||!m||S.mars.end)return 0;let n=0;for(const g of marsShort()){const q=Math.min(Math.floor(have(g)),m.need[g]-(S.mars.got[g]||0));if(q>0){S.stock[g]=have(g)-q;S.mars.got[g]=(S.mars.got[g]||0)+q;n+=q}}return n}
+function marsGo(){const m=MARS[S.mars.st];if(!marsOpen()||!m||S.mars.end||!CLOCK.ready||marsShort().length||!pay(m.cost))return false;S.space.spent+=m.cost;S.mars.end=CLOCK.now()+m.h*HOUR*tripShare();return true}
+function marsStep(){if(!S.mars.end||!CLOCK.ready||CLOCK.now()<S.mars.end)return 0;S.mars={st:S.mars.st+1,end:0,got:{}};return S.mars.st}
+
+/* ---- the command centre: one press for every island ---- */
+const idleMines=()=>Object.keys(S.b).filter(i=>digs(i)&&!S.b[i].fresh&&!S.b[i].sv&&!(S.b[i].dep&&S.b[i].dep.left>0));
+const surveyAllCost=()=>idleMines().reduce((a,i)=>a+surveyCost(i),0);
+function surveyAll(){let n=0;for(const i of idleMines().sort((a,b)=>surveyCost(a)-surveyCost(b)))if(survey(i))n++;return n}
+const canRebuild=()=>S.dis.lost.filter(q=>vacant(PLOT[q.id]));
+function rebuildAll(){const done:string[]=[];for(let i=0;i<S.dis.lost.length;){const id=S.dis.lost[i].id;if(rebuild(i))done.push(id);else i++}return done}
+const islandIncome=(m:number)=>standing().filter(i=>PLOT[i].map===m).reduce((a,i)=>a+incOf(i),0);

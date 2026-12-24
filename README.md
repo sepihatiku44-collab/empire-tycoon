@@ -129,3 +129,6 @@ Bencana setiap 10-15 minit bermain (gempa, taufan, kebakaran), amaran 60 saat, t
 Pulau 12-16 (arang, bauksit, emas, nadir bumi, berlian) bermula sebagai Unknown island. Ekspedisi: 10% harga pulau, 5-45 minit ikut jam server, satu kapal pada satu masa. Kilang baru: aluminium, cip mikro, barang kemas.
 
 Aluminium: bahan untuk dron (plastik 2 + aluminium 1) dan kereta elektrik (bateri 3 + aluminium 2 + keluli 1 + kaca 2). Simpanan lama yang sudah ada kilang itu dapat auto-buy aluminium.
+
+## Rocket HQ, bilik kawalan, Marikh
+Tingkat HQ 6-10: +5% setiap satu, $30B berganda, 2-10 jam. Bilik kawalan (Rocket HQ): baiki, tinjau, bina semula semua pulau sekali tekan. Koloni Marikh: perlu 3 modul stesen; 6 peringkat, barang + duit + masa, +4% setiap satu.

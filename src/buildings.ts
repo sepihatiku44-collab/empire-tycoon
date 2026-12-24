@@ -304,13 +304,23 @@ const HQ: ((g: Geo) => void)[] = [
     g.dome(0, y, -1, 4.6, 3, '#9dbcc6', { n: 20, m: 'glass' }).cyl(0, y + 2.9, -1, .26, .05, 10, '#c3c7c5', { n: 8 }).box(0, y + 12.8, -1, .35, .35, .35, '#ff5a4a', { m: 'light' });
     for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
   },
-  g=>{ // Rocket HQ: a tower shaped like a launch vehicle beside its service gantry
-  g.cyl(0,0,0,16,15.4,1,'#dfe3e2',{n:32}).cyl(0,1,0,12.5,12.2,.8,'#46555c',{n:32}).cyl(0,1.8,0,9.4,9.4,.15,'#f2b632',{n:32}).cyl(0,1.95,0,8.8,8.8,.1,'#46555c',{n:32});for(let i=0;i<24;i++){const a=i/24*6.283;g.box(Math.cos(a)*14,1,Math.sin(a)*14,.7,.5,.7,i%2?'#ffb03a':'#7fe3ff',{m:'light'})}
-  for(let i=0;i<4;i++)g.at(0,1.8,0,i*1.5708+.785,g=>{g.ext([[4,0],[11,0],[10.4,5],[4,24]],0,1.4,'#e2542c').box(8.6,0,0,3.4,.8,3.4,'#fff')});
-  let y=1.8;for(const[r,R,h,c]of([[3.6,4.8,3,'#46555c'],[4.8,5.6,26,'#f7f7f3'],[5.6,5.6,22,'#f7f7f3'],[5.6,4.6,16,'#f7f7f3'],[4.6,2.6,10,'#f7f7f3'],[2.6,.15,9,'#e2542c']] as [number,number,number,string][])){g.cyl(0,y,0,r,R,h,c,{n:20});const n=Math.floor(h/2.6);if(c==='#f7f7f3')for(let i=0;i<n;i++){const t=(i+.3)/n,q=r+(R-r)*t+.12;g.cyl(0,y+h*t,0,q,q+(R-r)/n*.45,1.3,'#7cc7e0',{n:20,m:'glass'})}y+=h;if(h>12)g.cyl(0,y-.4,0,R+.5,R+.5,.8,'#e2542c',{n:20})}
-  g.cyl(0,y,0,.12,.03,6,'#fff',{n:4});
-  g.at(-11.5,1,0,0,g=>{for(const x of[-1.6,1.6])for(const z of[-1.6,1.6])g.box(x,0,z,.45,64,.45,'#d1462b');for(let i=0;i<16;i++){g.box(0,i*4,0,3.6,.3,3.6,'#d1462b');if(i%2)g.box(0,i*4+.3,0,.5,.5,.5,'#ffb03a',{m:'light'})}for(const h of[18,36,54])g.box(4,h,0,6,1.5,1.6,'#f4f1e8').box(4,h+.4,.85,5,.7,.06,'#7fe3ff',{m:'light'});g.box(0,64,0,.8,.8,.8,'#ff5a4a',{m:'light'})});
-  for(const[x,z]of[[-13,-13],[13,-13],[13,13],[-13,13]]){P.pine(g,x,z,1.1);P.bush(g,x*.93,z*1.1)}},
+  g => { // Rocket HQ: a supertall tower with rocket lines. Every bought storey block makes it higher
+    const lv = S.tower.lv, white = '#e2e4e0', rib = '#cfd3d0', tint = '#3f5c70', z = -2, N = 32;
+    g.tex(SF.paving, () => g.box(0, 0, 0, 31, .25, 31, '#c4bfb2')).cyl(0, .25, z, 13, 13, .35, STONE_DARK, { n: 40 }); curtainDrum(g, 0, .6, z, 11.6, 11.2, 5, '#55707c', 40, 5); g.cyl(0, 5.6, z, 12.6, 12.6, .5, white, { n: 40 }).cyl(0, 6.1, z, 11.4, 11.4, .3, '#5f7a4a', { n: 40 });
+    for (let i = 0; i < 20; i++) { const a = i / 20 * 6.28319; strut(g, [Math.cos(a) * 12.4, .6, z + Math.sin(a) * 12.4], [Math.cos(a) * 11.9, 5.7, z + Math.sin(a) * 11.9], .32, white) }
+    // the shaft swells a little, then closes to a point: radius against height
+    const H = 58 + lv * 7, R = (k: number) => k < .55 ? 6.9 + Math.sin(k / .55 * 1.5708) * .9 : 7.8 * Math.cos((k - .55) / .45 * 1.18), parts = 7 + lv, at = (k: number) => 6.4 + H * k; let y = 6.4;
+    for (let i = 0; i < parts; i++) { const k0 = i / parts, k1 = (i + 1) / parts; curtainDrum(g, 0, at(k0), z, R(k0), R(k1), at(k1) - at(k0), tint, N, 2); if (i % 2 && i < parts - 1) g.cyl(0, at(k1) - .35, z, R(k1) + .16, R(k1) + .16, .7, '#2f3a40', { n: N }) } y = at(1);
+    // eight white ribs run from flared feet to the crown, the way fins run up a rocket
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28319 + .3927, c = Math.cos(a), q = Math.sin(a), p = (r: number, Y: number) => [c * r, Y, z + q * r]; strut(g, p(11.4, .6), p(R(.12) + .5, at(.12)), .95, white); for (let j = 1; j < 14; j++) { const k0 = .12 + .88 * (j - 1) / 13, k1 = .12 + .88 * j / 13; strut(g, p(R(k0) + .3, at(k0)), p(R(k1) + .3, at(k1)), .62 - .3 * k0, i % 2 ? white : rib) } }
+    g.cyl(0, y - .1, z, R(1) + .5, R(1) + .3, .9, white, { n: N }).cyl(0, y + .8, z, R(1), .3, 5, '#aebcc4', { n: 20, m: 'metal' }).cyl(0, y + 5.8, z, .28, .05, 9, '#c3c7c5', { n: 8 }).box(0, y + 14.6, z, .4, .4, .4, '#ff5a4a', { m: 'light' });
+    // glass lift on the front, helipad terrace, entrance and plaza
+    g.box(0, 6, z + 7.9, 2, H * .5, 1.1, '#8fb0bd', { m: 'glass' }); for (const x of [-1.1, 1.1]) g.box(x, 6, z + 8.3, .16, H * .5, .3, white); g.box(0, 6 + H * .22, z + 7.9, 1.7, 1.7, 1, '#fff0cf', { m: 'light' });
+    g.box(9.6, 14, z, 7, .4, 2.4, white, { bot: 1 }).cyl(13, 14, z, 3.6, 3.6, .45, '#4f585b', { n: 28 }).cyl(13, 14.46, z, 2.7, 2.7, .03, '#e8e8e2', { n: 28 }).cyl(13, 14.5, z, 2.35, 2.35, .03, '#4f585b', { n: 28 }).box(12.2, 14.54, z, .35, .03, 2, '#e8e8e2').box(13.8, 14.54, z, .35, .03, 2, '#e8e8e2').box(13, 14.54, z, 1.3, .03, .35, '#e8e8e2'); strut(g, [13, 14, z], [8, 7, z], .5, white);
+    g.box(0, 3.6, z + 12.6, 7, .3, 3.2, white, { bot: 1 }); for (const x of [-3, 3]) g.cyl(x, .25, z + 13.8, .14, .14, 3.4, '#9aa1a3', { n: 10 });
+    for (let i = 0; i < 4 + lv * 2; i++) { const a = i / (4 + lv * 2) * 6.28319; g.box(Math.cos(a) * 12.9, .6, z + Math.sin(a) * 12.9, .35, .2, .35, '#fff0cf', { m: 'light' }) }
+    for (const [x, q] of [[-13, -13], [13, -13], [-13, 8], [13, 9]]) P.tree(g, x, q, 1.05); P.planter(g, -8, 13, 4, 1.4); P.planter(g, 8, 13, 4, 1.4);
+  },
 ];
 
 /* ---------- mines and rigs ---------- */

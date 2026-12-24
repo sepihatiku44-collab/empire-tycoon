@@ -121,7 +121,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},tower:{lv:0,end:0},mars:{st:0,end:0,got:{}},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -168,7 +168,7 @@ const tripShare=()=>1-.1*orbLv('drive');
 const MODULES=[['Power module',3e9,1],['Living quarters',5e9,2],['Science lab',8e9,4],['Docking ring',12e9,6],['Observatory',18e9,8]] as [string,number,number][];
 const ROCKS=[[.45,.2,'Mostly dust'],[.32,1,'Iron and nickel'],[.18,2,'Rich platinum vein'],[.05,4,'Jackpot: a solid gold rock']] as [number,number,string][];
 const HOUR=36e5, MOON_TIME=4*HOUR, MOON_BOOST=24*HOUR, PROBE_TIME=2*HOUR;
-const deepMul=()=>(1+.03*S.deep.st)*(CLOCK.ready&&S.deep.boost>CLOCK.now()?1.15:1);
+const deepMul=()=>(1+.05*S.tower.lv)*(1+.04*S.mars.st)*(1+.03*S.deep.st)*(CLOCK.ready&&S.deep.boost>CLOCK.now()?1.15:1);
 const deepOpen=()=>S.hq>=4&&S.space.built>=3&&CLOCK.ready;
 const moonCost=()=>Math.max(2e9,Math.floor(bizIncome()*86400*.1));
 const probeCost=()=>Math.max(5e8,Math.floor(netWorth()*.01));
@@ -287,7 +287,7 @@ function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payO
 const bizValue=()=>Object.values(S.b).filter(b=>!isLogi(b.k)).reduce((a,b)=>a+b.v,0);
 const logiAssets=()=>{let s=S.trains*TRAIN.cost;for(const k in VEH)s+=S.veh[k]*VEH[k].cost;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].cost;
  return s+Object.values(S.b).filter(b=>isLogi(b.k)).reduce((a,b)=>a+b.v,0)};
-const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0);
+const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0)+Array.from({length:S.tower.lv},(_,i)=>towerCost(i)).reduce((a,b)=>a+b,0);
 const landValue=()=>S.maps.reduce((a,m)=>a+MAPS[m].cost,0)+S.dist.reduce((a,d)=>a+DIST[d].cost,0);
 const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+(S.rdSpent||0)+megaValue()+sinkValue()+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
 const score=()=>Math.floor((netWorth()+hqValue()+landValue()+bizValue()+logiAssets()+S.logi)/1e3)+Object.keys(S.b).length*50;
