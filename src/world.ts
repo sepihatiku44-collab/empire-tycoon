@@ -189,17 +189,49 @@ function buildUnits(){const was=new Map(W.unit.map(m=>[m.key,m]));W.unit.forEach
  let n=0;const cap=hi?26:16;for(const u of units)if(u.mode==='truck'&&n++<cap){const k=u.k,big=k==='semi'||k==='cont';const m=mover(k,null,big?8:10,big?haulPlan:stopsPlan,{stop:1.2,len:big?11:7,u,key:u.key});if(k==='cont'){const g=new Geo;P.cont(g,0,1.05,-1.4,CARGO[S.cargo.truck].c,0,7.4);m.box=g.mesh(false,true);m.o.add(m.box);m.arrive=m=>{if(m.leg===2)m.box.visible=false;if(m.leg===0)m.box.visible=true}}}
  for(const m of W.unit){const o=was.get(m.key);if(o)for(const k of['at','path','s','wait','x','z','ry','fresh','leg'])if(o[k]!==undefined)m[k]=o[k]}
  W.tr=[];for(let i=0;i<Math.min(3,S.trains);i++){const t:any=[];for(let j=0;j<8;j++){const g=new Geo;if(j)VM.wagon(g),P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2);else VM.loco(g);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
- W.sh=[];const q=W.quay,berth=[.5,.1,.9];units.filter(u=>u.mode==='ship').sort((a,b)=>b.def.cost-a.def.cost).slice(0,3).forEach((u,i)=>{const g=new Geo;VM[u.k](g,CARGO[S.cargo.ship].c);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);W.g.add(o);const bw={feeder:3,freight:4,mega:5.5}[u.k],x=q.x0+(q.x1-q.x0)*berth[i]+(i===1?-22:i===2?22:0),z=q.z+bw+1.2+i*0,far=150+i*34;
-  W.sh.push({o,u,x,z,inn:new THREE.CatmullRomCurve3([[x+430,far-60],[x+230,far+W.hd-40],[x+90,W.hd+72+i*8],[x+34,z+7],[x,z]].map(p=>new THREE.Vector3(p[0],0,p[1]))),out:new THREE.CatmullRomCurve3([[x,z],[x-34,z+7],[x-90,W.hd+76+i*8],[x-250,far+W.hd-30],[x-430,far-120]].map(p=>new THREE.Vector3(p[0],0,p[1])))})})}
+ buildShips()}
+/* ---------- the port: your ships and visiting merchant ships share three berths ---------- */
+const VISITORS=['Blue Pearl','Sea Falcon','Nusantara Star','Harbour Queen','Golden Strait','Monsoon Bay'];
+function buildShips(){(W.sh||[]).forEach(s=>{free(s.o);free(s.quay);s.tag.remove()});W.sh=[];
+ const q=W.quay,berth=[.5,.1,.9],mine=units.filter(u=>u.mode==='ship').sort((a,b)=>b.def.cost-a.def.cost).slice(0,3),total=Math.min(3,mine.length+2);
+ for(let i=0;i<total;i++){const u=mine[i]||null,k=u?u.k:i%2?'feeder':'freight',colour=u?CARGO[S.cargo.ship].c:pick(CCOL,i*3+W.id);
+  const g=new Geo;VM[k](g,colour);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);W.g.add(o);
+  const bw={feeder:3,freight:4,mega:5.5}[k],x=q.x0+(q.x1-q.x0)*berth[i]+(i===1?-22:i===2?22:0),z=q.z+bw+1.2,far=150+i*34;
+  /* one box swings across on the crane hook, the others pile up on the quay */
+  const quay=new THREE.Group,c=new Geo;P.cont(c,0,0,0,colour,Math.PI/2,5);const lift=c.mesh(false,true);quay.add(lift);
+  const stack=[];for(let n=0;n<6;n++){const b=lift.clone();b.position.set(x-6+(n%3)*6,.1+Math.floor(n/3)*2.45,W.hd+34.5);quay.add(b);stack.push(b)}W.g.add(quay);
+  const tag=document.createElement('div');tag.className='shiptag';$('pops').append(tag);
+  W.sh.push({o,u,x,z,quay,lift,stack,tag,off:[.0,.37,.69][i],name:u?SHIPS[k].n:VISITORS[(i+W.id*2)%VISITORS.length],
+   inn:new THREE.CatmullRomCurve3([[x+430,far-60],[x+230,far+W.hd-40],[x+90,W.hd+72+i*8],[x+34,z+7],[x,z]].map(p=>new THREE.Vector3(p[0],0,p[1]))),out:new THREE.CatmullRomCurve3([[x,z],[x-34,z+7],[x-90,W.hd+76+i*8],[x-250,far+W.hd-30],[x-430,far-120]].map(p=>new THREE.Vector3(p[0],0,p[1])))})}}
+/* One trip as a fraction f. Berthed from .68 round to .24 (unloading, then loading), sailing out until .46, sailing in until .68.
+   Your ships are paid when f wraps to 0, which is while they are alongside. */
+const tagAt=new THREE.Vector3;
+function stepShips(t){let working=false;const show=playing&&!ui&&!placing&&launchT<0&&C.d<430;
+ for(const s of W.sh){const period=s.u?s.u.def.t:80,f=s.u?s.u.t/period:(elapsed/period+s.off)%1,rate=s.u?speedOf('ship'):1,docked=f>=.68||f<.24;let status:string,left:number;
+  if(docked){working=true;const g=(f>=.68?f-.68:f+.32)/.56,unloading=g<.6;s.o.position.set(s.x,-1.3+Math.sin(t+s.x)*.08,s.z);s.o.rotation.y=-Math.PI/2;
+   /* six boxes go ashore, then four go back aboard */
+   const step=unloading?g/.6*6:(g-.6)/.4*4,done=Math.floor(step),part=step-done,ashore=unloading?done:6-done,e=unloading?part:1-part;
+   s.stack.forEach((b,n)=>b.visible=n<ashore-(unloading?0:1));s.lift.visible=true;
+   const to=s.stack[Math.max(0,Math.min(5,unloading?done:ashore-1))].position;
+   s.lift.position.set(s.x+(to.x-s.x)*e,2.6+(to.y-2.6)*e+Math.sin(e*Math.PI)*7,s.z+(to.z-s.z)*e);
+   status=unloading?'Unloading':'Loading';left=(f>=.68?1.24-f:.24-f)*period/rate}
+  else{const leaving=f<.46;let k=leaving?(f-.24)/.22:(f-.46)/.22;k=leaving?k*k:1-(1-k)*(1-k);const c=leaving?s.out:s.inn,p=c.getPoint(k),d=c.getTangent(k);
+   s.o.position.set(p.x,-1.3+Math.sin(t+s.x)*.1,p.z);s.o.rotation.y=Math.atan2(d.x,d.z);s.lift.visible=false;s.stack.forEach((b,n)=>b.visible=!leaving&&n<4);
+   status=leaving?'Departing':'Arriving';left=(.68-f)*period/rate}
+  tagAt.copy(s.o.position);tagAt.y=15;tagAt.project(cam);const on=show&&tagAt.z<1&&Math.abs(tagAt.x)<.92&&Math.abs(tagAt.y)<.8;s.tag.hidden=!on;
+  if(!on)continue;
+  const line=s.u?`${CARGO[S.cargo.ship].n} · ${fmt(payOf(SHIPS[s.u.k],'ship'))}`:'Visiting merchant';
+  const when=docked?`${status}, ${Math.ceil(left)}s`:status==='Arriving'?`Arriving in ${Math.ceil(left)}s`:'Departing';
+  const html=`<b>${s.name}</b><span>${line}</span><span>${when}</span>`;if(s.html!==html)s.tag.innerHTML=s.html=html;
+  s.tag.style.transform=`translate(${(tagAt.x+1)/2*innerWidth}px,${(1-tagAt.y)/2*innerHeight}px) translate(-50%,-100%)`}
+ return working}
 function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
 
 function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t;
  for(const m of W.unit)stepMover(m,dt);
  const L=railLen(W);W.trS=(W.trS||0)+dt*13;for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
- // ship clock: cargo is paid when unloading ends, so the berth time sits either side of zero
- let working=false;for(const s of W.sh){const f=s.u.t/s.u.def.t;let p,q,c,k;if(f<.12||f>.72){p=s.inn.getPoint(1);s.o.position.set(s.x,-1.3+Math.sin(t+s.x)*.08,s.z);s.o.rotation.y=-Math.PI/2;working=true;continue}
-  if(f<.42){k=(f-.12)/.3;k=k*k;c=s.out}else{k=(f-.42)/.3;k=1-(1-k)*(1-k);c=s.inn}p=c.getPoint(k);q=c.getTangent(k);s.o.position.set(p.x,-1.3+Math.sin(t+s.x)*.1,p.z);s.o.rotation.y=Math.atan2(q.x,q.z)}
+ const working=stepShips(t);
  for(const c of W.cr){const a=t*.5+c.i*1.7,on=working||!c.live&&0;c.hk.position.set(0,on?6+Math.sin(a*2)*4.2+0:9,on?5+Math.sin(a)*11:2);c.hk.scale.y=1}
  for(const f of W.anim)f(t);
  animPad(t);
