@@ -4323,26 +4323,82 @@ function makeSatellite(kind) {
 function orbitStart() {
     if (!GL.sc)
         globeBuild();
-    const o = new THREE.Group, col = HQ_TINT(), white = '#eceeec', stage = new Soft; // the last stage lies along +z
-    stage.lathe(0, 0, 0, [[1.9, -7.4], [2, -7.2], [2, 0], [2.1, .3]], (_, __, p) => p[2] > -.6 ? col : p[2] < -6.6 ? '#25292c' : white, 40, 'z');
-    stage.disc(0, 0, -7.4, 1.9, '#33302d', -1, 'z');
-    stage.disc(0, 0, .3, 2.1, '#59636a', 1, 'z');
-    stage.lathe(0, 0, 0, [[.4, -7.4], [.6, -8.2], [1.1, -9.3], [1.35, -10.2]], '#6b6460', 28, 'z');
-    stage.lathe(0, 0, 0, [[1.33, -10.18], [1, -9.3], [.4, -7.6]], '#1a1715', 28, 'z');
-    o.add(stage.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .08, side: THREE.DoubleSide })));
-    const shell = [0, 1].map(h => { const s = new Soft, rings = []; for (let i = 0; i <= 18; i++) {
-        const z = i < 6 ? .3 + i * .9 : 4.8 + (i - 5) / 13 * 5.4, t = Math.max(0, (z - 4.8) / 5.4), r = 2.45 * Math.sqrt(Math.max(0, 1 - t * t * .985));
-        const a = [];
-        for (let j = 0; j <= 16; j++) {
-            const b = h * Math.PI + j / 16 * Math.PI;
-            a.push([Math.cos(b) * r, Math.sin(b) * r, z]);
+    /* the last stage lies along +z. Painted like the rocket on the pad: weld lines, frost on the cold tank, black interstage, company band and the name */
+    const o = new THREE.Group, col = HQ_TINT(), white = '#d3d7d6', stage = new Soft, mat = (rough, metal) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: .45, side: THREE.DoubleSide });
+    const wall = [[1.86, -7.4], [2, -7.15]];
+    for (let z = -7; z <= .1; z += .1)
+        wall.push([2, z]);
+    wall.push([2.1, .3]);
+    const paint = (z, j) => z < -6.1 ? '#23282b' : z < -5.7 ? col : z > -.25 ? '#8d9698' : z > -.85 ? col : Math.abs(((z + 20) % 1.35) - .67) < .055 ? '#aeb5b4' : z < -3.4 ? (j % 11 === 0 ? '#bcc3c3' : '#c4ccd0') : j % 22 === 0 ? '#b4bab9' : white;
+    stage.lathe(0, 0, 0, wall, (_, j, p) => paint(p[2], j), 44, 'z');
+    stage.disc(0, 0, -7.4, 1.86, '#2a2725', -1, 'z');
+    stage.disc(0, 0, .3, 2.1, '#4c555a', 1, 'z');
+    stage.lathe(0, 0, 0, [[.36, -7.3], [.52, -7.9], [.85, -8.7], [1.14, -9.5], [1.34, -10.3]], (_, j, p) => p[2] < -9.9 ? '#3b3532' : j % 4 === 0 ? '#6f6059' : '#8a7a70', 32, 'z');
+    stage.lathe(0, 0, 0, [[1.32, -10.28], [1, -9.3], [.36, -7.6]], '#161210', 32, 'z');
+    o.add(stage.mesh(mat(.42, .1)));
+    const bits = new Geo, dark = '#33393c';
+    bits.box(0, 1.98, -3.5, .3, .2, 6.2, '#9aa2a3', { bot: 1 }); // cable duct, thruster pods, gold tanks round the engine, payload adapter
+    for (let i = 0; i < 4; i++) {
+        const a = i * 1.5708 + .785, x = Math.cos(a), y = Math.sin(a);
+        bits.box(x * 2.08, y * 2.08 - .2, -1.7, .45, .4, .8, dark, { bot: 1 });
+        for (const q of [-.3, .3])
+            bits.box(x * 2.32, y * 2.32 - .08, -1.7 + q, .16, .16, .16, '#8a7a70', { bot: 1 });
+        strut(bits, [x * 1.3, y * 1.3, .3], [x * .8, y * .8, 1.25], .1, '#9aa2a3');
+        strut(bits, [Math.cos(a + .6) * 1.3, Math.sin(a + .6) * 1.3, .3], [x * .8, y * .8, 1.25], .1, '#9aa2a3');
+    }
+    o.add(bits.mesh(false, false));
+    const tanks = new Soft;
+    for (let i = 0; i < 6; i++) {
+        const a = i * 1.047, x = Math.cos(a) * 1.25, y = Math.sin(a) * 1.25;
+        tanks.lathe(x, y, -7.75, Array.from({ length: 9 }, (_, k) => { const b = -1.5708 + k / 8 * 3.1416; return [Math.cos(b) * .38, Math.sin(b) * .38]; }), i % 2 ? '#b98d33' : '#8d9698', 16, 'z');
+    }
+    tanks.lathe(0, 0, 0, [[.95, 1.15], [.95, 1.35], [.8, 1.36]], '#8d9698', 28, 'z');
+    o.add(tanks.mesh(mat(.3, .55)));
+    {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 256;
+        const x = c.getContext('2d');
+        x.fillStyle = '#232b30';
+        x.font = '800 190px Lexend,system-ui,sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.letterSpacing = '22px';
+        x.fillText('ASTRA', 520, 136);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        for (const h of [0, Math.PI]) {
+            const L = 4.2, g = new THREE.PlaneGeometry(L, 1.05, 1, 10), P = g.attributes.position;
+            for (let i = 0; i < P.count; i++) {
+                const l = P.getX(i), b = P.getY(i) / 2.02;
+                P.setXYZ(i, Math.cos(h + b) * 2.02, Math.sin(h + b) * 2.02, -3 + (h ? l : l) * -1);
+            }
+            g.computeVertexNormals();
+            const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, envMapIntensity: .4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+            o.add(m);
         }
-        for (let j = 16; j >= 0; j--) {
-            const b = h * Math.PI + j / 16 * Math.PI;
-            a.push([Math.cos(b) * r * .97, Math.sin(b) * r * .97, z]);
+    }
+    const shell = [0, 1].map(h => {
+        const s = new Soft, rings = [];
+        for (let i = 0; i <= 44; i++) {
+            const z = i < 24 ? .3 + i * .1875 : 4.8 + (i - 24) / 20 * 5.4, t = Math.max(0, (z - 4.8) / 5.4), r = 2.45 * Math.sqrt(Math.max(0, 1 - t * t * .985));
+            const a = [];
+            for (let j = 0; j <= 16; j++) {
+                const b = h * Math.PI + j / 16 * Math.PI;
+                a.push([Math.cos(b) * r, Math.sin(b) * r, z]);
+            }
+            for (let j = 16; j >= 0; j--) {
+                const b = h * Math.PI + j / 16 * Math.PI;
+                a.push([Math.cos(b) * r * .96, Math.sin(b) * r * .96, z]);
+            }
+            rings.push(a);
         }
-        rings.push(a);
-    } s.loft(rings, (_, j) => j > 16 ? '#b9a57a' : white); const m = s.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .05, side: THREE.DoubleSide })); o.add(m); return m; });
+        s.loft(rings, (_, j, p) => j > 16 ? (Math.abs(p[2] % 1.5 - .75) < .1 || j === 25 ? '#8f7d52' : '#b39c66') : j === 16 ? '#59636a' : p[2] < .75 ? '#7f898b' : p[2] > 1.7 && p[2] < 2.5 ? col : p[2] > 9.6 ? '#4c555a' : j === 8 || Math.abs(p[2] - 4.8) < .1 ? '#aeb5b4' : white);
+        const m = s.mesh(mat(.46, .06));
+        o.add(m);
+        return m;
+    });
     const sat = makeSatellite(S.space.m ? S.space.m.k : 'com');
     sat.o.rotation.x = Math.PI / 2;
     sat.o.position.z = 2.4;
@@ -4353,7 +4409,12 @@ function orbitStart() {
     o.scale.setScalar(.05);
     GL.sc.add(o);
     const cam_ = new THREE.PerspectiveCamera(38, 1, .02, 400);
-    orb = { o, shell, sat, fire, cam: cam_, hid: [GL.tags, GL.ring, GL.lane, GL.fleet, GL.sats, GL.alarm, ...Object.values(GL.isle), ...Object.values(GL.fog)].map((x) => { const v = x.visible; x.visible = false; return [x, v]; }) };
+    // hard sunlight, little fill: in space the shadow side of a ship is nearly black
+    const sky_ = GL.sc.children.find((c) => c.isHemisphereLight);
+    const fill = [sky_.intensity, GL.sun.intensity];
+    sky_.intensity = .38;
+    GL.sun.intensity = 2.5;
+    orb = { sky: sky_, fill, o, shell, sat, fire, cam: cam_, hid: [GL.tags, GL.ring, GL.lane, GL.fleet, GL.sats, GL.alarm, ...Object.values(GL.isle), ...Object.values(GL.fog)].map((x) => { const v = x.visible; x.visible = false; return [x, v]; }) };
 }
 function orbitStep(dt) {
     if (!orb)
@@ -4392,7 +4453,7 @@ function orbitStep(dt) {
     GL.cam = keep;
 }
 function orbitEnd() { if (!orb)
-    return; for (const [x, v] of orb.hid)
+    return; orb.sky.intensity = orb.fill[0]; GL.sun.intensity = orb.fill[1]; for (const [x, v] of orb.hid)
     x.visible = v; GL.sc.remove(orb.o); orb.o.traverse((m) => { if (m.geometry)
     m.geometry.dispose(); }); orb = null; }
 </script>
