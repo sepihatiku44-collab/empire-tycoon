@@ -116,7 +116,7 @@ function voyages() {
   return v;
 }
 function globeSync(t: number) {
-  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + birdIds().join() + S.deep.st + S.exp.known.join();
+  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + birdSig() + S.deep.st + S.exp.known.join();
   if (sig !== GL.lanes) {
     GL.lanes = sig; const wipe = (g: any) => { while (g.children.length) { const c = g.children[0]; free(c) } }; wipe(GL.lane);
     const drawn = new Set<string>; for (const q of v) { const k = Math.min(q.a, q.b) + '-' + Math.max(q.a, q.b); if (!drawn.has(k)) { drawn.add(k); GL.lane.add(lane(q.a, q.b, '#ffe08a', 1)) } }
@@ -191,7 +191,7 @@ function raidCard() {
   const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
   const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
-  return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${raidCard()}
+  return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
@@ -216,5 +216,5 @@ HOOKS.push(dt => {
   globeSwitch();
   const land = exploreStep(); if (land) { sfx.big(); toast(`Discovered: ${MAPS[land].n}! Open Map`, 'good'); save(); if (ui && ui.v === 'map') redraw() }
   seaWait += dt; if (seaWait > .5) { seaWait = 0; raidNews(stepSea()); if (GL.on && ui && ui.v === 'map') { if (S.orders.length && !held) redraw() } }
-  const r = !!S.sea.raid; if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
+  const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall; if (r !== raidSeen) { raidSeen = r; document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r); if (r) { sfx.no(); if (!GL.on && S.sea.raid) toast('Pirates have stopped a ship! Open Map', 'bad'); save() } if (GL.on) redraw() }
 });

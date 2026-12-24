@@ -163,7 +163,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -542,7 +542,7 @@ const A = {
         return false; const c = missionCost(k); if (S.space.built < 3 || S.space.m || S.space.sats[k] >= 3 || !pay(c))
         return false; S.space.m = { k, ready: S.t + LOADING, cost: c }; S.space.re = 0; return true; },
     orbit() { const m = S.space.m; if (!m || m.ready > S.t)
-        return null; S.space.sats[m.k]++; S.space.re = (m.land || landing()).filter(q => q).length; S.space.spent += m.cost; S.space.m = null; return m.k; },
+        return null; S.space.sats[m.k]++; S.space.re = (m.land || landing()).filter(q => q).length; S.space.spent += m.cost; S.space.m = null; fuelSync(); return m.k; },
     war(id) { const r = S.rv[id]; if (!r || r.war || r.weak > S.t || !pay(warCost(id)))
         return false; r.war = S.t + 45; return true; },
     buyout(id) { const r = S.rv[id]; if (!r || r.war)
@@ -559,7 +559,7 @@ const A = {
     auto() { if (!S.auto.on || freeBuilders() < builders())
         return null; /* one builder is always left for you */ /* one builder is always left for you */ const id = bulkPlan(managed(), 1).steps[0]; return id && A.up(id) ? id : null; },
     take(id) { const o = S.offers.find(o => o && o.id === id); if (!o || S.con)
-        return false; S.con = { who: o.who, c: o.c, q: o.q, pay: o.pay, time: o.time, end: S.t + o.time, got: 0 }; o.taken = 1; return true; },
+        return false; S.con = { who: o.who, c: o.c, q: o.q, pay: o.pay, time: o.time, end: S.t + o.time, got: 0, back: { ...S.cargo } }; o.taken = 1; return true; },
     fixEv() { const e = S.ev; if (!e || !EVENTS[e.k].fix || !pay(e.cost))
         return false; S.ev = null; S.nextEv = S.t + 110 + Math.random() * 90; return true; }
 };
@@ -587,10 +587,28 @@ const fleetRate = () => { let s = S.trains * TRAIN.load / TRAIN.t; for (const k 
 const CLIENTS = ['Harbourside Hospital', 'Pinecrest Schools', 'Lantern Hotels', 'Goldleaf Supermarkets', 'Brightway Airport', 'Oakridge Stadium', 'Coral Bay Resorts', 'Foundry Works', 'Sunrise Bakeries', 'Metro Transit'];
 const nice = n => { if (n < 10)
     return Math.max(1, Math.floor(n)); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return Math.floor(n / p) * p; };
+/* what logistics would earn if the whole fleet carried one cargo */
+const incomeIf = (c) => { const was = { ...S.cargo }; for (const m in S.cargo)
+    S.cargo[m] = c; const v = logiIncome(); S.cargo = was; return v; };
+/* seconds until the fleet has brought q more containers, from where each vehicle is right now. all: as if everything carried it */
+function etaFor(q, c, all = false) { const l = units.filter(u => u.def.load && (all || S.cargo[u.mode] === c)); if (!l.length)
+    return Infinity; const by = (T) => l.reduce((a, u) => a + u.def.load * Math.floor((u.t + T * speedOf(u.mode)) / u.def.t + 1e-9), 0); let hi = 60; while (by(hi) < q && hi < 1e5)
+    hi *= 2; if (hi >= 1e5)
+    return Infinity; let lo = 0; for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2;
+    by(m) < q ? lo = m : hi = m;
+} return hi; }
+/* the bonus, less what is lost (or plus what is gained) by carrying this cargo instead of the present one */
+const netOffer = (o) => o.pay + (incomeIf(o.c) - logiIncome()) * Math.min(o.time, etaFor(o.q, o.c, true));
+/* when a contract ends the fleet goes back to what it carried before, unless the player has changed it since */
+function cargoBack(c) { if (c && c.back)
+    for (const m in c.back)
+        if (S.cargo[m] === c.c && cargoOpen(c.back[m]))
+            S.cargo[m] = c.back[m]; }
 function makeOffer(i) {
     const open = Object.keys(CARGO).filter(cargoOpen), c = open[Math.random() * open.length | 0], hard = [.45, .7, 1][i % 3], time = [150, 180, 240][Math.random() * 3 | 0];
-    const q = nice(fleetRate() * time * hard);
-    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round((q * CARGO[c].v * FLEET_PACE * trade() * .5 + logiIncome() * time * [.25, .4, .65][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
+    const q = nice(fleetRate() * time * hard), inc = logiIncome(), loss = Math.max(0, inc - incomeIf(c)) * time * Math.min(1, hard + .08);
+    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round(Math.max(q * CARGO[c].v * FLEET_PACE * trade() * .5 + inc * time * [.25, .4, .65][i % 3], loss + inc * time * [.2, .35, .6][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
 }
 /* returns 'won', 'lost' or null; keeps the offer list fresh */
 function stepContracts() {
@@ -609,8 +627,10 @@ function stepContracts() {
         }
         else if (S.t >= c.end)
             r = 'lost';
-        if (r)
+        if (r) {
             S.con = null;
+            cargoBack(c);
+        }
     }
     if (fleetRate() > 0)
         for (let i = 0; i < 3; i++)
@@ -1405,6 +1425,122 @@ function rebuildAll() { const done = []; for (let i = 0; i < S.dis.lost.length;)
         i++;
 } return done; }
 const islandIncome = (m) => standing().filter(i => PLOT[i].map === m).reduce((a, i) => a + incOf(i), 0);
+/* ---------- satellites do not last for ever: they run dry, and now and then a meteor comes their way ---------- */
+const SAT_LIFE = 5 * 24 * HOUR, SAT_LOW = 24 * HOUR, FALL_TIME = 600, ROCK_TIME = 90, ROCK_HIT = .5, JOIN_COST = 2e9;
+const birdCount = (k) => S.space.big[k] ? 1 : S.space.sats[k];
+const satLife = (k) => SAT_LIFE * (S.space.big[k] ? 2 : 1);
+/* keep one fuel gauge for each satellite; 0 means it has not been set because the server time was not in */
+function fuelSync() { const s = S.space, now = CLOCK.now(); for (const k in SATS) {
+    if (s.big[k] && s.sats[k] < 3)
+        s.big[k] = 0;
+    const n = birdCount(k), f = s.fuel[k] || (s.fuel[k] = []);
+    while (f.length > n)
+        f.pop();
+    while (f.length < n)
+        f.push(0);
+    if (CLOCK.ready)
+        f.forEach((e, i) => { if (!e)
+            f[i] = now + satLife(k) * (.88 + .12 * Math.random()); });
+} }
+const fuelLeft = (k, i) => { const e = (S.space.fuel[k] || [])[i]; return !e || !CLOCK.ready ? 1 : Math.max(0, Math.min(1, (e - CLOCK.now()) / satLife(k))); };
+const refuelCost = (k, i) => { const f = S.space.fall, down = !!f && f.k === k && f.i === i; return Math.ceil(4e8 * SATS[k].x * (S.space.big[k] ? 2 : 1) * (down ? 1.5 : Math.max(.1, 1 - fuelLeft(k, i))) / 1e6) * 1e6; };
+function refuel(k, i) { if (!CLOCK.ready || i >= birdCount(k) || !pay(refuelCost(k, i)))
+    return false; fuelSync(); S.space.fuel[k][i] = CLOCK.now() + satLife(k); const f = S.space.fall; if (f && f.k === k && f.i === i)
+    S.space.fall = null; return true; }
+/* everything under four fifths */
+const thirsty = () => Object.keys(SATS).flatMap(k => Array.from({ length: birdCount(k) }, (_, i) => [k, i])).filter(([k, i]) => fuelLeft(k, i) < .8);
+const refuelAllCost = () => thirsty().reduce((a, [k, i]) => a + refuelCost(k, i), 0);
+function refuelAll() { const l = thirsty(); if (!l.length || S.cash < refuelAllCost())
+    return 0; for (const [k, i] of l)
+    refuel(k, i); return l.length; }
+/* three of a kind become one large satellite: the same bonus, twice the life, one place in the sky */
+function joinSats(k) { const s = S.space; if (s.big[k] || s.sats[k] < 3 || s.rock?.k === k || !pay(JOIN_COST))
+    return false; s.big[k] = 1; s.fuel[k] = [0]; if (s.fall?.k === k)
+    s.fall = null; if (k === 'sea' && S.sea.aim)
+    for (const q of ['sea1', 'sea2'])
+        delete S.sea.aim[q]; fuelSync(); return true; }
+/* a large one loses a third and falls back into two small ones */
+function loseSat(k, i) {
+    const s = S.space, f = s.fuel[k] || [];
+    if (s.big[k]) {
+        s.big[k] = 0;
+        s.sats[k] = 2;
+        s.fuel[k] = [f[0] || 0, f[0] || 0];
+    }
+    else {
+        s.sats[k]--;
+        f.splice(i, 1);
+        if (k === 'sea' && S.sea.aim) {
+            const a = S.sea.aim, l = [0, 1, 2].filter(q => q !== i).map(q => a['sea' + q]);
+            for (const q of [0, 1, 2])
+                delete a['sea' + q];
+            l.forEach((m, q) => { if (m)
+                a['sea' + q] = m; });
+        }
+    }
+    for (const q of ['fall', 'rock']) {
+        const e = s[q];
+        if (e && e.k === k) {
+            if (e.i === i)
+                s[q] = null;
+            else if (e.i > i)
+                e.i--;
+        }
+    }
+    fuelSync();
+}
+const dodgeCost = () => { const r = S.space.rock; return r ? 3e8 * SATS[r.k].x * (S.space.big[r.k] ? 2 : 1) : 0; };
+function dodge() { if (!S.space.rock || !pay(dodgeCost()))
+    return false; S.space.rock = null; return true; }
+/* runs while the player is here: nothing is lost behind their back. Returns what just happened */
+function stepSats(dt, luck = Math.random) {
+    const s = S.space;
+    fuelSync();
+    if (!satCount()) {
+        s.rock = s.fall = null;
+        return null;
+    }
+    if (dt > 5) {
+        s.rock = null;
+        return null;
+    }
+    if (s.fall) {
+        s.fall.left -= dt;
+        if (s.fall.left <= 0) {
+            const { k, i } = s.fall;
+            loseSat(k, i);
+            return { t: 'burn', k, i };
+        }
+    }
+    else if (CLOCK.ready)
+        for (const k in SATS)
+            for (let i = 0; i < birdCount(k); i++)
+                if (fuelLeft(k, i) <= 0) {
+                    s.fall = { k, i, left: FALL_TIME };
+                    return { t: 'fall', k, i };
+                }
+    if (s.rock) {
+        s.rock.left -= dt;
+        if (s.rock.left <= 0) {
+            const { k, i } = s.rock;
+            s.rock = null;
+            if (luck() < ROCK_HIT) {
+                loseSat(k, i);
+                return { t: 'hit', k, i };
+            }
+            return { t: 'miss', k, i };
+        }
+    }
+    else if (!s.next)
+        s.next = S.t + 1500 + luck() * 1500;
+    else if (S.t >= s.next) {
+        s.next = S.t + 2400 + luck() * 1800;
+        const l = Object.keys(SATS).flatMap(k => Array.from({ length: birdCount(k) }, (_, i) => [k, i])), [k, i] = l[Math.floor(luck() * l.length) % l.length], total = ROCK_TIME + 10 * (s.sats.met || 0);
+        s.rock = { k, i, left: total, total };
+        return { t: 'rock', k, i };
+    }
+    return null;
+}
 const GUARD = (() => {
     const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
     const pos = (v) => typeof v === 'number' && v >= 0;

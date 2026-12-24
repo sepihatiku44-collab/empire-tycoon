@@ -12,7 +12,7 @@ interface Plot { id: string; map: number; d: string; x: number; z: number; size:
 interface Haul { n: string; cost: number; load: number; t: number }
 interface Unit { key: string; mode: Mode; k: string; i: number; def: Haul; t: number }
 interface Offer { id: string; who: string; c: string; q: number; time: number; hard: number; pay: number; till: number; taken?: number }
-interface Contract { who: string; c: string; q: number; pay: number; time: number; end: number; got: number }
+interface Contract { back?: Record<string, string>; who: string; c: string; q: number; pay: number; time: number; end: number; got: number }
 /** Pirates alongside: a trade shipment, or one of the company's own ships */
 interface Raid { kind: 'order' | 'fleet'; key?: string; end: number; ransom: number; loss: number }
 interface Standing { n: string; w: number; me?: number }
@@ -39,7 +39,7 @@ interface State {
   offers: (Offer | null)[]; con: Contract | null; won: number;
   ev: { k: string; end: number; cost: number } | null; lastEv?: string; nextEv: number;
   auto: { on: boolean; keep: number };
-  space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; re?: number; m: { k: SatKey; ready: number; cost: number; land?: boolean[] } | null; spent: number };
+  space: { lab?: number; orb?: Record<string, number>; built: number; sats: Record<SatKey, number>; re?: number; big: Record<string, number>; fuel: Record<string, number[]>; fall: { k: string; i: number; left: number } | null; rock: { k: string; i: number; left: number; total: number } | null; next: number; m: { k: SatKey; ready: number; cost: number; land?: boolean[] } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
   set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; phys?: boolean; shareCity?: boolean };

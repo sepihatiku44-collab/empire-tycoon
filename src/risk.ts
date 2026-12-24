@@ -106,3 +106,33 @@ function surveyAll(){let n=0;for(const i of idleMines().sort((a,b)=>surveyCost(a
 const canRebuild=()=>S.dis.lost.filter(q=>vacant(PLOT[q.id]));
 function rebuildAll(){const done:string[]=[];for(let i=0;i<S.dis.lost.length;){const id=S.dis.lost[i].id;if(rebuild(i))done.push(id);else i++}return done}
 const islandIncome=(m:number)=>standing().filter(i=>PLOT[i].map===m).reduce((a,i)=>a+incOf(i),0);
+
+/* ---------- satellites do not last for ever: they run dry, and now and then a meteor comes their way ---------- */
+const SAT_LIFE=5*24*HOUR,SAT_LOW=24*HOUR,FALL_TIME=600,ROCK_TIME=90,ROCK_HIT=.5,JOIN_COST=2e9;
+const birdCount=(k:string)=>S.space.big[k]?1:S.space.sats[k];
+const satLife=(k:string)=>SAT_LIFE*(S.space.big[k]?2:1);
+/* keep one fuel gauge for each satellite; 0 means it has not been set because the server time was not in */
+function fuelSync(){const s=S.space,now=CLOCK.now();for(const k in SATS){if(s.big[k]&&s.sats[k]<3)s.big[k]=0;const n=birdCount(k),f=s.fuel[k]||(s.fuel[k]=[]);while(f.length>n)f.pop();while(f.length<n)f.push(0);if(CLOCK.ready)f.forEach((e,i)=>{if(!e)f[i]=now+satLife(k)*(.88+.12*Math.random())})}}
+const fuelLeft=(k:string,i:number)=>{const e=(S.space.fuel[k]||[])[i];return !e||!CLOCK.ready?1:Math.max(0,Math.min(1,(e-CLOCK.now())/satLife(k)))};
+const refuelCost=(k:string,i:number)=>{const f=S.space.fall,down=!!f&&f.k===k&&f.i===i;return Math.ceil(4e8*SATS[k].x*(S.space.big[k]?2:1)*(down?1.5:Math.max(.1,1-fuelLeft(k,i)))/1e6)*1e6};
+function refuel(k:string,i:number){if(!CLOCK.ready||i>=birdCount(k)||!pay(refuelCost(k,i)))return false;fuelSync();S.space.fuel[k][i]=CLOCK.now()+satLife(k);const f=S.space.fall;if(f&&f.k===k&&f.i===i)S.space.fall=null;return true}
+/* everything under four fifths */
+const thirsty=()=>Object.keys(SATS).flatMap(k=>Array.from({length:birdCount(k)},(_,i)=>[k,i] as [string,number])).filter(([k,i])=>fuelLeft(k,i)<.8);
+const refuelAllCost=()=>thirsty().reduce((a,[k,i])=>a+refuelCost(k,i),0);
+function refuelAll(){const l=thirsty();if(!l.length||S.cash<refuelAllCost())return 0;for(const[k,i]of l)refuel(k,i);return l.length}
+/* three of a kind become one large satellite: the same bonus, twice the life, one place in the sky */
+function joinSats(k:string){const s=S.space;if(s.big[k]||s.sats[k]<3||s.rock?.k===k||!pay(JOIN_COST))return false;s.big[k]=1;s.fuel[k]=[0];if(s.fall?.k===k)s.fall=null;if(k==='sea'&&S.sea.aim)for(const q of['sea1','sea2'])delete S.sea.aim[q];fuelSync();return true}
+/* a large one loses a third and falls back into two small ones */
+function loseSat(k:string,i:number){const s=S.space,f=s.fuel[k]||[];if(s.big[k]){s.big[k]=0;s.sats[k]=2;s.fuel[k]=[f[0]||0,f[0]||0]}else{s.sats[k]--;f.splice(i,1);if(k==='sea'&&S.sea.aim){const a=S.sea.aim,l=[0,1,2].filter(q=>q!==i).map(q=>a['sea'+q]);for(const q of[0,1,2])delete a['sea'+q];l.forEach((m,q)=>{if(m)a['sea'+q]=m})}}
+ for(const q of['fall','rock']as const){const e=s[q];if(e&&e.k===k){if(e.i===i)s[q]=null;else if(e.i>i)e.i--}}fuelSync()}
+const dodgeCost=()=>{const r=S.space.rock;return r?3e8*SATS[r.k].x*(S.space.big[r.k]?2:1):0};
+function dodge(){if(!S.space.rock||!pay(dodgeCost()))return false;S.space.rock=null;return true}
+/* runs while the player is here: nothing is lost behind their back. Returns what just happened */
+function stepSats(dt:number,luck=Math.random):{t:'fall'|'burn'|'rock'|'hit'|'miss';k:string;i:number}|null{
+ const s=S.space;fuelSync();if(!satCount()){s.rock=s.fall=null;return null}if(dt>5){s.rock=null;return null}
+ if(s.fall){s.fall.left-=dt;if(s.fall.left<=0){const{k,i}=s.fall;loseSat(k,i);return{t:'burn',k,i}}}
+ else if(CLOCK.ready)for(const k in SATS)for(let i=0;i<birdCount(k);i++)if(fuelLeft(k,i)<=0){s.fall={k,i,left:FALL_TIME};return{t:'fall',k,i}}
+ if(s.rock){s.rock.left-=dt;if(s.rock.left<=0){const{k,i}=s.rock;s.rock=null;if(luck()<ROCK_HIT){loseSat(k,i);return{t:'hit',k,i}}return{t:'miss',k,i}}}
+ else if(!s.next)s.next=S.t+1500+luck()*1500;
+ else if(S.t>=s.next){s.next=S.t+2400+luck()*1800;const l=Object.keys(SATS).flatMap(k=>Array.from({length:birdCount(k)},(_,i)=>[k,i] as [string,number])),[k,i]=l[Math.floor(luck()*l.length)%l.length],total=ROCK_TIME+10*(s.sats.met||0);s.rock={k,i,left:total,total};return{t:'rock',k,i}}
+ return null}

@@ -278,7 +278,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0, big: {}, fuel: {}, fall: null, rock: null, next: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -657,7 +657,7 @@ const A = {
         return false; const c = missionCost(k); if (S.space.built < 3 || S.space.m || S.space.sats[k] >= 3 || !pay(c))
         return false; S.space.m = { k, ready: S.t + LOADING, cost: c }; S.space.re = 0; return true; },
     orbit() { const m = S.space.m; if (!m || m.ready > S.t)
-        return null; S.space.sats[m.k]++; S.space.re = (m.land || landing()).filter(q => q).length; S.space.spent += m.cost; S.space.m = null; return m.k; },
+        return null; S.space.sats[m.k]++; S.space.re = (m.land || landing()).filter(q => q).length; S.space.spent += m.cost; S.space.m = null; fuelSync(); return m.k; },
     war(id) { const r = S.rv[id]; if (!r || r.war || r.weak > S.t || !pay(warCost(id)))
         return false; r.war = S.t + 45; return true; },
     buyout(id) { const r = S.rv[id]; if (!r || r.war)
@@ -674,7 +674,7 @@ const A = {
     auto() { if (!S.auto.on || freeBuilders() < builders())
         return null; /* one builder is always left for you */ /* one builder is always left for you */ const id = bulkPlan(managed(), 1).steps[0]; return id && A.up(id) ? id : null; },
     take(id) { const o = S.offers.find(o => o && o.id === id); if (!o || S.con)
-        return false; S.con = { who: o.who, c: o.c, q: o.q, pay: o.pay, time: o.time, end: S.t + o.time, got: 0 }; o.taken = 1; return true; },
+        return false; S.con = { who: o.who, c: o.c, q: o.q, pay: o.pay, time: o.time, end: S.t + o.time, got: 0, back: { ...S.cargo } }; o.taken = 1; return true; },
     fixEv() { const e = S.ev; if (!e || !EVENTS[e.k].fix || !pay(e.cost))
         return false; S.ev = null; S.nextEv = S.t + 110 + Math.random() * 90; return true; }
 };
@@ -702,10 +702,28 @@ const fleetRate = () => { let s = S.trains * TRAIN.load / TRAIN.t; for (const k 
 const CLIENTS = ['Harbourside Hospital', 'Pinecrest Schools', 'Lantern Hotels', 'Goldleaf Supermarkets', 'Brightway Airport', 'Oakridge Stadium', 'Coral Bay Resorts', 'Foundry Works', 'Sunrise Bakeries', 'Metro Transit'];
 const nice = n => { if (n < 10)
     return Math.max(1, Math.floor(n)); const p = 10 ** (Math.floor(Math.log10(n)) - 1); return Math.floor(n / p) * p; };
+/* what logistics would earn if the whole fleet carried one cargo */
+const incomeIf = (c) => { const was = { ...S.cargo }; for (const m in S.cargo)
+    S.cargo[m] = c; const v = logiIncome(); S.cargo = was; return v; };
+/* seconds until the fleet has brought q more containers, from where each vehicle is right now. all: as if everything carried it */
+function etaFor(q, c, all = false) { const l = units.filter(u => u.def.load && (all || S.cargo[u.mode] === c)); if (!l.length)
+    return Infinity; const by = (T) => l.reduce((a, u) => a + u.def.load * Math.floor((u.t + T * speedOf(u.mode)) / u.def.t + 1e-9), 0); let hi = 60; while (by(hi) < q && hi < 1e5)
+    hi *= 2; if (hi >= 1e5)
+    return Infinity; let lo = 0; for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2;
+    by(m) < q ? lo = m : hi = m;
+} return hi; }
+/* the bonus, less what is lost (or plus what is gained) by carrying this cargo instead of the present one */
+const netOffer = (o) => o.pay + (incomeIf(o.c) - logiIncome()) * Math.min(o.time, etaFor(o.q, o.c, true));
+/* when a contract ends the fleet goes back to what it carried before, unless the player has changed it since */
+function cargoBack(c) { if (c && c.back)
+    for (const m in c.back)
+        if (S.cargo[m] === c.c && cargoOpen(c.back[m]))
+            S.cargo[m] = c.back[m]; }
 function makeOffer(i) {
     const open = Object.keys(CARGO).filter(cargoOpen), c = open[Math.random() * open.length | 0], hard = [.45, .7, 1][i % 3], time = [150, 180, 240][Math.random() * 3 | 0];
-    const q = nice(fleetRate() * time * hard);
-    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round((q * CARGO[c].v * FLEET_PACE * trade() * .5 + logiIncome() * time * [.25, .4, .65][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
+    const q = nice(fleetRate() * time * hard), inc = logiIncome(), loss = Math.max(0, inc - incomeIf(c)) * time * Math.min(1, hard + .08);
+    return { id: Math.floor(S.t) + '-' + i + '-' + (Math.random() * 1e4 | 0), who: CLIENTS[Math.random() * CLIENTS.length | 0], c, q, time, hard: i % 3, pay: Math.round(Math.max(q * CARGO[c].v * FLEET_PACE * trade() * .5 + inc * time * [.25, .4, .65][i % 3], loss + inc * time * [.2, .35, .6][i % 3]) / 100) * 100, till: S.t + 170 + i * 25 };
 }
 /* returns 'won', 'lost' or null; keeps the offer list fresh */
 function stepContracts() {
@@ -724,8 +742,10 @@ function stepContracts() {
         }
         else if (S.t >= c.end)
             r = 'lost';
-        if (r)
+        if (r) {
             S.con = null;
+            cargoBack(c);
+        }
     }
     if (fleetRate() > 0)
         for (let i = 0; i < 3; i++)
@@ -1524,6 +1544,122 @@ function rebuildAll() { const done = []; for (let i = 0; i < S.dis.lost.length;)
         i++;
 } return done; }
 const islandIncome = (m) => standing().filter(i => PLOT[i].map === m).reduce((a, i) => a + incOf(i), 0);
+/* ---------- satellites do not last for ever: they run dry, and now and then a meteor comes their way ---------- */
+const SAT_LIFE = 5 * 24 * HOUR, SAT_LOW = 24 * HOUR, FALL_TIME = 600, ROCK_TIME = 90, ROCK_HIT = .5, JOIN_COST = 2e9;
+const birdCount = (k) => S.space.big[k] ? 1 : S.space.sats[k];
+const satLife = (k) => SAT_LIFE * (S.space.big[k] ? 2 : 1);
+/* keep one fuel gauge for each satellite; 0 means it has not been set because the server time was not in */
+function fuelSync() { const s = S.space, now = CLOCK.now(); for (const k in SATS) {
+    if (s.big[k] && s.sats[k] < 3)
+        s.big[k] = 0;
+    const n = birdCount(k), f = s.fuel[k] || (s.fuel[k] = []);
+    while (f.length > n)
+        f.pop();
+    while (f.length < n)
+        f.push(0);
+    if (CLOCK.ready)
+        f.forEach((e, i) => { if (!e)
+            f[i] = now + satLife(k) * (.88 + .12 * Math.random()); });
+} }
+const fuelLeft = (k, i) => { const e = (S.space.fuel[k] || [])[i]; return !e || !CLOCK.ready ? 1 : Math.max(0, Math.min(1, (e - CLOCK.now()) / satLife(k))); };
+const refuelCost = (k, i) => { const f = S.space.fall, down = !!f && f.k === k && f.i === i; return Math.ceil(4e8 * SATS[k].x * (S.space.big[k] ? 2 : 1) * (down ? 1.5 : Math.max(.1, 1 - fuelLeft(k, i))) / 1e6) * 1e6; };
+function refuel(k, i) { if (!CLOCK.ready || i >= birdCount(k) || !pay(refuelCost(k, i)))
+    return false; fuelSync(); S.space.fuel[k][i] = CLOCK.now() + satLife(k); const f = S.space.fall; if (f && f.k === k && f.i === i)
+    S.space.fall = null; return true; }
+/* everything under four fifths */
+const thirsty = () => Object.keys(SATS).flatMap(k => Array.from({ length: birdCount(k) }, (_, i) => [k, i])).filter(([k, i]) => fuelLeft(k, i) < .8);
+const refuelAllCost = () => thirsty().reduce((a, [k, i]) => a + refuelCost(k, i), 0);
+function refuelAll() { const l = thirsty(); if (!l.length || S.cash < refuelAllCost())
+    return 0; for (const [k, i] of l)
+    refuel(k, i); return l.length; }
+/* three of a kind become one large satellite: the same bonus, twice the life, one place in the sky */
+function joinSats(k) { const s = S.space; if (s.big[k] || s.sats[k] < 3 || s.rock?.k === k || !pay(JOIN_COST))
+    return false; s.big[k] = 1; s.fuel[k] = [0]; if (s.fall?.k === k)
+    s.fall = null; if (k === 'sea' && S.sea.aim)
+    for (const q of ['sea1', 'sea2'])
+        delete S.sea.aim[q]; fuelSync(); return true; }
+/* a large one loses a third and falls back into two small ones */
+function loseSat(k, i) {
+    const s = S.space, f = s.fuel[k] || [];
+    if (s.big[k]) {
+        s.big[k] = 0;
+        s.sats[k] = 2;
+        s.fuel[k] = [f[0] || 0, f[0] || 0];
+    }
+    else {
+        s.sats[k]--;
+        f.splice(i, 1);
+        if (k === 'sea' && S.sea.aim) {
+            const a = S.sea.aim, l = [0, 1, 2].filter(q => q !== i).map(q => a['sea' + q]);
+            for (const q of [0, 1, 2])
+                delete a['sea' + q];
+            l.forEach((m, q) => { if (m)
+                a['sea' + q] = m; });
+        }
+    }
+    for (const q of ['fall', 'rock']) {
+        const e = s[q];
+        if (e && e.k === k) {
+            if (e.i === i)
+                s[q] = null;
+            else if (e.i > i)
+                e.i--;
+        }
+    }
+    fuelSync();
+}
+const dodgeCost = () => { const r = S.space.rock; return r ? 3e8 * SATS[r.k].x * (S.space.big[r.k] ? 2 : 1) : 0; };
+function dodge() { if (!S.space.rock || !pay(dodgeCost()))
+    return false; S.space.rock = null; return true; }
+/* runs while the player is here: nothing is lost behind their back. Returns what just happened */
+function stepSats(dt, luck = Math.random) {
+    const s = S.space;
+    fuelSync();
+    if (!satCount()) {
+        s.rock = s.fall = null;
+        return null;
+    }
+    if (dt > 5) {
+        s.rock = null;
+        return null;
+    }
+    if (s.fall) {
+        s.fall.left -= dt;
+        if (s.fall.left <= 0) {
+            const { k, i } = s.fall;
+            loseSat(k, i);
+            return { t: 'burn', k, i };
+        }
+    }
+    else if (CLOCK.ready)
+        for (const k in SATS)
+            for (let i = 0; i < birdCount(k); i++)
+                if (fuelLeft(k, i) <= 0) {
+                    s.fall = { k, i, left: FALL_TIME };
+                    return { t: 'fall', k, i };
+                }
+    if (s.rock) {
+        s.rock.left -= dt;
+        if (s.rock.left <= 0) {
+            const { k, i } = s.rock;
+            s.rock = null;
+            if (luck() < ROCK_HIT) {
+                loseSat(k, i);
+                return { t: 'hit', k, i };
+            }
+            return { t: 'miss', k, i };
+        }
+    }
+    else if (!s.next)
+        s.next = S.t + 1500 + luck() * 1500;
+    else if (S.t >= s.next) {
+        s.next = S.t + 2400 + luck() * 1800;
+        const l = Object.keys(SATS).flatMap(k => Array.from({ length: birdCount(k) }, (_, i) => [k, i])), [k, i] = l[Math.floor(luck() * l.length) % l.length], total = ROCK_TIME + 10 * (s.sats.met || 0);
+        s.rock = { k, i, left: total, total };
+        return { t: 'rock', k, i };
+    }
+    return null;
+}
 </script>
 <script>
 /* ---------- MATERIALS: textures are made in code; shaders add surface detail in world space ---------- */
@@ -5811,7 +5947,38 @@ function loadMap(id) {
         o.scale.setScalar(1.5);
         w.g.add(o);
         (w.boats || (w.boats = [])).push([o, 6, 2.4, .3, .3]);
-        w.anim.push(t => { const a = t * .018 * (i % 2 ? 1 : -1) + i * 2.1, x = Math.cos(a) * (hw + 62 + i * 12), z = Math.sin(a) * (hd + (Math.sin(a) > 0 ? 82 : 60) + i * 14); o.position.set(x, -1.2 + Math.sin(t + i) * .2, z); o.rotation.y = Math.atan2(-Math.sin(a) * (i % 2 ? 1 : -1) * (hw + 62), Math.cos(a) * (i % 2 ? 1 : -1) * (hd + 60)); });
+        if (id === 5) { /* the ASTRA island and its causeway lie across the way round, so here the boat sails up and down the west coast */
+            w.anim.push(t => { const a = t * .05, x = -hw - 80 + Math.cos(a) * 20, z = 8 + Math.sin(a) * 62; o.position.set(x, -1.2 + Math.sin(t) * .2, z); o.rotation.y = Math.atan2(-Math.sin(a) * 20, Math.cos(a) * 62); });
+            continue;
+        } /* round the island at a steady distance from the shore: a rectangle with wide round corners, further out on the harbour side */
+        const X = hw + 62 + i * 12, Z0 = -(hd + 62 + i * 12), Z1 = hd + 92 + i * 14, q_ = 58, sx = 2 * (X - q_), sz = Z1 - Z0 - 2 * q_, arc = q_ * Math.PI / 2, ring = 2 * sx + 2 * sz + 4 * arc, way = i % 2 ? 1 : -1;
+        const at = (d) => {
+            d = ((d % ring) + ring) % ring;
+            const turn = (cx, cz, a0, l) => { const a = a0 + l / q_; return [cx + Math.cos(a) * q_, cz + Math.sin(a) * q_, -Math.sin(a), Math.cos(a)]; };
+            if (d < sx)
+                return [-X + q_ + d, Z0, 1, 0];
+            d -= sx;
+            if (d < arc)
+                return turn(X - q_, Z0 + q_, -Math.PI / 2, d);
+            d -= arc;
+            if (d < sz)
+                return [X, Z0 + q_ + d, 0, 1];
+            d -= sz;
+            if (d < arc)
+                return turn(X - q_, Z1 - q_, 0, d);
+            d -= arc;
+            if (d < sx)
+                return [X - q_ - d, Z1, -1, 0];
+            d -= sx;
+            if (d < arc)
+                return turn(-X + q_, Z1 - q_, Math.PI / 2, d);
+            d -= arc;
+            if (d < sz)
+                return [-X, Z1 - q_ - d, 0, -1];
+            d -= sz;
+            return turn(-X + q_, Z0 + q_, Math.PI, d);
+        };
+        w.anim.push(t => { const [x, z, dx, dz] = at(t * 3.2 * way + i * ring / 3); o.position.set(x, -1.2 + Math.sin(t + i) * .2, z); o.rotation.y = Math.atan2(dx * way, dz * way); });
     }
     {
         const q = new Geo;
@@ -5819,7 +5986,7 @@ function loadMap(id) {
         const o = q.mesh(false, false);
         w.g.add(o);
         (w.boats || (w.boats = [])).push([o, 13, 5, .1, 0]);
-        w.anim.push(t => { const u = (t % 50) / 50, k = u < .3 ? 0 : u < .65 ? (u - .3) / .35 : u < .7 ? 1 : 1 - (u - .7) / .3, e = k * k * (3 - 2 * k); const px = o.position.x, pz = o.position.z; o.position.set(fx + 5.6 - e * 190, -1.4 + Math.sin(t * 1.3) * .12, hd + 34 + e * 110); const mx = o.position.x - px, mz = o.position.z - pz; if (Math.hypot(mx, mz) > .001 && t > .2) {
+        w.anim.push(t => { const u = (t % 50) / 50, k = u < .3 ? 0 : u < .65 ? (u - .3) / .35 : u < .7 ? 1 : 1 - (u - .7) / .3, e = k * k * (3 - 2 * k); const px = o.position.x, pz = o.position.z; /* straight out past the end of the pier first, then away from the quay */ /* straight out past the end of the pier first, then away from the quay */ const side = fx > w.quay.cx ? 1 : -1, g = Math.max(0, (e - .22) / .78); o.position.set(fx + side * (6.4 + g ** 1.6 * 180), -1.4 + Math.sin(t * 1.3) * .12, hd + 36 + e * 110); const mx = o.position.x - px, mz = o.position.z - pz; if (Math.hypot(mx, mz) > .001 && t > .2) {
             let r = Math.atan2(mx, mz) - o.rotation.y;
             r = Math.atan2(Math.sin(r), Math.cos(r));
             o.rotation.y += r * .06;
@@ -7172,7 +7339,10 @@ const span = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Ma
 /* panels. Each returns {t:title, s:subtitle, h:body, f:footer} */
 const btn = (a, label, cost, cls = '', sub = '') => `<button class="b ${cls}" data-a="${a}"${cost != null ? ` data-c="${cost}"` : ''}>${label}${cost != null ? ` <span class="num">${fmt(cost)}</span>` : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
 const live = (k, a = '') => `<b class="num" data-l="${k}|${a}"></b>`;
-const LIVE = { stk: g => num(Math.floor(have(g))), auto: g => autoText(g), gemcost: id => String(skipCost(id)), gems: () => String(WALLET.gems), job: id => { const l = workLeft(id); return l < 0 ? 'waiting for server' : S.b[id] && S.b[id].done ? dur(l / 1000) : 'done'; }, fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${(Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4).toLocaleString('en-US')} of ${S.con.q.toLocaleString('en-US')}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
+const LIVE = { net: id => { const o = S.offers.find(o => o && o.id === id); if (!o)
+        return ''; const v = netOffer(o); return (v < 0 ? '−' : '+') + fmt(Math.abs(v)); }, fit: id => { const o = S.offers.find(o => o && o.id === id); if (!o)
+        return ''; const e = etaFor(o.q, o.c, true); return e <= o.time ? `Your whole fleet needs ${clock(e)}` : `Too tight: your fleet needs ${e === Infinity ? 'too long' : clock(e)}`; }, track: () => { const c = S.con; if (!c)
+        return ''; const e = etaFor(c.q - c.got, c.c), l = c.end - S.t; return e === Infinity ? 'Nothing is carrying it' : e <= l ? `On track: done in ${clock(e)}` : `Too slow by ${clock(e - l)}`; }, stk: g => num(Math.floor(have(g))), auto: g => autoText(g), gemcost: id => String(skipCost(id)), gems: () => String(WALLET.gems), job: id => { const l = workLeft(id); return l < 0 ? 'waiting for server' : S.b[id] && S.b[id].done ? dur(l / 1000) : 'done'; }, fst: id => S.b[id] ? factoryState[id] || 'Starting up' : '', fill: () => { const m = S.space.m; return !m ? '' : m.ready > S.t ? `Loading, ${clock(m.ready - S.t)} left` : 'Ready for launch'; }, rst: id => { const r = S.rv[id]; return !r ? '' : r.war ? `At war ${clock(r.war - S.t)}` : r.weak > S.t ? `Weak ${clock(r.weak - S.t)}` : 'Stable'; }, tot: () => fmt(bizIncome() + logiIncome()) + '/s', cash: () => fmt(S.cash), nw: () => fmt(netWorth()), biz: () => fmt(bizIncome()) + '/s', logi: () => fmt(logiIncome()) + '/s', inc: id => !S.b[id] ? '' : isFactory(S.b[id].k) ? makesText(S.b[id].k, PLOT[id].map, S.b[id].l) : fmt(incOf(id)) + '/s', con: () => S.con ? `${(Math.floor(Math.min(S.con.q, S.con.got) * 4) / 4).toLocaleString('en-US')} of ${S.con.q.toLocaleString('en-US')}` : '', cont: () => S.con ? clock(S.con.end - S.t) : '', evt: () => S.ev ? clock(S.ev.end - S.t) : 'over', till: id => { const o = S.offers.find(o => o && o.id === id); return o ? clock(o.till - S.t) : ''; },
     bulk: () => { const p = bulkPlan(); return !freeBuilders() ? 'Upgrade all: builders busy' : p.steps.length ? `Upgrade all: ${p.steps.length} for ${fmt(p.cost)}` : 'Upgrade all: none affordable yet'; }, hire: () => { const p = hirePlan(); return p.ids.length ? `Hire ${p.ids.length} manager${p.ids.length > 1 ? 's' : ''} for ${fmt(p.cost)}` : managed().length === Object.keys(S.b).length ? 'Every building has a manager' : 'No manager affordable yet'; },
     score: () => score().toLocaleString('en-US'), rank: () => '#' + rank(),
     promo: id => { const b = S.b[id]; if (!b)
@@ -7280,7 +7450,12 @@ const V = {
             }
             if (sp.re)
                 h += `<div class="box good" style="margin-top:12px"><div class="top"><h3>🚀 ${sp.re} booster${sp.re > 1 ? 's' : ''} ready to fly again</h3><b class="num">−${sp.re * 10}%</b></div><p>They landed on the platforms after the last launch, so the next one costs less.</p></div>`;
-            h += `<h3 class="sec">Satellites</h3>` + Object.keys(SATS).map(k => { const s = SATS[k], n = sp.sats[k]; return `<div class="box"><h3>${s.n}</h3><p>${s.t}, for each one in orbit</p><div class="pips" aria-label="${n} of 3 in orbit">${[1, 2, 3].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</div><div class="act">${n >= 3 ? '<button class="b off" data-a="say|All three are in orbit">Complete</button>' : m ? '<button class="b off" data-a="say|One mission at a time">Pad in use</button>' : btn('load|' + k, 'Buy and load', missionCost(k))}</div></div>`; }).join('');
+            h += skyCard();
+            {
+                const l = thirsty().length, c = refuelAllCost();
+                h += satCount() ? `<div class="box" style="margin-top:12px"><div class="top"><h3>⛽ Satellite fuel</h3><b>${l ? l + ' need fuel' : 'All good'}</b></div><p>A tank lasts 5 days. An empty satellite falls and burns up, but only while you are playing, and you get 10 minutes to save it.</p>${l ? `<div class="act">${CLOCK.ready ? btn('fuelall', 'Refuel all', c) : ''}</div>` : ''}</div>` : '';
+            }
+            h += `<h3 class="sec">Satellites</h3>` + Object.keys(SATS).map(k => { const s = SATS[k], n = sp.sats[k]; return `<div class="box"><h3>${s.n}</h3><p>${s.t}, for each one in orbit</p><div class="pips" aria-label="${n} of 3 in orbit">${[1, 2, 3].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</div>${n ? `<p class="note" style="margin:0 0 8px">${live('fuel', k + [...Array(birdCount(k)).keys()].sort((a, b) => fuelLeft(k, a) - fuelLeft(k, b))[0])}${birdCount(k) > 1 ? ' in the emptiest' : ''}</p>` : ''}<div class="act">${n >= 3 ? (sp.big[k] ? '<button class="b off" data-a="say|Joined into one large satellite">One large satellite</button>' : btn('joinsat|' + k, 'Join into one', JOIN_COST, '', 'same bonus, twice the fuel life')) : m ? '<button class="b off" data-a="say|One mission at a time">Pad in use</button>' : btn('load|' + k, 'Buy and load', missionCost(k))}</div></div>`; }).join('');
         }
         return { t: 'ASTRA launch site', s: `${satCount()} of ${Object.keys(SATS).length * 3} satellites in orbit`, h, f };
     },
@@ -7353,9 +7528,9 @@ function contracts() {
     let h = '';
     if (c) {
         const m = on(c.c), names = { truck: 'Trucks', train: 'Trains', ship: 'Ships' };
-        h += `<div class="box good"><h3>${c.who}</h3><p>${c.q.toLocaleString('en-US')} container${c.q > 1 ? 's' : ''} of ${CARGO[c.c].n.toLowerCase()} for <b class="num">${fmt(c.pay)}</b></p><i class="bar" style="margin-top:10px"><i data-bar="1"></i></i><div class="st" style="margin-bottom:0"><div style="background:#fff">Delivered${live('con')}</div><div style="background:#fff">Time left${live('cont')}</div></div><p>${m.length ? `Carrying it now: ${m.map(x => names[x]).join(', ')}.` : 'Nothing in your fleet is carrying this cargo.'}</p><div class="act"><button class="b" data-a="allcargo|${c.c}">Switch whole fleet</button><button class="b alt" data-a="dropcon">Drop</button></div></div><h3 class="sec">Waiting offers</h3>`;
+        h += `<div class="box good"><h3>${c.who}</h3><p>${c.q.toLocaleString('en-US')} container${c.q > 1 ? 's' : ''} of ${CARGO[c.c].n.toLowerCase()} for <b class="num">${fmt(c.pay)}</b></p><i class="bar" style="margin-top:10px"><i data-bar="1"></i></i><div class="st" style="margin-bottom:0"><div style="background:#fff">Delivered${live('con')}</div><div style="background:#fff">Time left${live('cont')}</div></div><p>${live('track')}</p><p>${m.length ? `Carrying it now: ${m.map(x => names[x]).join(', ')}.` : 'Nothing in your fleet is carrying this cargo.'}</p><div class="act"><button class="b" data-a="allcargo|${c.c}">Switch whole fleet</button><button class="b alt" data-a="dropcon">Drop</button></div></div><h3 class="sec">Waiting offers</h3>`;
     }
-    return h + S.offers.filter(o => o && !o.taken).map(o => `<div class="box"><h3>${o.who}</h3><p>${o.q.toLocaleString('en-US')} container${o.q > 1 ? 's' : ''} of ${CARGO[o.c].n.toLowerCase()} in ${clock(o.time)}</p><p><b class="num" style="color:var(--go);font-size:19px">${fmt(o.pay)}</b> bonus · ${LEV[o.hard]} · offer ends in <span class="num" data-l="till|${o.id}"></span></p><div class="act">${c ? '<button class="b off" data-a="say|Finish or drop your current contract first">One contract at a time</button>' : `<button class="b" data-a="take|${o.id}">Accept</button><button class="b alt" data-a="take|${o.id}|1">Accept and switch fleet</button>`}</div></div>`).join('') + '<p class="note">Only deliveries of the named cargo count, and you still earn the normal price for each one. Missing the deadline costs nothing but the bonus.</p>';
+    return h + S.offers.filter(o => o && !o.taken).map(o => `<div class="box"><h3>${o.who}</h3><p>${o.q.toLocaleString('en-US')} container${o.q > 1 ? 's' : ''} of ${CARGO[o.c].n.toLowerCase()} in ${clock(o.time)}</p><p><b class="num" style="color:var(--go);font-size:19px">${fmt(o.pay)}</b> bonus · ${LEV[o.hard]} · offer ends in <span class="num" data-l="till|${o.id}"></span></p><p class="note" style="margin:4px 0 0">Better off by ${live('net', o.id)} than with today’s cargo. ${live('fit', o.id)}.</p><div class="act">${c ? '<button class="b off" data-a="say|Finish or drop your current contract first">One contract at a time</button>' : `<button class="b" data-a="take|${o.id}">Accept</button><button class="b alt" data-a="take|${o.id}|1">Accept and switch fleet</button>`}</div></div>`).join('') + '<p class="note">Only deliveries of the named cargo count, and you still earn the normal price for each one. When a contract ends, your fleet goes back to its old cargo.</p>';
 }
 function render(keep = true) { document.body.classList.toggle('paneled', !!ui); if (!ui)
     return; if ((ui.v === 'bld' || ui.v === 'man') && !S.b[ui.a])
@@ -7559,7 +7734,7 @@ const ACT = {
         sfx.no();
         return render();
     } sfx.coin(); if (sw)
-        setFleet(S.con.c); toast('Contract signed. The clock is running.', 'good'); save(); render(false); }, allcargo: c => { sfx.tap(); setFleet(c); toast('Whole fleet switched to ' + CARGO[c].n.toLowerCase(), 'good'); save(); render(); }, dropcon: () => { S.con = null; sfx.tap(); save(); render(false); },
+        setFleet(S.con.c); toast('Contract signed. The clock is running.', 'good'); save(); render(false); }, allcargo: c => { sfx.tap(); setFleet(c); toast('Whole fleet switched to ' + CARGO[c].n.toLowerCase(), 'good'); save(); render(); }, dropcon: () => { const c = S.con; S.con = null; cargoBack(c); buildUnits(); sfx.tap(); save(); render(false); },
     war: id => { const c = warCost(id); spend(A.war(id), c, () => { sfx.up(); toast('Price war started. Results in 45 seconds.', 'good'); }); }, buyout: id => { const c = rvPrice(id), n = S.rv[id] && S.rv[id].r; if (A.buyout(id)) {
         sfx.big();
         if (PLOT[id].map === S.map)
@@ -7883,7 +8058,10 @@ $('sf').addEventListener('submit', e => { e.preventDefault(); if ($('sb').hidden
 /* contracts, events and automatic upgrades, checked five times a second */
 let autoT = 0;
 function econ() {
+    const cargoWas = JSON.stringify(S.cargo);
     const had = S.offers.map(o => o && o.id).join(), c = S.con, r = stepContracts();
+    if (JSON.stringify(S.cargo) !== cargoWas)
+        buildUnits();
     if (r === 'won') {
         sfx.big();
         toast(`Contract complete: +${fmt(c.pay)} from ${c.who}`, 'good');
@@ -9834,7 +10012,7 @@ function voyages() {
     return v;
 }
 function globeSync(t) {
-    const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + birdIds().join() + S.deep.st + S.exp.known.join();
+    const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + birdSig() + S.deep.st + S.exp.known.join();
     if (sig !== GL.lanes) {
         GL.lanes = sig;
         const wipe = (g) => { while (g.children.length) {
@@ -10070,7 +10248,7 @@ V.map = () => {
     const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
     const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
     const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
-    return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${raidCard()}
+    return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
@@ -10122,13 +10300,13 @@ HOOKS.push(dt => {
                 redraw();
         }
     }
-    const r = !!S.sea.raid;
+    const r = !!S.sea.raid || !!S.space.rock || !!S.space.fall;
     if (r !== raidSeen) {
         raidSeen = r;
         document.querySelector('#nav [data-a="open|map"]').classList.toggle('alarm', r);
         if (r) {
             sfx.no();
-            if (!GL.on)
+            if (!GL.on && S.sea.raid)
                 toast('Pirates have stopped a ship! Open Map', 'bad');
             save();
         }
@@ -10147,8 +10325,10 @@ const ORBITS = {
 };
 const BIRDS = [], LURK = [];
 const watcher = (k) => k === 'scan' || k === 'sea';
-const birdName = (k, i) => (k === 'scan' ? 'Pirate scanner' : SATS[k].n) + ' ' + (i + 1);
-const birdIds = () => [...Array.from({ length: S.sea.scan }, (_, i) => 'scan' + i), ...Object.keys(SATS).flatMap(k => Array.from({ length: S.space.sats[k] }, (_, i) => k + i))];
+const isBig = (k) => k !== 'scan' && !!S.space.big[k];
+const birdName = (k, i) => k === 'scan' ? 'Pirate scanner ' + (i + 1) : isBig(k) ? 'Large ' + SATS[k].n.toLowerCase() : SATS[k].n + ' ' + (i + 1);
+const birdIds = () => [...Array.from({ length: S.sea.scan }, (_, i) => 'scan' + i), ...Object.keys(SATS).flatMap(k => Array.from({ length: birdCount(k) }, (_, i) => k + i))];
+const birdSig = () => birdIds().join() + Object.keys(SATS).filter(isBig).join('');
 const TRAIL = 40, _b2 = new THREE.Vector3, _b1 = new THREE.Vector3, _b3 = new THREE.Vector3, _b4 = new THREE.Vector3, _b5 = new THREE.Vector3;
 /** Where a satellite is above the globe at time t. The globe stands still, so orbits slide west as the real ones seem to. */
 function birdAt(k, i, aim, t, out) {
@@ -10246,8 +10426,15 @@ function birdsBuild() {
     BIRDS.length = 0;
     for (const id of birdIds()) {
         const k = id.slice(0, -1), i = +id.slice(-1), old = was.get(id), o = new THREE.Group, m = birdMesh(k);
-        m.scale.setScalar(k === 'com' ? .4 : .32);
+        m.scale.setScalar((k === 'com' ? .4 : .32) * (isBig(k) ? 1.55 : 1));
         o.add(m);
+        if (isBig(k)) {
+            const x = birdMesh(k);
+            x.scale.copy(m.scale).multiplyScalar(.86);
+            x.rotation.y = Math.PI / 2;
+            x.position.y = .06;
+            o.add(x);
+        }
         root.add(o);
         const b = { id, k, i, o, mix: old ? old.mix : 1, from: old ? old.from : new THREE.Vector3, aim: old ? old.aim : (S.sea.aim || {})[id] || 0, p: old ? old.p : new THREE.Vector3, beam: beamMesh(k === 'met' ? '#5f7f9c' : ORBITS[k].c), th: (watcher(k) ? .72 : .5) * Math.acos(GR / (GR + ORBITS[k].up)) };
         root.add(b.beam);
@@ -10369,6 +10556,58 @@ function birdsStep(t, dt) {
     if (BIRDS.length)
         GL.trail.geometry.attributes.position.needsUpdate = GL.trail.geometry.attributes.col.needsUpdate = true;
     lurkStep(t, dt);
+    skyStep(t, dt);
+}
+/* ---------- meteors on their way, and satellites burning up ---------- */
+const FALLS = [];
+const ember = (c, s) => { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); l.scale.setScalar(s); return l; };
+/** A satellite comes down: a fireball that sheds pieces along a curved path and dies out low over the sea. */
+function burnUp(from) {
+    if (!GL.sc)
+        return;
+    const up = from.clone().normalize(), v = new THREE.Vector3(up.z, .15, -up.x).normalize(), o = new THREE.Group, bits = Array.from({ length: 26 }, (_, i) => { const s = ember(i < 3 ? '#fff2d0' : i < 12 ? '#ffb04a' : '#ff6a2a', i < 3 ? .9 : .5); o.add(s); return s; });
+    GL.sc.add(o);
+    FALLS.push({ p: from.clone(), v, t: 0, o, bits, done: false });
+}
+const fallAt = (f, t, out) => { const k = Math.min(1, Math.max(0, t / 7)), r0 = f.p.length(), up = _b2.copy(f.p).normalize(), a = k * .95; return out.copy(up).multiplyScalar(Math.cos(a)).addScaledVector(_b1.copy(f.v).addScaledVector(up, -f.v.dot(up)).normalize(), Math.sin(a)).setLength(r0 + (GR + .25 - r0) * k * k); };
+function skyStep(t, dt) {
+    for (const f of FALLS) {
+        f.t += dt;
+        const end = Math.max(0, 1 - Math.max(0, f.t - 6.4) / 1.6);
+        f.bits.forEach((s, i) => { const lag = i * .075 * (1 + f.t * .05); fallAt(f, Math.min(7, f.t) - lag, s.position); const k = f.t < lag ? 0 : end * (1 - i / f.bits.length * .75); s.material.opacity = k * (.7 + .3 * Math.sin(t * 31 + i * 2)); if (i > 11)
+            s.position.addScaledVector(f.v, 0).add(_b5.set(Math.sin(i * 7), Math.cos(i * 5), Math.sin(i * 3)).multiplyScalar(.02 * f.t * (i % 4))); });
+        if (f.t > 8) {
+            GL.sc.remove(f.o);
+            f.done = true;
+        }
+    }
+    for (let i = FALLS.length - 1; i >= 0; i--)
+        if (FALLS[i].done)
+            FALLS.splice(i, 1);
+    const r = S.space.rock, b = r && BIRDS.find(q => q.id === r.k + r.i);
+    if (b && !GL.rock) {
+        const g = new Geo;
+        g.at(0, 0, 0, .4, q => q.ball(0, 0, 0, .5, '#6f6257', { n: 7 }).ball(.22, .12, .1, .34, '#574c44', { n: 6 }).ball(-.2, -.1, -.14, .32, '#7d7064', { n: 6 }));
+        const o = new THREE.Group, m = g.mesh(false, false);
+        m.scale.setScalar(.75);
+        const tail = Array.from({ length: 8 }, (_, i) => { const s = ember('#ff9a4a', .9 - i * .08); o.add(s); return s; });
+        o.add(m);
+        o.userData = { m, tail };
+        GL.sc.add(o);
+        GL.rock = o;
+    }
+    if (GL.rock) {
+        if (!b) {
+            GL.sc.remove(GL.rock);
+            GL.rock = null;
+        }
+        else {
+            const k = r.left / r.total, far = _b2.copy(b.p).normalize().addScaledVector(_b3.set(.5, .55, .3), 1).normalize(), o = GL.rock;
+            o.position.copy(b.p).addScaledVector(far, .55 + k * 7);
+            o.userData.m.rotation.set(t * .9, t * 1.3, 0);
+            o.userData.tail.forEach((s, i) => { s.position.copy(far).multiplyScalar(.2 + i * .28); s.material.opacity = .5 * (1 - i / 8) * (1 - k * .5); });
+        }
+    }
 }
 /** Keep the followed satellite in view, seen a little from the side. */
 function followStep() {
@@ -10409,10 +10648,21 @@ const birdOver = (b) => { const u = b.p.clone().normalize(); let m = 0, d = .3; 
 LIVE.over = () => { const b = BIRDS.find(q => q.id === GL.follow); return b && b.p.lengthSq() ? birdOver(b) : ''; };
 LIVE.spot = () => String(GL.spot || 0);
 const dotOf = (k) => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ORBITS[k].c};box-shadow:0 0 0 1px rgba(0,0,0,.35);margin-right:6px"></i>`;
+const fuelBar = (k, i) => { const f = fuelLeft(k, i); return `<i class="bar"><i style="width:${Math.round(f * 100)}%;${f < .2 ? 'background:#d8432e' : ''}"></i></i>`; };
+const fuelWords = (k, i) => { const e = (S.space.fuel[k] || [])[i], fl = S.space.fall; return fl && fl.k === k && fl.i === i ? `Falling, ${clock(fl.left)} left to save it` : !CLOCK.ready || !e ? 'Fuel is read when you are online' : `Fuel for ${dur((e - CLOCK.now()) / 1000)}`; };
+LIVE.fuel = (id) => fuelWords(id.slice(0, -1), +id.slice(-1));
+LIVE.rock = () => S.space.rock ? clock(S.space.rock.left) : '';
+LIVE.fall = () => S.space.fall ? clock(S.space.fall.left) : '';
+/** What is wrong up there right now, with the buttons to deal with it. */
+function skyCard() {
+    const r = S.space.rock, f = S.space.fall;
+    return (r ? `<div class="box bad"><div class="top"><h3>☄️ Meteor!</h3><b>${live('rock')}</b></div><p>It is heading for <b>${birdName(r.k, r.i)}</b>. ${Math.round(ROCK_HIT * 100)}% chance that it hits${isBig(r.k) ? ', and a third of the satellite is lost' : ' and the satellite is lost'}.</p><div class="act" style="display:grid;gap:8px">${btn('dodge', 'Move it out of the way', dodgeCost())}<button class="b alt" data-a="sat|${r.k}${r.i}">Watch it</button></div></div>` : '')
+        + (f ? `<div class="box bad"><div class="top"><h3>🔥 Out of fuel</h3><b>${live('fall')}</b></div><p><b>${birdName(f.k, f.i)}</b> is falling. Refuel it now or it burns up.</p><div class="act" style="display:grid;gap:8px">${btn(`refuel|${f.k}|${f.i}`, 'Send a tanker', refuelCost(f.k, f.i))}<button class="b alt" data-a="sat|${f.k}${f.i}">Watch it</button></div></div>` : '');
+}
 const birdChips = () => { const ids = birdIds(); return `<h3 class="sec">Satellites</h3>${ids.length ? `<div class="cities">${ids.map(id => { const k = id.slice(0, -1); return `<button data-a="sat|${id}" aria-pressed="${GL.follow === id}">${dotOf(k)}${birdName(k, +id.slice(-1))}</button>`; }).join('')}</div>` : '<p class="note">None in orbit yet. Buy a scanner above, or launch satellites from Rocket HQ.</p>'}`; };
 function birdPage(id) {
     const k = id.slice(0, -1), i = +id.slice(-1), q = ORBITS[k], aim = (S.sea.aim || {})[id], cost = steerCost(), gain = k === 'scan' ? 'Watches the sea for pirates' : SATS[k].t;
-    return { t: birdName(k, i), s: q.way, h: `${raidCard()}<div class="st"><div>Now over<b style="white-space:normal">${live('over')}</b></div><div>Height<b class="num">${q.km} km</b></div></div><p class="note">${gain}.</p>
+    return { t: birdName(k, i), s: q.way, h: `${skyCard()}${raidCard()}<div class="st"><div>Now over<b style="white-space:normal">${live('over')}</b></div><div>Height<b class="num">${q.km} km</b></div></div><p class="note">${gain}${isBig(k) ? ', three times over' : ''}.</p>${k === 'scan' ? '' : `<div class="box"><div class="top"><h3>${live('fuel', id)}</h3></div>${fuelBar(k, i)}${fuelLeft(k, i) < .98 && CLOCK.ready ? `<div class="act">${btn(`refuel|${k}|${i}`, 'Refuel', refuelCost(k, i))}</div>` : '<p class="note" style="margin:6px 0 0">The tank is full.</p>'}</div>`}
     ${watcher(k) ? `<h3 class="sec">Guard an island</h3><p>${aim ? `Guarding <b>${MAPS[aim].n}</b>. Shipments to and from it are stopped half as often.` : 'Move this satellite over one island and pirates stop half as many ships going to or from it.'}</p>${S.maps.map(m => `<div class="row"><span class="n">${m === aim ? '🛡️' : '🏝️'}</span><span><b>${MAPS[m].n}</b><br><small>${m === aim ? 'Guarded now' : `Risk ${pct(laneRisk(m, m))} → ${pct(laneRisk(m, m) / 2)}`}</small></span>${m === aim ? `<button class="b alt" data-a="steer|${id}|0">Release</button>` : laneRisk(m, m) ? btn(`steer|${id}|${m}`, 'Guard', cost) : '<span class="note" style="margin:0">Safe</span>'}</div>`).join('')}` : ''}${birdChips()}`, f: '<button class="b alt" data-a="sat|">Back to the islands</button>' };
 }
 const pct = (v) => (v < .1 && v > 0 ? (v * 100).toFixed(1).replace(/\.0$/, '') : Math.round(v * 100)) + '%';
@@ -10427,7 +10677,48 @@ Object.assign(ACT, {
         GL.td = innerWidth > 760 ? .92 : .8;
         aimAt(onGlobe(GL.sel));
     } render(false); },
+    refuel: (k, i) => { const c = refuelCost(k, +i); spend(refuel(k, +i), c, () => { sfx.big(); toast(birdName(k, +i) + ' is full again', 'good'); }); },
+    fuelall: () => { const c = refuelAllCost(); const n = refuelAll(); spend(!!n, c, () => { sfx.big(); toast(`${n} satellite${n > 1 ? 's' : ''} refuelled`, 'good'); }); },
+    joinsat: (k) => spend(joinSats(k), JOIN_COST, () => { sfx.big(); toast(`Three became one: ${birdName(k, 0)}`, 'good'); }),
+    dodge: () => { const c = dodgeCost(); spend(dodge(), c, () => { sfx.coin(); toast('It moved aside. The meteor flies on', 'good'); }); },
     steer: (id, m) => { const c = +m ? steerCost() : 0; spend(steer(id, +m), c, () => { sfx.big(); GL.loose = false; toast(+m ? `${birdName(id.slice(0, -1), +id.slice(-1))} is moving over ${MAPS[+m].n}` : 'Back on its own orbit', 'good'); }); },
+});
+/* what happens to the satellites while you play */
+let skyWait = 0;
+HOOKS.push(dt => {
+    if (!playing || launchT >= 0)
+        return;
+    skyWait += dt;
+    if (skyWait < .25)
+        return;
+    const e = stepSats(skyWait);
+    skyWait = 0;
+    if (!e)
+        return;
+    const b = BIRDS.find(q => q.id === e.k + e.i), n = SATS[e.k].n;
+    if (e.t === 'rock') {
+        sfx.no();
+        toast(`Meteor heading for a ${n.toLowerCase()}! Open Map`, 'bad');
+    }
+    if (e.t === 'fall') {
+        sfx.no();
+        toast(`${n} is out of fuel and falling! Open Map`, 'bad');
+    }
+    if (e.t === 'miss') {
+        sfx.coin();
+        toast('The meteor missed', 'good');
+    }
+    if (e.t === 'burn' || e.t === 'hit') {
+        sfx.no();
+        const at = b && GL.on ? birdOver(b) : '';
+        if (b && GL.on)
+            burnUp(b.p);
+        toast(`${e.t === 'hit' ? 'Hit! ' : ''}${n} burned up${at ? ' over ' + at.replace('Sea, ', 'the sea, ') : ''}`, 'bad');
+        hud();
+    }
+    save();
+    if (ui && (ui.v === 'map' || ui.v === 'space'))
+        redraw();
 });
 </script>
 <script>

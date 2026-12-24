@@ -121,7 +121,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},tower:{lv:0,end:0},dock:1,mars:{st:0,end:0,got:{}},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},tower:{lv:0,end:0},dock:1,mars:{st:0,end:0,got:{}},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0,big:{},fuel:{},fall:null,rock:null,next:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -327,13 +327,13 @@ const A={ // every way the player can change the company
  map(m){if(S.maps.includes(m)||!known(m)||!A.mapReady(m)||!pay(MAPS[m].cost))return false;S.maps.push(m);return true},
  pad(){const n=PADS[S.space.built];if(S.hq<4||!n||!pay(n.cost))return false;S.space.built++;S.space.spent+=n.cost;return true},
  load(k){if(!SATS[k])return false;const c=missionCost(k);if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};S.space.re=0;return true},
- orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.re=(m.land||landing()).filter(q=>q).length;S.space.spent+=m.cost;S.space.m=null;return m.k},
+ orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.re=(m.land||landing()).filter(q=>q).length;S.space.spent+=m.cost;S.space.m=null;fuelSync();return m.k},
  war(id){const r=S.rv[id];if(!r||r.war||r.weak>S.t||!pay(warCost(id)))return false;r.war=S.t+45;return true},
  buyout(id){const r=S.rv[id];if(!r||r.war)return false;const v=rvValue(id);if(!pay(rvPrice(id)))return false;delete S.rv[id];S.rvV++;S.b[id]={k:r.k,l:r.l,v};return true},
  acquire(n){if(S.hq<2||S.acq[n])return null;const c=coPrice(n),v=coWorth(n);if(!pay(c))return null;S.acq[n]={v};const got=branches(n);for(const id of got){const r=S.rv[id];S.b[id]={k:r.k,l:r.l,v:rvValue(id)};delete S.rv[id]}S.rvV++;return got},
  bulk(){const p=bulkPlan();return p.steps.filter(id=>A.up(id))},hireAll(){return hirePlan().ids.filter(id=>A.mgr(id)).length},
  auto(){if(!S.auto.on||freeBuilders()<builders())return null;/* one builder is always left for you */const id=bulkPlan(managed(),1).steps[0];return id&&A.up(id)?id:null},
- take(id){const o=S.offers.find(o=>o&&o.id===id);if(!o||S.con)return false;S.con={who:o.who,c:o.c,q:o.q,pay:o.pay,time:o.time,end:S.t+o.time,got:0};o.taken=1;return true},
+ take(id){const o=S.offers.find(o=>o&&o.id===id);if(!o||S.con)return false;S.con={who:o.who,c:o.c,q:o.q,pay:o.pay,time:o.time,end:S.t+o.time,got:0,back:{...S.cargo}};o.taken=1;return true},
  fixEv(){const e=S.ev;if(!e||!EVENTS[e.k].fix||!pay(e.cost))return false;S.ev=null;S.nextEv=S.t+110+Math.random()*90;return true}};
 
 const nBiz=()=>Object.values(S.b).filter(b=>KINDS[b.k].cat==='Commercial'||KINDS[b.k].cat==='Office').length;
@@ -356,10 +356,18 @@ const GOALS=[ // text, test, reward, what the button opens
 const fleetRate=()=>{let s=S.trains*TRAIN.load/TRAIN.t;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*VEH[k].load/VEH[k].t;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].load/SHIPS[k].t;return s};
 const CLIENTS=['Harbourside Hospital','Pinecrest Schools','Lantern Hotels','Goldleaf Supermarkets','Brightway Airport','Oakridge Stadium','Coral Bay Resorts','Foundry Works','Sunrise Bakeries','Metro Transit'];
 const nice=n=>{if(n<10)return Math.max(1,Math.floor(n));const p=10**(Math.floor(Math.log10(n))-1);return Math.floor(n/p)*p};
+/* what logistics would earn if the whole fleet carried one cargo */
+const incomeIf=(c:string)=>{const was={...S.cargo};for(const m in S.cargo)S.cargo[m]=c;const v=logiIncome();S.cargo=was;return v};
+/* seconds until the fleet has brought q more containers, from where each vehicle is right now. all: as if everything carried it */
+function etaFor(q:number,c:string,all=false){const l=units.filter(u=>u.def.load&&(all||S.cargo[u.mode]===c));if(!l.length)return Infinity;const by=(T:number)=>l.reduce((a,u)=>a+u.def.load*Math.floor((u.t+T*speedOf(u.mode))/u.def.t+1e-9),0);let hi=60;while(by(hi)<q&&hi<1e5)hi*=2;if(hi>=1e5)return Infinity;let lo=0;for(let i=0;i<24;i++){const m=(lo+hi)/2;by(m)<q?lo=m:hi=m}return hi}
+/* the bonus, less what is lost (or plus what is gained) by carrying this cargo instead of the present one */
+const netOffer=(o:{q:number;c:string;pay:number;time:number})=>o.pay+(incomeIf(o.c)-logiIncome())*Math.min(o.time,etaFor(o.q,o.c,true));
+/* when a contract ends the fleet goes back to what it carried before, unless the player has changed it since */
+function cargoBack(c:any){if(c&&c.back)for(const m in c.back)if(S.cargo[m]===c.c&&cargoOpen(c.back[m]))S.cargo[m]=c.back[m]}
 function makeOffer(i){const open=Object.keys(CARGO).filter(cargoOpen),c=open[Math.random()*open.length|0],hard=[.45,.7,1][i%3],time=[150,180,240][Math.random()*3|0];
- const q=nice(fleetRate()*time*hard);return{id:Math.floor(S.t)+'-'+i+'-'+(Math.random()*1e4|0),who:CLIENTS[Math.random()*CLIENTS.length|0],c,q,time,hard:i%3,pay:Math.round((q*CARGO[c].v*FLEET_PACE*trade()*.5+logiIncome()*time*[.25,.4,.65][i%3])/100)*100,till:S.t+170+i*25}}
+ const q=nice(fleetRate()*time*hard),inc=logiIncome(),loss=Math.max(0,inc-incomeIf(c))*time*Math.min(1,hard+.08);return{id:Math.floor(S.t)+'-'+i+'-'+(Math.random()*1e4|0),who:CLIENTS[Math.random()*CLIENTS.length|0],c,q,time,hard:i%3,pay:Math.round(Math.max(q*CARGO[c].v*FLEET_PACE*trade()*.5+inc*time*[.25,.4,.65][i%3],loss+inc*time*[.2,.35,.6][i%3])/100)*100,till:S.t+170+i*25}}
 /* returns 'won', 'lost' or null; keeps the offer list fresh */
-function stepContracts(){S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;const c=S.con;let r=null;if(c){if(c.got>=c.q-1e-6){S.cash+=c.pay;S.earned+=c.pay;S.logi+=c.pay;S.won++;r='won'}else if(S.t>=c.end)r='lost';if(r)S.con=null}
+function stepContracts(){S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;const c=S.con;let r=null;if(c){if(c.got>=c.q-1e-6){S.cash+=c.pay;S.earned+=c.pay;S.logi+=c.pay;S.won++;r='won'}else if(S.t>=c.end)r='lost';if(r){S.con=null;cargoBack(c)}}
  if(fleetRate()>0)for(let i=0;i<3;i++)if(!S.offers[i]||S.offers[i].till<=S.t||S.offers[i].taken)S.offers[i]=makeOffer(i);return r}
 const incomeOn=on=>{let s=0;if(on==='shop'||on==='office')for(const id in S.b)if(KINDS[S.b[id].k].cat===(on==='shop'?'Commercial':'Office'))s+=incOf(id);
  if(on==='truck')for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],on)/VEH[k].t;if(on==='train')s=S.trains*payOf(TRAIN,on)/TRAIN.t;if(on==='ship')for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],on)/SHIPS[k].t;return s};
