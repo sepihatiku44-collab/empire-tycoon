@@ -19,7 +19,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
-  tower: { lv: number; end: number }; mars: { st: number; end: number; got: Record<string, number> };
+  dock: number; tower: { lv: number; end: number }; mars: { st: number; end: number; got: Record<string, number> };
   exp: { known: number[]; trip: { m: number; from: number; at: number; end: number } | null };
   dis: { next: number; now: any; ins: number; lost: any[]; count: number; last: any };
   sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number; aim?: Record<string, number> };
@@ -61,7 +61,7 @@ interface Mover {
   key?: string; u?: Unit; len?: number; stop?: number; v?: number; seg?: string; fresh?: number; leg?: number; box?: Group3; arrive?: (m: Mover) => void;
 }
 type Anim = ((t: number) => void) & { keep?: number };
-interface World {
+interface World { dock?: any; yard?: any[];
   mega?: any; resorts?: any; showG?: any;
   deco?: any;
   id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;

@@ -278,7 +278,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -558,8 +558,13 @@ const bizIncome = () => { let s = 0; for (const id in S.b)
     s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
 const cargoOpen = c => lv('ware') >= CARGO[c].need;
-const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
-const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 : 1;
+/* the docks: each level fills the ships better and turns them round faster, on every island at once */
+const DOCKS = [{ n: 'Basic dock', cost: 0, hq: 0, d: 'One crane at each berth.' }, { n: 'Lit quay', cost: 5e6, hq: 2, d: 'Lights and marked berths, so work goes on all night.' }, { n: 'Twin cranes', cost: 15e7, hq: 3, d: 'A second crane works on the biggest ship.' }, { n: 'Automated yard', cost: 4e9, hq: 3, d: 'Driverless carriers move the containers.' }, { n: 'Deepwater hub', cost: 6e10, hq: 4, d: 'A control tower runs the whole port.' }];
+const dockPay = (l = S.dock) => 1 + .2 * (l - 1), dockFast = (l = S.dock) => 1 + .1 * (l - 1), dockSpent = () => DOCKS.slice(0, S.dock).reduce((a, d) => a + d.cost, 0);
+function dockUp() { const n = DOCKS[S.dock]; if (!n || S.hq < n.hq || !pay(n.cost))
+    return false; S.dock++; return true; }
+const payOf = (u, mode) => (mode === 'ship' ? dockPay() : 1) * u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
+const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 * dockFast() : mode === 'ship' ? dockFast() : 1;
 const vehCount = () => Object.values(S.veh).reduce((a, b) => a + b, 0), shipCount = () => Object.values(S.ships).reduce((a, b) => a + b, 0);
 /* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
 const SHIP_MAX = 5;
@@ -584,7 +589,7 @@ function logiIncome() {
 }
 const bizValue = () => Object.values(S.b).filter(b => !isLogi(b.k)).reduce((a, b) => a + b.v, 0);
 const logiAssets = () => {
-    let s = S.trains * TRAIN.cost;
+    let s = S.trains * TRAIN.cost + dockSpent();
     for (const k in VEH)
         s += S.veh[k] * VEH[k].cost;
     for (const k in SHIPS)
@@ -4634,15 +4639,54 @@ function cranes() {
     if (W.cr)
         W.cr.forEach(c => free(c.o));
     W.cr = [];
-    for (let i = 0; i < 3; i++) {
-        const c = gantry(CRANE_COLS[i]);
-        c.o.position.set(berthX(i), 0, W.hd + 30);
+    for (let i = 0; i < (S.dock > 2 ? 4 : 3); i++) {
+        const c = gantry(S.dock > 4 ? (i % 2 ? '#e0a92e' : '#eceeea') : CRANE_COLS[i % 3]);
+        c.o.position.set(i < 3 ? berthX(i) : berthX(0) - 16, 0, W.hd + 30);
         W.g.add(c.o);
         c.z = -2;
         c.y = 14;
         c.sw = new Sway;
         W.cr.push(c);
+        if (i === 3) {
+            const g = new Geo;
+            P.cont(g, 0, -2.4, 0, CCOL[1], Math.PI / 2, 5);
+            c.box = g.mesh(false, true);
+            c.box.visible = false;
+            c.hook.add(c.box);
+        }
     }
+    R.shadowMap.needsUpdate = true;
+}
+/** What the dock's level adds to the quay: lights, berth numbers, a waiting stack, the control tower. */
+function buildDock() {
+    if (W.dock)
+        free(W.dock);
+    const o = W.dock = new THREE.Group, g = new Geo, l = S.dock, { x0, x1 } = W.quay;
+    W.g.add(o);
+    yardTrucks();
+    if (l < 2)
+        return;
+    for (let x = x0 + 1; x < x1; x += 3)
+        g.box(x, .05, W.hd + 39.9, .7, .12, .16, l > 4 ? '#ffd98a' : '#bfe6ff', { m: 'light' });
+    for (let i = 0; i < 3; i++) {
+        const n = lettering(String(i + 1), 5, 5, '#f2b632');
+        n.rotation.x = -Math.PI / 2;
+        n.position.set(berthX(i) + 9.4, .09, W.hd + 33);
+        o.add(n);
+    }
+    if (l > 2)
+        for (let k = 0; k < 3; k++)
+            P.cont(g, berthX(0) - 16, .05 + (k > 1 ? 2.42 : 0), W.hd + (k % 2 ? 32.3 : 29.6), CCOL[k + 1], Math.PI / 2);
+    if (l > 4) {
+        const x = Math.abs(x1 - 7 - W.spurX) > 12 ? x0 + 4.4 : x1 - 4.4, z = W.hd + 32;
+        g.tex(SF.concrete, () => g.cyl(x, 0, z, 2.3, 1.5, 24, '#d5d8d3', { n: 22 }));
+        g.cyl(x, 24, z, 1.6, 3.6, 1.6, '#eceeea', { n: 22 }).cyl(x, 25.6, z, 3.5, 3.9, 2.4, '#22323a', { n: 22, m: 'glass' }).cyl(x, 28, z, 4.2, 4, .5, '#e0a92e', { n: 22 }).cyl(x, 28.5, z, 1.2, 1, 1, '#eceeea', { n: 14 }).cyl(x, 29.5, z, .14, .06, 6, '#c9cfcd', { n: 6 }).box(x, 35.5, z, .35, .35, .35, '#ff5a4a', { m: 'light' }).box(x, 30.4, z, 3, .5, .3, '#eceeea');
+        for (let i = 0; i < 22; i++) {
+            const a = i / 22 * 6.283;
+            g.box(x + Math.cos(a) * 3.75, 25.6, z + Math.sin(a) * 3.75, .12, 2.4, .12, '#eceeea');
+        }
+    }
+    o.add(g.mesh(true, true));
     R.shadowMap.needsUpdate = true;
 }
 /** Bring a crane's hook to a height and a distance out from the frame, cables, sway and all. */
@@ -4843,53 +4887,87 @@ function stepShips(t, dt) {
             s.tag.innerHTML = s.html = html;
         s.tag.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
     });
-    for (let i = W.sh.length; i < W.cr.length; i++)
-        reachTo(W.cr[i], -2, 15, dt);
+    for (let i = W.sh.length; i < 3; i++)
+        if (W.cr[i])
+            reachTo(W.cr[i], -2, 15, dt);
+    // the second crane on the middle berth: full one way, empty back, while a mega carrier with containers lies there
+    const c = W.cr[3], m = W.sh[0];
+    if (c) {
+        const at = m && m.u ? m.u.t / m.u.def.t : 0, on = !!m && m.kind === 'box' && m.len > 50 && (at >= .7 || at < .22), k = Math.min(1, dt * 5);
+        if (on) {
+            const p = t / 7 % 1, full = p < .55, e = full ? _ease(p / .55) : 1 - _ease((p - .55) / .45), zs = m.z - W.hd - 30, y0 = m.deck + 2.42 * 3, y = y0 + (4.9 - y0) * e + Math.sin(e * Math.PI) * 4;
+            reachTo(c, c.z + (zs + (2.3 - zs) * e - c.z) * k, c.y + (Math.min(20, y) - c.y) * k, dt);
+            c.box.visible = full;
+        }
+        else {
+            c.box.visible = false;
+            reachTo(c, c.z + (-2 - c.z) * Math.min(1, dt), c.y + (15 - c.y) * Math.min(1, dt), dt);
+        }
+    }
     return working;
 }
-/** Two yard trucks shuttle behind the stacks, on the side of the quay without the rail spur. */
+/** Yard trucks shuttle behind the stacks, on the side of the quay without the rail spur. From dock level 4 they are driverless and carry containers. */
 function yardTrucks() {
-    const { x0, x1 } = W.quay, l = W.spurX - x0 > x1 - W.spurX ? [x0 + 4, W.spurX - 9] : [W.spurX + 9, x1 - 4], len = l[1] - l[0];
+    for (const q of W.yard || []) {
+        free(q.o);
+        W.anim = W.anim.filter(f => f !== q.run);
+    }
+    W.yard = [];
+    const { x0, x1 } = W.quay, l = W.spurX - x0 > x1 - W.spurX ? [x0 + 4, W.spurX - 9] : [W.spurX + 9, x1 - 4], len = l[1] - l[0], auto = S.dock > 3, count = auto ? Math.max(3, Math.min(5, Math.round(len / 18))) : 2;
     if (len < 24)
         return;
-    for (let i = 0; i < 2; i++) {
-        const g = new Geo, y = '#f2b632', d = '#2a3033';
-        g.box(0, .45, -.2, 1.7, .9, 2.9, y).box(0, 1.35, -.9, 1.5, 1.4, 1.2, '#22323a', { m: 'glass' }).box(0, 2.75, -.9, 1.6, .15, 1.4, y).box(0, .5, 1.45, 1.5, 3.2, .2, d);
-        for (const s of [-.45, .45])
-            g.box(s, .35, 2.3, .2, .12, 1.7, '#8d9698');
-        for (const s of [-.8, .8])
-            for (const z of [-1.1, .9])
-                g.at(s, .42, z, 0, q => { q.box(0, -.42, 0, .35, .84, .84, d); });
-        const o = g.mesh(false, true), c = new Geo;
-        c.box(0, .5, 2.4, 1.7, 1.3, 1.6, pick(['#b9905a', '#a87f4c'], i));
-        const crate = c.mesh(false, true);
-        o.add(crate, blob(2, 3.4));
+    for (let i = 0; i < count; i++) {
+        const g = new Geo, y = '#f2b632', d = '#2a3033', c = new Geo;
+        let o, crate;
+        if (auto) {
+            g.box(0, .35, 0, 2.3, .55, 6, S.dock > 4 ? '#eceeea' : y, { bot: 1 }).box(0, .9, 2.8, 2.1, .1, .3, '#bfe6ff', { m: 'light' }).box(0, .9, -2.8, 2.1, .1, .3, '#ff5a4a', { m: 'light' });
+            for (const s of [-1, 1])
+                for (const z of [-2, 2])
+                    g.box(s * .85, 0, z, .4, .75, .75, d);
+            P.cont(c, 0, .9, 0, pick(CCOL, i * 3 + 2), 0, 5.2);
+        }
+        else {
+            g.box(0, .45, -.2, 1.7, .9, 2.9, y).box(0, 1.35, -.9, 1.5, 1.4, 1.2, '#22323a', { m: 'glass' }).box(0, 2.75, -.9, 1.6, .15, 1.4, y).box(0, .5, 1.45, 1.5, 3.2, .2, d);
+            for (const s of [-.45, .45])
+                g.box(s, .35, 2.3, .2, .12, 1.7, '#8d9698');
+            for (const s of [-.8, .8])
+                for (const z of [-1.1, .9])
+                    g.box(s, 0, z, .35, .84, .84, d);
+            c.box(0, .5, 2.4, 1.7, 1.3, 1.6, pick(['#b9905a', '#a87f4c'], i));
+        }
+        o = g.mesh(false, true);
+        crate = c.mesh(false, true);
+        o.add(crate, blob(2, auto ? 5.4 : 3.4));
+        if (auto)
+            o.scale.setScalar(.8);
         W.g.add(o);
-        const run = (t) => { const lane = 2 * len + 5, s = (t * 5.5 + i * lane * .5) % lane, z = W.hd + 26.5; let x, r, dz = 0; if (s < len) {
+        const D = auto ? .97 : 1.1, sp = auto ? 7 : 5.5;
+        const run = (t) => { const lane = 2 * len + 5, s = (t * sp + i * lane / count) % lane, z = W.hd + 26.5; let x, r, dz; if (s < len) {
             x = l[0] + s;
             r = Math.PI / 2;
-            dz = 1.1;
+            dz = D;
         }
         else if (s < len + 2.5) {
             const k = (s - len) / 2.5;
             x = l[1];
             r = Math.PI / 2 + k * Math.PI;
-            dz = 1.1 - 2.2 * k;
+            dz = D - 2 * D * k;
         }
         else if (s < 2 * len + 2.5) {
             x = l[1] - (s - len - 2.5);
             r = -Math.PI / 2;
-            dz = -1.1;
+            dz = -D;
         }
         else {
             const k = (s - 2 * len - 2.5) / 2.5;
             x = l[0];
             r = -Math.PI / 2 + k * Math.PI;
-            dz = -1.1 + 2.2 * k;
+            dz = -D + 2 * D * k;
         } o.position.set(x, .06, z + dz); o.rotation.y = r; crate.visible = s < len + 1; };
         run.keep = 1;
         W.anim.push(run);
-        run(0);
+        W.yard.push({ o, run });
+        run(elapsed);
     }
 }
 </script>
@@ -5380,7 +5458,7 @@ function loadMap(id) {
         w.plots[p.id] = { p, o: null };
     w.curtain = {};
     refreshAll();
-    yardTrucks();
+    buildDock();
     luxBuild();
     showBuild();
     // ambient sailboats and ferry
@@ -6785,8 +6863,9 @@ function modeCard(m) {
         return `<div class="mode">${head}<p class="note">Cargo ships need a Corporate HQ, the Port district and a port facility.</p>${btn('open|hq', 'Go to HQ')}</div>`;
     const cargo = `<div class="cargoline"><span>Carrying <b>${CARGO[S.cargo[m]].n}</b> · <span class="num">${fmt(CARGO[S.cargo[m]].v * trade())}</span> a container</span><button class="b alt" data-a="cargopick">${cargoPick ? 'Close' : 'Change'}</button></div>` + (cargoPick ? `<div class="chips">${Object.keys(CARGO).map(k => `<button class="${cargoOpen(k) ? '' : 'lk'}" data-a="${cargoOpen(k) ? `cargo|${m}|${k}` : `say|Needs ${CARGO[k].need} warehouse level${CARGO[k].need > 1 ? 's' : ''} in total`}" aria-pressed="${S.cargo[m] === k}">${CARGO[k].n}<small class="num">${cargoOpen(k) ? fmt(CARGO[k].v * trade()) + ' a container' : CARGO[k].need + ' warehouse level' + (CARGO[k].need > 1 ? 's' : '')}</small></button>`).join('')}</div>` : '');
     const rows = haulsOf(m).map(([k, d, n, a]) => { const top = m === 'ship' && n >= SHIP_MAX, full = used >= max || top || (!d.load && n >= 10), fill = fillCount(m, k); return `<div class="veh"><img alt="" src="${THUMB[k]}"><div><h4>${d.n} <span class="num">×${n}${m === 'ship' ? ` of ${SHIP_MAX}` : ''}</span></h4><p>${d.load ? `<b class="num">${fmt(perSec(d, m))}/s</b> each<br>${d.load < 1 ? '¼' : d.load} cont. every ${d.t}s` : '<b>+2% income</b> each<br>up to 10 cars'}</p></div><div class="vbuy">${full ? `<span class="note">${top ? 'Limit reached' : 'Full'}</span>` : btn(a, 'Buy', d.cost) + (fill > 1 ? `<button class="b alt" data-a="fill|${m}|${k}">Fill ×${fill} <span class="num">${fmt(fill * d.cost)}</span></button>` : '')}</div></div>`; }).join('');
-    return `<div class="mode on">${head}${max ? cargo + rows + (m === 'ship' && max >= SHIP_MAX * 3 ? `<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>` : used >= max ? `<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>` : '') : btn('place|' + F.home, 'Build a ' + KINDS[F.home].n.toLowerCase())}</div>`;
+    return `<div class="mode on">${head}${m === 'ship' ? dockCard() : ''}${max ? cargo + rows + (m === 'ship' && max >= SHIP_MAX * 3 ? `<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>` : used >= max ? `<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>` : '') : btn('place|' + F.home, 'Build a ' + KINDS[F.home].n.toLowerCase())}</div>`;
 }
+const dockCard = () => { const l = S.dock, d = DOCKS[l - 1], n = DOCKS[l], pc = (v) => '+' + Math.round((v - 1) * 100) + '%'; return `<div class="box"><div class="top"><h3>Dock: ${d.n}</h3><b>Level ${l} of 5</b></div><div class="pips" aria-label="Level ${l} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'f' : ''}"></i>`).join('')}</div><p style="margin:6px 0">${l > 1 ? `Ships earn <b>${pc(dockPay())}</b> a trip and sail <b>${pc(dockFast())}</b> faster, on every island.` : 'Better docks pay more for each trip and send ships back sooner, on every island.'}</p>${n ? `<p class="note" style="margin:0 0 8px">Next: <b>${n.n}</b>. ${n.d} Pay ${pc(dockPay(l + 1))}, speed ${pc(dockFast(l + 1))}.</p>${S.hq < n.hq ? `<button class="b off" data-a="say|Needs ${HQS[n.hq].n}">${fmt(n.cost)}<small>Needs ${HQS[n.hq].n}</small></button>` : btn('dockup', 'Upgrade dock', n.cost)}` : '<p class="note" style="margin:0">The best port in the world.</p>'}</div>`; };
 const V = {
     plot(id) {
         const p = PLOT[id], ks = Object.keys(KINDS).filter(k => fits(k, p)), gain = (k, l) => isFactory(k) ? makesText(k, p.map, l) : '+' + fmt(incAt(k, p.map, l) * globalMul()) + '/s';
@@ -7180,7 +7259,8 @@ const ACT = {
         short(c);
     else
         render(); },
-    veh: k => spend(A.veh(k), VEH[k].cost, () => { sfx.coin(); buildUnits(); toast(VEH[k].n + ' on the road', 'good'); }), train: () => spend(A.train(), TRAIN.cost, () => { sfx.coin(); buildUnits(); toast('Cargo train in service', 'good'); }), ship: k => spend(A.ship(k), SHIPS[k].cost, () => { sfx.coin(); buildUnits(); toast(SHIPS[k].n + ' under way', 'good'); }),
+    dockup: () => { const n = DOCKS[S.dock]; if (n)
+        spend(dockUp(), n.cost, () => { sfx.big(); buildDock(); cranes(); buildUnits(); toast(`Dock upgraded: ${n.n}`, 'good'); }); }, veh: k => spend(A.veh(k), VEH[k].cost, () => { sfx.coin(); buildUnits(); toast(VEH[k].n + ' on the road', 'good'); }), train: () => spend(A.train(), TRAIN.cost, () => { sfx.coin(); buildUnits(); toast('Cargo train in service', 'good'); }), ship: k => spend(A.ship(k), SHIPS[k].cost, () => { sfx.coin(); buildUnits(); toast(SHIPS[k].n + ' under way', 'good'); }),
     fleet: m => { sfx.tap(); fleetOpen = fleetOpen === m ? '' : m; cargoPick = false; render(); }, cargopick: () => { sfx.tap(); cargoPick = !cargoPick; render(); }, lg: k => { sfx.tap(); open('logi', undefined, k); },
     fill: (m, k) => { const h = haulOf(m, k); let n = fillCount(m, k), got = 0; while (n-- > 0 && (m === 'truck' ? A.veh(k) : m === 'train' ? A.train() : A.ship(k)))
         got++; if (!got)

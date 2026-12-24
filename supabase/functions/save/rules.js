@@ -163,7 +163,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0, trips: 0, cars: 0, exp: 0, built: 0 }, cal: { d: 0, done: 0, until: 0, boost: 0, base: { trips: 0, don: 0 }, w: 0, wdone: 0, wbase: { cars: 0, exp: 0, built: 0, goal: 5e4 } }, daily: { day: '', streak: 0 }, seen: 0, up: { day: 0, owed: 0 }, deep: { st: 0, sb: 0, moon: 0, boost: 0, trips: 0, ast: null }, exp: { known: [], trip: null }, tower: { lv: 0, end: 0 }, dock: 1, mars: { st: 0, end: 0, got: {} }, dis: { next: 0, now: null, ins: 0, lost: [], count: 0, last: null }, sea: { scan: 0, safe: 0, raid: null, lost: 0, beat: 0, next: 0 }, auc: { w: 0, price: 0, max: 0, done: 0 }, trophies: [], dm: null, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, tax: { next: 0, due: 0, issued: 0, good: 0, paid: 0, gave: 0 }, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0, met: 0, geo: 0, sea: 0 }, lab: 0, orb: {}, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -443,8 +443,13 @@ const bizIncome = () => { let s = 0; for (const id in S.b)
     s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
 const cargoOpen = c => lv('ware') >= CARGO[c].need;
-const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
-const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 : 1;
+/* the docks: each level fills the ships better and turns them round faster, on every island at once */
+const DOCKS = [{ n: 'Basic dock', cost: 0, hq: 0, d: 'One crane at each berth.' }, { n: 'Lit quay', cost: 5e6, hq: 2, d: 'Lights and marked berths, so work goes on all night.' }, { n: 'Twin cranes', cost: 15e7, hq: 3, d: 'A second crane works on the biggest ship.' }, { n: 'Automated yard', cost: 4e9, hq: 3, d: 'Driverless carriers move the containers.' }, { n: 'Deepwater hub', cost: 6e10, hq: 4, d: 'A control tower runs the whole port.' }];
+const dockPay = (l = S.dock) => 1 + .2 * (l - 1), dockFast = (l = S.dock) => 1 + .1 * (l - 1), dockSpent = () => DOCKS.slice(0, S.dock).reduce((a, d) => a + d.cost, 0);
+function dockUp() { const n = DOCKS[S.dock]; if (!n || S.hq < n.hq || !pay(n.cost))
+    return false; S.dock++; return true; }
+const payOf = (u, mode) => (mode === 'ship' ? dockPay() : 1) * u.load * CARGO[S.cargo[mode]].v * FLEET_PACE * taxMul() * trade() * evMul(mode) * satMul('Logistics');
+const speedOf = mode => evOn('storm') && mode === 'ship' ? .35 * dockFast() : mode === 'ship' ? dockFast() : 1;
 const vehCount = () => Object.values(S.veh).reduce((a, b) => a + b, 0), shipCount = () => Object.values(S.ships).reduce((a, b) => a + b, 0);
 /* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
 const SHIP_MAX = 5;
@@ -469,7 +474,7 @@ function logiIncome() {
 }
 const bizValue = () => Object.values(S.b).filter(b => !isLogi(b.k)).reduce((a, b) => a + b.v, 0);
 const logiAssets = () => {
-    let s = S.trains * TRAIN.cost;
+    let s = S.trains * TRAIN.cost + dockSpent();
     for (const k in VEH)
         s += S.veh[k] * VEH[k].cost;
     for (const k in SHIPS)
@@ -1453,7 +1458,7 @@ const GUARD = (() => {
         for (const k in d.space.sats)
             if (!SATS[k] || !int(d.space.sats[k], 0, 3))
                 return 'satellites';
-        if (!int(d.space.built, 0, 3) || !int(d.space.lab || 0, 0, 1) || !int(d.deep.st, 0, MODULES.length) || !int(d.tower.lv, 0, TOWER_MAX) || !int(d.mars.st, 0, MARS.length) || !int(d.sea.scan, 0, SCANS.length - 1))
+        if (!int(d.space.built, 0, 3) || !int(d.space.lab || 0, 0, 1) || !int(d.deep.st, 0, MODULES.length) || !int(d.tower.lv, 0, TOWER_MAX) || !int(d.mars.st, 0, MARS.length) || !int(d.sea.scan, 0, SCANS.length - 1) || !int(d.dock, 1, DOCKS.length))
             return 'space';
         if (d.hq < 4 && (d.space.built || d.tower.lv || d.mars.st || d.deep.st))
             return 'space without Rocket HQ';

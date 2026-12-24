@@ -22,6 +22,7 @@ function act() {
   if (next) {
     if (next.map && !S.maps.includes(next.map)) { if (A.mapReady(next.map)) A.map(next.map); }
     if (A.hqReady()) A.hq();
+    if (DOCKS[S.dock] && shipCount() && DOCKS[S.dock].cost < S.cash * .3) dockUp();
   }
   for (const m of [2, 3, 4, 5]) if (!S.maps.includes(m) && A.mapReady(m) && MAPS[m].cost < S.cash * .5) A.map(m);
   for (const d in DIST) if (!S.dist.includes(d) && DIST[d].hq <= S.hq && DIST[d].cost < S.cash * .5) A.dist(d);

@@ -87,7 +87,19 @@ const CRANE_COLS = ['#d8492b', '#1c6e8c', '#d8492b'];
 const berthX = (i: number) => W.quay.cx + [0, -1, 1][i] * ((W.quay.x1 - W.quay.x0) / 2 - 16);
 function cranes() {
   if (W.cr) W.cr.forEach(c => free(c.o)); W.cr = [];
-  for (let i = 0; i < 3; i++) { const c: any = gantry(CRANE_COLS[i]); c.o.position.set(berthX(i), 0, W.hd + 30); W.g.add(c.o); c.z = -2; c.y = 14; c.sw = new Sway; W.cr.push(c) } R.shadowMap.needsUpdate = true;
+  for (let i = 0; i < (S.dock > 2 ? 4 : 3); i++) {
+    const c: any = gantry(S.dock > 4 ? (i % 2 ? '#e0a92e' : '#eceeea') : CRANE_COLS[i % 3]); c.o.position.set(i < 3 ? berthX(i) : berthX(0) - 16, 0, W.hd + 30); W.g.add(c.o); c.z = -2; c.y = 14; c.sw = new Sway; W.cr.push(c);
+    if (i === 3) { const g = new Geo; P.cont(g, 0, -2.4, 0, CCOL[1], Math.PI / 2, 5); c.box = g.mesh(false, true); c.box.visible = false; c.hook.add(c.box) }
+  } R.shadowMap.needsUpdate = true;
+}
+/** What the dock's level adds to the quay: lights, berth numbers, a waiting stack, the control tower. */
+function buildDock() {
+  if (W.dock) free(W.dock); const o = W.dock = new THREE.Group, g = new Geo, l = S.dock, { x0, x1 } = W.quay; W.g.add(o); yardTrucks(); if (l < 2) return;
+  for (let x = x0 + 1; x < x1; x += 3) g.box(x, .05, W.hd + 39.9, .7, .12, .16, l > 4 ? '#ffd98a' : '#bfe6ff', { m: 'light' });
+  for (let i = 0; i < 3; i++) { const n = lettering(String(i + 1), 5, 5, '#f2b632'); n.rotation.x = -Math.PI / 2; n.position.set(berthX(i) + 9.4, .09, W.hd + 33); o.add(n) }
+  if (l > 2) for (let k = 0; k < 3; k++) P.cont(g, berthX(0) - 16, .05 + (k > 1 ? 2.42 : 0), W.hd + (k % 2 ? 32.3 : 29.6), CCOL[k + 1], Math.PI / 2);
+  if (l > 4) { const x = Math.abs(x1 - 7 - W.spurX) > 12 ? x0 + 4.4 : x1 - 4.4, z = W.hd + 32; g.tex(SF.concrete, () => g.cyl(x, 0, z, 2.3, 1.5, 24, '#d5d8d3', { n: 22 })); g.cyl(x, 24, z, 1.6, 3.6, 1.6, '#eceeea', { n: 22 }).cyl(x, 25.6, z, 3.5, 3.9, 2.4, '#22323a', { n: 22, m: 'glass' }).cyl(x, 28, z, 4.2, 4, .5, '#e0a92e', { n: 22 }).cyl(x, 28.5, z, 1.2, 1, 1, '#eceeea', { n: 14 }).cyl(x, 29.5, z, .14, .06, 6, '#c9cfcd', { n: 6 }).box(x, 35.5, z, .35, .35, .35, '#ff5a4a', { m: 'light' }).box(x, 30.4, z, 3, .5, .3, '#eceeea'); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; g.box(x + Math.cos(a) * 3.75, 25.6, z + Math.sin(a) * 3.75, .12, 2.4, .12, '#eceeea') } }
+  o.add(g.mesh(true, true)); R.shadowMap.needsUpdate = true;
 }
 /** Bring a crane's hook to a height and a distance out from the frame, cables, sway and all. */
 function reachTo(c: any, z: number, y: number, dt: number) {
@@ -155,14 +167,21 @@ function stepShips(t: number, dt: number) {
     const line = s.u ? `${CARGO[S.cargo.ship].n} · ${fmt(payOf(SHIPS[s.u.k], 'ship'))}` : 'Visiting merchant', when = docked ? `${status}, ${Math.ceil(left)}s` : status === 'Arriving' ? `Arriving in ${Math.ceil(left)}s` : 'Departing', html = `<b>${s.name}</b><span>${line}</span><span>${when}</span>`; if (s.html !== html) s.tag.innerHTML = s.html = html;
     s.tag.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
   });
-  for (let i = W.sh.length; i < W.cr.length; i++) reachTo(W.cr[i], -2, 15, dt);
+  for (let i = W.sh.length; i < 3; i++) if (W.cr[i]) reachTo(W.cr[i], -2, 15, dt);
+  // the second crane on the middle berth: full one way, empty back, while a mega carrier with containers lies there
+  const c = W.cr[3], m = W.sh[0]; if (c) { const at = m && m.u ? m.u.t / m.u.def.t : 0, on = !!m && m.kind === 'box' && m.len > 50 && (at >= .7 || at < .22), k = Math.min(1, dt * 5); if (on) { const p = t / 7 % 1, full = p < .55, e = full ? _ease(p / .55) : 1 - _ease((p - .55) / .45), zs = m.z - W.hd - 30, y0 = m.deck + 2.42 * 3, y = y0 + (4.9 - y0) * e + Math.sin(e * Math.PI) * 4; reachTo(c, c.z + (zs + (2.3 - zs) * e - c.z) * k, c.y + (Math.min(20, y) - c.y) * k, dt); c.box.visible = full } else { c.box.visible = false; reachTo(c, c.z + (-2 - c.z) * Math.min(1, dt), c.y + (15 - c.y) * Math.min(1, dt), dt) } }
   return working;
 }
-/** Two yard trucks shuttle behind the stacks, on the side of the quay without the rail spur. */
+/** Yard trucks shuttle behind the stacks, on the side of the quay without the rail spur. From dock level 4 they are driverless and carry containers. */
 function yardTrucks() {
-  const { x0, x1 } = W.quay, l = W.spurX - x0 > x1 - W.spurX ? [x0 + 4, W.spurX - 9] : [W.spurX + 9, x1 - 4], len = l[1] - l[0]; if (len < 24) return;
-  for (let i = 0; i < 2; i++) {
-    const g = new Geo, y = '#f2b632', d = '#2a3033'; g.box(0, .45, -.2, 1.7, .9, 2.9, y).box(0, 1.35, -.9, 1.5, 1.4, 1.2, '#22323a', { m: 'glass' }).box(0, 2.75, -.9, 1.6, .15, 1.4, y).box(0, .5, 1.45, 1.5, 3.2, .2, d); for (const s of [-.45, .45]) g.box(s, .35, 2.3, .2, .12, 1.7, '#8d9698'); for (const s of [-.8, .8]) for (const z of [-1.1, .9]) g.at(s, .42, z, 0, q => { q.box(0, -.42, 0, .35, .84, .84, d) });
-    const o = g.mesh(false, true), c = new Geo; c.box(0, .5, 2.4, 1.7, 1.3, 1.6, pick(['#b9905a', '#a87f4c'], i)); const crate = c.mesh(false, true); o.add(crate, blob(2, 3.4)); W.g.add(o); const run: any = (t: number) => { const lane = 2 * len + 5, s = (t * 5.5 + i * lane * .5) % lane, z = W.hd + 26.5; let x, r, dz = 0; if (s < len) { x = l[0] + s; r = Math.PI / 2; dz = 1.1 } else if (s < len + 2.5) { const k = (s - len) / 2.5; x = l[1]; r = Math.PI / 2 + k * Math.PI; dz = 1.1 - 2.2 * k } else if (s < 2 * len + 2.5) { x = l[1] - (s - len - 2.5); r = -Math.PI / 2; dz = -1.1 } else { const k = (s - 2 * len - 2.5) / 2.5; x = l[0]; r = -Math.PI / 2 + k * Math.PI; dz = -1.1 + 2.2 * k } o.position.set(x, .06, z + dz); o.rotation.y = r; crate.visible = s < len + 1 }; run.keep = 1; W.anim.push(run); run(0);
+  for (const q of W.yard || []) { free(q.o); W.anim = W.anim.filter(f => f !== q.run) } W.yard = [];
+  const { x0, x1 } = W.quay, l = W.spurX - x0 > x1 - W.spurX ? [x0 + 4, W.spurX - 9] : [W.spurX + 9, x1 - 4], len = l[1] - l[0], auto = S.dock > 3, count = auto ? Math.max(3, Math.min(5, Math.round(len / 18))) : 2; if (len < 24) return;
+  for (let i = 0; i < count; i++) {
+    const g = new Geo, y = '#f2b632', d = '#2a3033', c = new Geo; let o, crate;
+    if (auto) { g.box(0, .35, 0, 2.3, .55, 6, S.dock > 4 ? '#eceeea' : y, { bot: 1 }).box(0, .9, 2.8, 2.1, .1, .3, '#bfe6ff', { m: 'light' }).box(0, .9, -2.8, 2.1, .1, .3, '#ff5a4a', { m: 'light' }); for (const s of [-1, 1]) for (const z of [-2, 2]) g.box(s * .85, 0, z, .4, .75, .75, d); P.cont(c, 0, .9, 0, pick(CCOL, i * 3 + 2), 0, 5.2) }
+    else { g.box(0, .45, -.2, 1.7, .9, 2.9, y).box(0, 1.35, -.9, 1.5, 1.4, 1.2, '#22323a', { m: 'glass' }).box(0, 2.75, -.9, 1.6, .15, 1.4, y).box(0, .5, 1.45, 1.5, 3.2, .2, d); for (const s of [-.45, .45]) g.box(s, .35, 2.3, .2, .12, 1.7, '#8d9698'); for (const s of [-.8, .8]) for (const z of [-1.1, .9]) g.box(s, 0, z, .35, .84, .84, d); c.box(0, .5, 2.4, 1.7, 1.3, 1.6, pick(['#b9905a', '#a87f4c'], i)) }
+    o = g.mesh(false, true); crate = c.mesh(false, true); o.add(crate, blob(2, auto ? 5.4 : 3.4)); if (auto) o.scale.setScalar(.8); W.g.add(o); const D = auto ? .97 : 1.1, sp = auto ? 7 : 5.5;
+    const run: any = (t: number) => { const lane = 2 * len + 5, s = (t * sp + i * lane / count) % lane, z = W.hd + 26.5; let x, r, dz; if (s < len) { x = l[0] + s; r = Math.PI / 2; dz = D } else if (s < len + 2.5) { const k = (s - len) / 2.5; x = l[1]; r = Math.PI / 2 + k * Math.PI; dz = D - 2 * D * k } else if (s < 2 * len + 2.5) { x = l[1] - (s - len - 2.5); r = -Math.PI / 2; dz = -D } else { const k = (s - 2 * len - 2.5) / 2.5; x = l[0]; r = -Math.PI / 2 + k * Math.PI; dz = -D + 2 * D * k } o.position.set(x, .06, z + dz); o.rotation.y = r; crate.visible = s < len + 1 };
+    run.keep = 1; W.anim.push(run); W.yard.push({ o, run }); run(elapsed);
   }
 }

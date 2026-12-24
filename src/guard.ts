@@ -26,7 +26,7 @@ const GUARD = (() => {
     for (const k in d.veh) if (!VEH[k] || !int(d.veh[k], 0, 400)) return 'vehicles'; for (const k in d.ships) if (!SHIPS[k] || !int(d.ships[k], 0, 200)) return 'ships'; if (!int(d.trains, 0, 200)) return 'trains';
     for (const k in d.rd || {}) if (!RD[k] || !int(d.rd[k], 0, RD[k].max)) return 'research'; for (const k in d.space.orb || {}) if (!ORB[k] || !int(d.space.orb[k], 0, ORB[k].max)) return 'orbital research';
     for (const k in d.space.sats) if (!SATS[k] || !int(d.space.sats[k], 0, 3)) return 'satellites';
-    if (!int(d.space.built, 0, 3) || !int(d.space.lab || 0, 0, 1) || !int(d.deep.st, 0, MODULES.length) || !int(d.tower.lv, 0, TOWER_MAX) || !int(d.mars.st, 0, MARS.length) || !int(d.sea.scan, 0, SCANS.length - 1)) return 'space';
+    if (!int(d.space.built, 0, 3) || !int(d.space.lab || 0, 0, 1) || !int(d.deep.st, 0, MODULES.length) || !int(d.tower.lv, 0, TOWER_MAX) || !int(d.mars.st, 0, MARS.length) || !int(d.sea.scan, 0, SCANS.length - 1) || !int(d.dock, 1, DOCKS.length)) return 'space';
     if (d.hq < 4 && (d.space.built || d.tower.lv || d.mars.st || d.deep.st)) return 'space without Rocket HQ';
     for (const k in d.mkt || {}) if (!STOCKS[k] || d.mkt[k].some((p: any) => !(p > 0) || p > STOCKS[k].base * 2)) return 'share prices'; for (const k in d.port || {}) if (!STOCKS[k] || !pos(d.port[k].q) || d.port[k].q > SHARE_CAP + 400) return 'shares';
     if (d.tender && d.tender.end && !(d.tender.back <= d.tender.cap * 2.01)) return 'tender';

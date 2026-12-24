@@ -121,7 +121,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},tower:{lv:0,end:0},mars:{st:0,end:0,got:{}},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0,trips:0,cars:0,exp:0,built:0},cal:{d:0,done:0,until:0,boost:0,base:{trips:0,don:0},w:0,wdone:0,wbase:{cars:0,exp:0,built:0,goal:5e4}},daily:{day:'',streak:0},seen:0,up:{day:0,owed:0},deep:{st:0,sb:0,moon:0,boost:0,trips:0,ast:null},exp:{known:[],trip:null},tower:{lv:0,end:0},dock:1,mars:{st:0,end:0,got:{}},dis:{next:0,now:null,ins:0,lost:[],count:0,last:null},sea:{scan:0,safe:0,raid:null,lost:0,beat:0,next:0},auc:{w:0,price:0,max:0,done:0},trophies:[],dm:null,week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,tax:{next:0,due:0,issued:0,good:0,paid:0,gave:0},rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0,met:0,geo:0,sea:0},lab:0,orb:{},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -278,8 +278,12 @@ const incOf=id=>{const b=S.b[id];if(b.fresh)return 0;return incAt(b.k,PLOT[id].m
 const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);
 const cargoOpen=c=>lv('ware')>=CARGO[c].need;
-const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*taxMul()*trade()*evMul(mode)*satMul('Logistics');
-const speedOf=mode=>evOn('storm')&&mode==='ship'?.35:1;
+/* the docks: each level fills the ships better and turns them round faster, on every island at once */
+const DOCKS=[{n:'Basic dock',cost:0,hq:0,d:'One crane at each berth.'},{n:'Lit quay',cost:5e6,hq:2,d:'Lights and marked berths, so work goes on all night.'},{n:'Twin cranes',cost:15e7,hq:3,d:'A second crane works on the biggest ship.'},{n:'Automated yard',cost:4e9,hq:3,d:'Driverless carriers move the containers.'},{n:'Deepwater hub',cost:6e10,hq:4,d:'A control tower runs the whole port.'}];
+const dockPay=(l=S.dock)=>1+.2*(l-1), dockFast=(l=S.dock)=>1+.1*(l-1), dockSpent=()=>DOCKS.slice(0,S.dock).reduce((a,d)=>a+d.cost,0);
+function dockUp(){const n=DOCKS[S.dock];if(!n||S.hq<n.hq||!pay(n.cost))return false;S.dock++;return true}
+const payOf=(u,mode)=>(mode==='ship'?dockPay():1)*u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*taxMul()*trade()*evMul(mode)*satMul('Logistics');
+const speedOf=mode=>evOn('storm')&&mode==='ship'?.35*dockFast():mode==='ship'?dockFast():1;
 const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
 /* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
 const SHIP_MAX=5;
@@ -288,7 +292,7 @@ const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
 function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],'truck')/VEH[k].t;
  s+=S.trains*payOf(TRAIN,'train')/TRAIN.t;for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],'ship')*speedOf('ship')/SHIPS[k].t;return s}
 const bizValue=()=>Object.values(S.b).filter(b=>!isLogi(b.k)).reduce((a,b)=>a+b.v,0);
-const logiAssets=()=>{let s=S.trains*TRAIN.cost;for(const k in VEH)s+=S.veh[k]*VEH[k].cost;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].cost;
+const logiAssets=()=>{let s=S.trains*TRAIN.cost+dockSpent();for(const k in VEH)s+=S.veh[k]*VEH[k].cost;for(const k in SHIPS)s+=S.ships[k]*SHIPS[k].cost;
  return s+Object.values(S.b).filter(b=>isLogi(b.k)).reduce((a,b)=>a+b.v,0)};
 const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0)+Array.from({length:S.tower.lv},(_,i)=>towerCost(i)).reduce((a,b)=>a+b,0);
 const landValue=()=>S.maps.reduce((a,m)=>a+MAPS[m].cost,0)+S.dist.reduce((a,d)=>a+DIST[d].cost,0);
