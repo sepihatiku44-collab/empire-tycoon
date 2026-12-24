@@ -100,7 +100,6 @@ function globeBuild() {
 }
 
 /* ships and lanes: every shipment is drawn where it really is; the company's own ships ply between the open islands */
-const homeTo = (i: number): [number, number] => { const o = S.maps, n = o.length; return n < 2 ? [o[0], o[0] === 1 ? 6 : 1] : [o[i % n], o[(i + 1 + Math.floor(i / n)) % n === i % n ? (i + 1) % n : (i + 1 + Math.floor(i / n)) % n]] };
 function voyages() {
   const v: { key: string; a: number; b: number; k: number; col: string; own: number; raid: boolean }[] = [], r = S.sea.raid;
   S.orders.forEach((o, i) => { const a = o.from || 1, b = o.m === a ? (a === 1 ? 6 : 1) : o.m; v.push({ key: 'o' + i + a + b, a, b, k: 1 - o.left / o.total, col: GOODS[o.g].c, own: 0, raid: !!o.held }) });
@@ -109,15 +108,14 @@ function voyages() {
   return v;
 }
 function globeSync(t: number) {
-  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + S.sea.scan + satCount() + S.deep.st + S.exp.known.join();
+  const v = voyages(), sig = v.map(q => [Math.min(q.a, q.b), Math.max(q.a, q.b)].join()).sort().join('|') + S.maps.join() + birdIds().join() + S.deep.st + S.exp.known.join();
   if (sig !== GL.lanes) {
     GL.lanes = sig; const wipe = (g: any) => { while (g.children.length) { const c = g.children[0]; free(c) } }; wipe(GL.lane);
     const drawn = new Set<string>; for (const q of v) { const k = Math.min(q.a, q.b) + '-' + Math.max(q.a, q.b); if (!drawn.has(k)) { drawn.add(k); GL.lane.add(lane(q.a, q.b, '#ffe08a', 1)) } }
     for (let i = 1; i < S.maps.length; i++) { const a = S.maps[0], b = S.maps[i], k = Math.min(a, b) + '-' + Math.max(a, b); if (!drawn.has(k)) { drawn.add(k); GL.lane.add(lane(a, b, '#cfe6f2', 0)) } }
     while (GL.tags.children.length) GL.tags.remove(GL.tags.children[0]);
     for (const m of Object.keys(WHERE).map(Number)) { const open_ = S.maps.includes(m), seen_ = known(m); if (GL.fog[m]) { GL.fog[m].visible = !seen_; GL.isle[m].visible = seen_ } const s = sprite('globe' + m + open_ + seen_ + (m === S.map), !seen_ ? ['Unknown island', 'Explore'] : [MAPS[m].n, m === S.map ? 'You are here' : open_ ? 'Open' : fmt(MAPS[m].cost)], open_ ? '#12805a' : seen_ ? '#16343c' : '#6a4a1f', '#fff', .92); s.material = s.material.clone(); s.material.depthTest = false; s.material.transparent = true; s.position.copy(onGlobe(m)).multiplyScalar(GR + 2.25); s.userData.m = m; s.renderOrder = 5; GL.tags.add(s) }
-    // scanner satellites sweep the sea with a beam; the others are your own in orbit
-    wipe(GL.sats); const n = S.sea.scan, all = n + Math.min(5, satCount()); for (let i = 0; i < all; i++) { const g = new Geo; g.box(0, 0, 0, .5, .5, .8, '#d9b45a', { bot: 1 }).box(0, .1, 0, 3.4, .06, .62, '#2b4f8c', { bot: 1 }).cyl(0, -.4, 0, .1, .34, .3, '#e8eaea', { n: 12 }); const o = g.mesh(false, false); o.scale.setScalar(.42); const h = new THREE.Group; h.add(o); if (i < n) h.add(new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.2, 40, 1, true).translate(0, -1.75, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.time }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;varying vec2 u;void main(){float a=.1+.22*smoothstep(.75,1.,fract((1.-u.y)*2.-uTime*.6));gl_FragColor=vec4(vec3(.25,1.,.62)*a*u.y*1.4,1.);}' }))); h.userData.i = i; GL.sats.add(h) }
+    birdsBuild();
   }
   // move the ships, keeping each one between frames
   const seen = new Set<string>; let hunted: any = null;
@@ -129,6 +127,7 @@ function globeSync(t: number) {
 function globeStep(dt: number) {
   const t = elapsed, c = GL.cam, f = 1 - Math.exp(-dt * 7);
   if (!ptr.size) { GL.tyaw += GL.vy * dt; GL.tpit += GL.vp * dt; const e = Math.exp(-dt * 3); GL.vy *= e; GL.vp *= e }
+  followStep();
   if (GL.fly) { GL.fly.t += dt; const u = onGlobe(GL.fly.m); aimAt(u); GL.td = .1; if (GL.fly.t > .95) { const m = GL.fly.m; GL.fly = null; close(); globeSwitch(); sail(m); return } }
   GL.tpit = Math.max(-1.1, Math.min(1.1, GL.tpit)); GL.td = Math.max(GL.fly ? .1 : .5, Math.min(1.25, GL.td)); GL.yaw += (GL.tyaw - GL.yaw) * f; GL.pit += (GL.tpit - GL.pit) * f; GL.d += (GL.td - GL.d) * (GL.fly ? 1 - Math.exp(-dt * 4) : f);
   // stand back just far enough for the globe to fill the space the panel leaves, and centre it there
@@ -145,22 +144,22 @@ function globeStep(dt: number) {
   for (const s of GL.tags.children) { const u = onGlobe(s.userData.m), v = u.dot(look), here = s.userData.m === GL.sel; s.material.opacity = Math.max(0, Math.min(1, (v - .35) * 6)) * (GL.fly ? 0 : 1); s.visible = v > .35; const q = plate(s, (wide ? 44 : 33) * (here ? 1.18 : 1)); s.renderOrder = here ? 6 : 5; s.position.copy(u).multiplyScalar(GR + .1).addScaledVector(down, 1.35 + q * .5) }
   if (GL.pirate) { const s = GL.pirate.children[GL.pirate.children.length - 1]; plate(s, wide ? 40 : 32) }
   GL.ring.position.copy(onGlobe(GL.sel)).multiplyScalar(GR + .05); GL.ring.lookAt(onGlobe(GL.sel).multiplyScalar(40)); GL.ring.scale.setScalar(1 + Math.sin(t * 3) * .03);
-  for (const h of GL.sats.children) { const i = h.userData.i, a = t * (.13 + i * .012) + i * 2.2, k = .5 + (i % 3) * .28, v = new THREE.Vector3(Math.cos(a), Math.sin(a) * Math.sin(k), Math.sin(a) * Math.cos(k)); h.position.copy(v).multiplyScalar(GR + 3.4); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v) }
+  birdsStep(t, dt);
 }
 /** Turn the globe the short way round until a point faces us. */
 function aimAt(u: any) { const y = Math.atan2(u.x, u.z), d = y - GL.tyaw; GL.tyaw += Math.atan2(Math.sin(d), Math.cos(d)); GL.tpit = Math.asin(u.y) + .12; GL.vy = GL.vp = 0 }
 function globeRender() { const w = U.wind.value, x = w.x, y = w.y, z = w.z; w.set(0, 0, 0); envLevels(.85); const e = MAT.glass.emissiveIntensity; MAT.glass.emissiveIntensity = 0; R.render(GL.sc, GL.cam); MAT.glass.emissiveIntensity = e; w.set(x, y, z) }
 function globeSwitch() {
   const want = playing && !!ui && ui.v === 'map' || !!GL.fly; if (want === GL.on) return;
-  GL.on = want; document.body.classList.toggle('globe', want); $('pops').hidden = want;
+  GL.on = want; GL.follow = ''; document.body.classList.toggle('globe', want); $('pops').hidden = want;
   if (want) { if (!GL.sc) globeBuild(); GL.sel = ui && ui.a ? +ui.a : S.map; const u = onGlobe(GL.sel); GL.yaw = GL.tyaw = Math.atan2(u.x, u.z) - 1.3; GL.pit = .5; GL.d = 1.5; GL.td = innerWidth > 760 ? .92 : .8; aimAt(u); if (S.sea.raid) { const v = voyages().find(q => q.raid); if (v) aimAt(onGlobe(v.a).lerp(onGlobe(v.b), v.k).normalize()) } }
 }
 /* fingers and mouse on the globe */
-function globeDrag(dx: number, dy: number, now = performance.now()) { const k = .0046 * GL.d * (innerWidth > 760 ? 1 : 1.5); GL.tyaw -= dx * k; GL.tpit += dy * k; const h = Math.max(.008, Math.min(.05, (now - (GL.at || 0)) / 1000)); GL.at = now; GL.vy = -dx * k / h * .5; GL.vp = dy * k / h * .5; GL.vy = Math.max(-4, Math.min(4, GL.vy)) }
+function globeDrag(dx: number, dy: number, now = performance.now()) { GL.loose = true; const k = .0046 * GL.d * (innerWidth > 760 ? 1 : 1.5); GL.tyaw -= dx * k; GL.tpit += dy * k; const h = Math.max(.008, Math.min(.05, (now - (GL.at || 0)) / 1000)); GL.at = now; GL.vy = -dx * k / h * .5; GL.vp = dy * k / h * .5; GL.vy = Math.max(-4, Math.min(4, GL.vy)) }
 function globeTap(x: number, y: number) {
   let best = 0, bd = 46; const look = GL.cam.position.clone().normalize();
   for (const m of Object.keys(WHERE).map(Number)) for (const h of [GR, GR + 2.25]) { const u = onGlobe(m); if (u.dot(look) < .25) continue; const p = u.multiplyScalar(h).project(GL.cam), d = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y) / (GL.d < .7 ? 1.4 : 1); if (d < bd) { bd = d; best = m } }
-  if (best) (ACT as any).isle(best);
+  const b = birdTap(x, y, bd); if (b) (ACT as any).sat(b); else if (best) (ACT as any).isle(best);
 }
 
 /* ---------- the panel under the globe ---------- */
@@ -188,7 +187,8 @@ function raidCard() {
     ${islandChips(m)}
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
-    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
+    <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
+    ${birdChips()}
     ${m === S.map ? `<h3 class="sec">Island plan</h3>${miniKey()}${jumpChips()}` : ''}${m === 1 && S.map === 1 ? districtList() : ''}`, f: go };
 };
 const baseSail = ACT.sail;

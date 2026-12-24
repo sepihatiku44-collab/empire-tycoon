@@ -28,7 +28,7 @@ const shipSlots=()=>SHIP_SLOTS+rdLv('slot');
 const sendable=(g,frac=1)=>Math.floor(Math.min(have(g),stockCap()/2)*frac);
 function sendGoods(m,g,frac=1,luck=Math.random()){const q=sendable(g,frac);if(q<1||!(S.maps.includes(m)||GOODS[g].export)||S.orders.length>=shipSlots())return 0;
  const press=(S.press[pressKey(m,g)]||0)+q/(stockCap()*8),pay=q*priceAt(m,g,Math.min(.5,press))*.95;
- S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m),from:S.map,...(raidRisk(luck)?{at:.35+luck*.9}:{})});return q}
+ S.stock[g]=have(g)-q;shove(m,g,q);S.orders.push({g,m,q,pay,left:tripTime(m),total:tripTime(m),from:S.map,...(raidRisk(luck,m)?{at:.35+luck*.9}:{})});return q}
 const lotSize=()=>Math.max(1,Math.floor(stockCap()/4));
 const buyable=(g,frac=1)=>Math.max(0,Math.floor(Math.min(lotSize()*frac,stockCap()-have(g))));
 function buyGoods(m,g,frac=1){const q=Math.floor(Math.min(lotSize()*frac,stockCap()-have(g),S.cash/buyAt(m,g)));if(q<1||!S.maps.includes(m)||!pay(q*buyAt(m,g)))return 0;
@@ -69,7 +69,14 @@ function stepIndustry(dt){const ids=Object.keys(S.b).filter(i=>isFactory(S.b[i].
 const SCANS=[{n:'No scanner',cost:0,risk:.3},{n:'Satellite scanner',cost:1e5,risk:.14},{n:'Twin satellite scanners',cost:5e6,risk:.05},{n:'Full ocean watch',cost:5e8,risk:0}];
 const RAID_TIME=60;
 /* the first two shipments of a new company always get through */
-const raidRisk=(luck:number)=>S.sea.safe<2?(S.sea.safe++,false):luck<seaRisk();
+/* a watching satellite held over an island halves the risk for every ship going to or from it */
+const laneRisk=(a:number,b:number)=>seaRisk()*.5**Object.keys(S.sea.aim||{}).filter(k=>S.sea.aim[k]===a||S.sea.aim[k]===b).length;
+const steerCost=()=>{const v=Math.max(2e4,Math.min(2e8,netWorth()*5e-4)),p=10**Math.floor(Math.log10(v));return Math.round(v/p)*p};
+function steer(id:string,m:number){const k=id.slice(0,-1),i=+id.slice(-1);if(i>=(k==='scan'?S.sea.scan:k==='sea'?S.space.sats.sea||0:0))return false;const a=S.sea.aim||(S.sea.aim={});
+ if(!m){delete a[id];return true}if(a[id]===m||!S.maps.includes(m)||!pay(steerCost()))return false;a[id]=m;return true}
+/* the two islands one of the company's own ships plies between */
+const homeTo=(i:number):[number,number]=>{const o=S.maps,n=o.length;return n<2?[o[0],o[0]===1?6:1]:[o[i%n],o[(i+1+Math.floor(i/n))%n===i%n?(i+1)%n:(i+1+Math.floor(i/n))%n]]};
+const raidRisk=(luck:number,m:number)=>S.sea.safe<2?(S.sea.safe++,false):luck<laneRisk(S.map,m);
 const seaRisk=(lvl=S.sea.scan)=>SCANS[lvl].risk*(1-.2*(S.space.sats.sea||0));
 const raidOrder=()=>S.orders.find(o=>o.held);
 const fightOdds=()=>.35+.15*S.sea.scan;
@@ -84,8 +91,8 @@ function endRaid(how:string,luck=Math.random()){const r=S.sea.raid;if(!r)return 
  if(o)delete o.held;S.sea.lost+=lost;return{how,won,lost,kind:r.kind}}
 /* the company's own cargo ships are watched too: now and then one is stopped on the open sea */
 function stepSea(luck=Math.random()){const s=S.sea,fleet=units.filter(u=>u.mode==='ship');if(s.raid){return S.t>s.raid.end?endRaid('ignore'):null}
- if(!fleet.length||S.t<s.next)return null;const first=!s.next;s.next=S.t+240+luck*180;if(first||luck>=seaRisk()*1.6)return null;
- const u=fleet[Math.floor(luck*997)%fleet.length],v=payOf(SHIPS[u.k],'ship');s.raid={kind:'fleet',key:u.key,end:S.t+RAID_TIME,ransom:Math.ceil(v),loss:Math.ceil(v*2.5)};return null}
+ if(!fleet.length||S.t<s.next)return null;const first=!s.next;s.next=S.t+240+luck*180;const i=Math.floor(luck*997)%fleet.length;if(first||luck>=laneRisk(...homeTo(i))*1.6)return null;
+ const u=fleet[i],v=payOf(SHIPS[u.k],'ship');s.raid={kind:'fleet',key:u.key,end:S.t+RAID_TIME,ransom:Math.ceil(v),loss:Math.ceil(v*2.5)};return null}
 function buyScan(){const n=SCANS[S.sea.scan+1];if(!n||!pay(n.cost))return false;S.sea.scan++;return true}
 /* shipments on their way; returns the ones that have just been paid */
 function stepOrders(dt){const done=[];if(dt>5){endRaid('ignore');for(const o of S.orders)delete o.at}

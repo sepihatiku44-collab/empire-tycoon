@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade', 'risk'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={towerUp,towerStep,towerCost,MARS,marsLoad,marsGo,marsStep,marsShort,surveyAll,idleMines,rebuildAll,globalMul,stockCap,explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={laneRisk,steer,steerCost,towerUp,towerStep,towerCost,MARS,marsLoad,marsGo,marsStep,marsShort,surveyAll,idleMines,rebuildAll,globalMul,stockCap,explore,exploreStep,exploreTime,known,survey,digStep,GRADES,buyLab,orbStudy,orbLv,missionCost,SATS,seaRisk,disStep,insure,prepare,douse,rebuild,rebuildCost,harm,warnTime,worthOn,A,SCANS,endRaid,raidOrder,buyScan,stepSea,fightOdds,units,MODULES,ROCKS,addModule,stationStep,moonGo,moonBack,probeGo,probeBack,deepMul,probeCost,moonCost,boostOf,prestige,canPrestige,prestigeCost,wagesDue,repairTotal,repairAll,upkeepStep,payWages,aucRoll,aucBid,dayStamp,awaySeconds,workLeft,CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_PERIOD,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -369,4 +369,10 @@ test('the server guard lets honest play through and turns cheats away', () => {
   assert.strictEqual(step(() => {}, 5000), 'time ran too fast'); 
   let drip = copy(base), meta = first.meta, t = T; for (let i = 0; i < 60; i++) { t += min; const n = copy(drip); n.t += 60; n.cash += 1.5e5; const r = q.GUARD.check(copy(drip), n, meta, t); if (!r.why) { drip = n; meta = r.meta } } assert.ok(drip.cash < base.cash + 2e6, 'dripping money in does not work either: ' + drip.cash);
   const rich = copy(base); rich.cash = 9e9; assert.strictEqual(q.GUARD.check(null, rich, null, T).trusted, false, 'a rich guest save is kept but not trusted');
+});
+
+test('a watching satellite guards one island, costs money and stays off the others', () => {
+  const g = game(), S = g.S; S.cash = 1e9; S.maps = [1, 2, 3]; assert.ok(!g.steer('scan0', 2), 'no satellite yet'); g.buyScan(); const r = g.laneRisk(1, 2), c = S.cash, cost = g.steerCost();
+  assert.ok(!g.steer('com0', 2) && !g.steer('scan0', 7)); assert.ok(g.steer('scan0', 2)); assert.strictEqual(S.cash, c - cost); assert.strictEqual(g.laneRisk(1, 2), r / 2); assert.strictEqual(g.laneRisk(1, 3), r);
+  assert.ok(!g.steer('scan0', 2), 'already there'); g.steer('scan0', 0); assert.strictEqual(g.laneRisk(1, 2), r); assert.strictEqual(S.cash, c - cost);
 });

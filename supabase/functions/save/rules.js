@@ -946,7 +946,7 @@ function sendGoods(m, g, frac = 1, luck = Math.random()) {
     const press = (S.press[pressKey(m, g)] || 0) + q / (stockCap() * 8), pay = q * priceAt(m, g, Math.min(.5, press)) * .95;
     S.stock[g] = have(g) - q;
     shove(m, g, q);
-    S.orders.push({ g, m, q, pay, left: tripTime(m), total: tripTime(m), from: S.map, ...(raidRisk(luck) ? { at: .35 + luck * .9 } : {}) });
+    S.orders.push({ g, m, q, pay, left: tripTime(m), total: tripTime(m), from: S.map, ...(raidRisk(luck, m) ? { at: .35 + luck * .9 } : {}) });
     return q;
 }
 const lotSize = () => Math.max(1, Math.floor(stockCap() / 4));
@@ -1037,7 +1037,26 @@ function stepIndustry(dt) {
 const SCANS = [{ n: 'No scanner', cost: 0, risk: .3 }, { n: 'Satellite scanner', cost: 1e5, risk: .14 }, { n: 'Twin satellite scanners', cost: 5e6, risk: .05 }, { n: 'Full ocean watch', cost: 5e8, risk: 0 }];
 const RAID_TIME = 60;
 /* the first two shipments of a new company always get through */
-const raidRisk = (luck) => S.sea.safe < 2 ? (S.sea.safe++, false) : luck < seaRisk();
+/* a watching satellite held over an island halves the risk for every ship going to or from it */
+const laneRisk = (a, b) => seaRisk() * .5 ** Object.keys(S.sea.aim || {}).filter(k => S.sea.aim[k] === a || S.sea.aim[k] === b).length;
+const steerCost = () => { const v = Math.max(2e4, Math.min(2e8, netWorth() * 5e-4)), p = 10 ** Math.floor(Math.log10(v)); return Math.round(v / p) * p; };
+function steer(id, m) {
+    const k = id.slice(0, -1), i = +id.slice(-1);
+    if (i >= (k === 'scan' ? S.sea.scan : k === 'sea' ? S.space.sats.sea || 0 : 0))
+        return false;
+    const a = S.sea.aim || (S.sea.aim = {});
+    if (!m) {
+        delete a[id];
+        return true;
+    }
+    if (a[id] === m || !S.maps.includes(m) || !pay(steerCost()))
+        return false;
+    a[id] = m;
+    return true;
+}
+/* the two islands one of the company's own ships plies between */
+const homeTo = (i) => { const o = S.maps, n = o.length; return n < 2 ? [o[0], o[0] === 1 ? 6 : 1] : [o[i % n], o[(i + 1 + Math.floor(i / n)) % n === i % n ? (i + 1) % n : (i + 1 + Math.floor(i / n)) % n]]; };
+const raidRisk = (luck, m) => S.sea.safe < 2 ? (S.sea.safe++, false) : luck < laneRisk(S.map, m);
 const seaRisk = (lvl = S.sea.scan) => SCANS[lvl].risk * (1 - .2 * (S.space.sats.sea || 0));
 const raidOrder = () => S.orders.find(o => o.held);
 const fightOdds = () => .35 + .15 * S.sea.scan;
@@ -1086,9 +1105,10 @@ function stepSea(luck = Math.random()) {
         return null;
     const first = !s.next;
     s.next = S.t + 240 + luck * 180;
-    if (first || luck >= seaRisk() * 1.6)
+    const i = Math.floor(luck * 997) % fleet.length;
+    if (first || luck >= laneRisk(...homeTo(i)) * 1.6)
         return null;
-    const u = fleet[Math.floor(luck * 997) % fleet.length], v = payOf(SHIPS[u.k], 'ship');
+    const u = fleet[i], v = payOf(SHIPS[u.k], 'ship');
     s.raid = { kind: 'fleet', key: u.key, end: S.t + RAID_TIME, ransom: Math.ceil(v), loss: Math.ceil(v * 2.5) };
     return null;
 }

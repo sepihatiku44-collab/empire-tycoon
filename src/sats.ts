@@ -1,0 +1,120 @@
+/* ---------- SATELLITES ON THE GLOBE: an orbit for each kind, trails, coverage, following one, and steering the watchers ---------- */
+/* up: height above the sea on the globe. tilt: angle to the equator. w: speed. km: what the card says */
+const ORBITS: Record<string, { c: string; up: number; tilt: number; w: number; km: string; way: string }> = {
+  com: { c: '#5cc8ff', up: 4.4, tilt: 0, w: .25, km: '35,800', way: 'Hangs high above one region' }, nav: { c: '#ffd257', up: 3.5, tilt: 55, w: .1, km: '20,200', way: 'Wide, slow orbit' },
+  biz: { c: '#c79bff', up: 2.7, tilt: 32, w: .15, km: '1,200', way: 'Circles near the equator' }, met: { c: '#f4f7fa', up: 2.3, tilt: 97, w: .19, km: '850', way: 'Crosses both poles' },
+  geo: { c: '#ff9a4d', up: 1.7, tilt: 72, w: .28, km: '500', way: 'Low and fast' }, sea: { c: '#38e0c0', up: 2.1, tilt: 42, w: .2, km: '1,300', way: 'Sweeps the shipping lanes' }, scan: { c: '#5dff9d', up: 2.5, tilt: 27, w: .16, km: '700', way: 'Sweeps the shipping lanes' } };
+interface Bird { id: string; k: string; i: number; o: any; mix: number; from: any; aim: number; p: any; beam: any; th: number }
+const BIRDS: Bird[] = [], LURK: { o: any; ring: any; seen: number; p: any }[] = [];
+const watcher = (k: string) => k === 'scan' || k === 'sea';
+const birdName = (k: string, i: number) => (k === 'scan' ? 'Pirate scanner' : SATS[k].n) + ' ' + (i + 1);
+const birdIds = () => [...Array.from({ length: S.sea.scan }, (_, i) => 'scan' + i), ...Object.keys(SATS).flatMap(k => Array.from({ length: S.space.sats[k] }, (_, i) => k + i))];
+const TRAIL = 40, _b2 = new THREE.Vector3, _b1 = new THREE.Vector3, _b3 = new THREE.Vector3, _b4 = new THREE.Vector3, _b5 = new THREE.Vector3;
+
+/** Where a satellite is above the globe at time t. The globe stands still, so orbits slide west as the real ones seem to. */
+function birdAt(k: string, i: number, aim: number, t: number, out: any) {
+  const q = ORBITS[k], r = GR + q.up;
+  if (aim || k === 'com') {   // a slow figure of eight over one place
+    if (aim) _b2.copy(onGlobe(aim)); else { const o = (i * 120 - 75) * Math.PI / 180; _b2.set(Math.sin(o), .12, Math.cos(o)).normalize() }
+    const a = t * (aim ? .42 : q.w) + i * 2.1 + (k === 'sea' ? 1 : 0), tall = aim ? .34 : .13, wide = aim ? .17 : .05;
+    _b1.set(_b2.z, 0, -_b2.x).normalize(); _b3.crossVectors(_b2, _b1);
+    return out.copy(_b2).addScaledVector(_b1, Math.sin(2 * a) * wide).addScaledVector(_b3, Math.sin(a) * tall).setLength(r);
+  }
+  const a = t * q.w + i * 2.094 + q.up * 3, tilt = q.tilt * Math.PI / 180, x = Math.cos(a), y = Math.sin(a) * Math.sin(tilt), z = Math.sin(a) * Math.cos(tilt), n = i * 1.05 + q.up * 5 - t * .012, c = Math.cos(n), s = Math.sin(n);
+  return out.set(x * c + z * s, y, z * c - x * s).multiplyScalar(r);
+}
+const _birdMesh: Record<string, any> = {};
+function birdMesh(k: string) {
+  if (_birdMesh[k]) return _birdMesh[k].clone();
+  const g = new Geo, gold = k === 'met' || k === 'com' ? '#dfe2df' : '#d9a441', blue = '#2b4f8c', white = '#eef0ee';
+  g.box(0, -.35, 0, .7, .7, .9, gold, { bot: 1 });
+  const wing = (from: number, n: number, w: number, d: number) => { for (const q of [-1, 1]) { g.box(q * (from / 2 + .2), -.03, 0, from, .05, .07, '#aab0b2', { bot: 1 }); for (let i = 0; i < n; i++) g.box(q * (from + .2 + w / 2 + i * (w + .06)), -.03, 0, w, .05, d, blue, { bot: 1 }).box(q * (from + .2 + w / 2 + i * (w + .06)), .021, 0, w, .01, .04, '#9fb4d8') } };
+  if (k === 'com') { wing(.35, 3, .8, .9); for (const q of [-.7, .7]) g.cyl(0, -.55, q, .16, .48, .2, white, { n: 18 }); g.cyl(0, -.7, 0, .06, .1, .35, '#6b7276', { n: 8 }) }
+  else if (k === 'nav') { wing(.25, 2, 1, .7); for (let i = 0; i < 6; i++) g.cyl(Math.cos(i * 1.05) * .22, -.62, Math.sin(i * 1.05) * .22, .05, .07, .3, white, { n: 7 }) }
+  else if (k === 'met') { wing(.3, 2, .9, 1); g.cyl(0, -.8, 0, .3, .24, .46, '#30373a', { n: 16 }).cyl(0, -.82, 0, .2, .2, .04, '#5fa8ff', { n: 16 }).box(0, .35, -.2, .06, .6, .06, white) }
+  else if (k === 'geo') { wing(.2, 1, 1.5, .8); g.cyl(0, -1, 0, .34, .3, .66, '#30373a', { n: 18 }).cyl(0, -1.02, 0, .24, .24, .04, '#6fd08a', { n: 18 }) }
+  else if (k === 'biz') { wing(.25, 2, .8, .6); g.cyl(0, -.5, .2, .1, .34, .18, white, { n: 16 }).box(0, .35, 0, .3, .3, .3, white) }
+  else { wing(.3, 2, .85, .8); g.box(0, -.48, 0, .34, .08, 2.6, white, { bot: 1 }).cyl(0, -.7, 0, .1, .3, .26, k === 'scan' ? '#5dff9d' : '#38e0c0', { n: 16 }) }
+  return (_birdMesh[k] = g.mesh(false, false)).clone();
+}
+/** Light on the sea and a faint cone up to the satellite, in one mesh. uv.x runs outwards; position.x is 1 on the cone. */
+let _beam: any = null;
+function beamMesh(col: string) {
+  if (!_beam) { const P1: number[] = [], V1: number[] = [], I: number[] = [], K = 56, N = 10; for (const cone of [0, 1]) { const b = P1.length / 3, n = cone ? 1 : N; for (let i = 0; i <= n; i++) for (let j = 0; j <= K; j++) { P1.push(cone, 0, 0); V1.push(i / n, j / K); if (i < n && j < K) { const e = b + i * (K + 1) + j; I.push(e, e + 1, e + K + 1, e + 1, e + K + 2, e + K + 1) } } } _beam = new THREE.BufferGeometry; _beam.setAttribute('position', new THREE.Float32BufferAttribute(P1, 3)); _beam.setAttribute('uv', new THREE.Float32BufferAttribute(V1, 2)); _beam.setIndex(I) }
+  const m = new THREE.Mesh(_beam, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.time, th: { value: .3 }, top: { value: 12 }, a: { value: 1 }, col: { value: new THREE.Color(col) } },
+    vertexShader: `uniform float th,top;varying vec2 u;varying float cone;void main(){u=uv;cone=position.x;float b=uv.y*6.28319,r=th*(cone>.5?1.:uv.x);vec3 p=vec3(sin(r)*cos(b),cos(r),sin(r)*sin(b))*${(GR + .13).toFixed(2)};if(cone>.5)p=mix(vec3(0.,top-.2,0.),p,uv.x);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+    fragmentShader: 'uniform float uTime,a;uniform vec3 col;varying vec2 u;varying float cone;void main(){float k;if(cone>.5)k=.035+.05*u.x;else{float d=fract(u.x-uTime*.35);k=.07+.6*smoothstep(.93,.985,u.x)+.2*smoothstep(.8,1.,1.-d)*u.x;}gl_FragColor=vec4(col*k*a,1.);}' }));
+  m.frustumCulled = false; return m;
+}
+function birdsBuild() {
+  const root = GL.sats, was = new Map(BIRDS.map(b => [b.id, b])); while (root.children.length) root.remove(root.children[0]); for (const b of BIRDS) if (b.beam) b.beam.material.dispose(); BIRDS.length = 0;
+  for (const id of birdIds()) {
+    const k = id.slice(0, -1), i = +id.slice(-1), old = was.get(id), o = new THREE.Group, m = birdMesh(k); m.scale.setScalar(k === 'com' ? .4 : .32); o.add(m); root.add(o);
+    const b: Bird = { id, k, i, o, mix: old ? old.mix : 1, from: old ? old.from : new THREE.Vector3, aim: old ? old.aim : (S.sea.aim || {})[id] || 0, p: old ? old.p : new THREE.Vector3, beam: beamMesh(k === 'met' ? '#5f7f9c' : ORBITS[k].c), th: (watcher(k) ? .72 : .5) * Math.acos(GR / (GR + ORBITS[k].up)) }; root.add(b.beam); BIRDS.push(b);
+  }
+  const n = Math.max(1, BIRDS.length) * (TRAIL + 1), g = new THREE.BufferGeometry, I: number[] = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('col', new THREE.BufferAttribute(new Float32Array(n * 8), 4));
+  BIRDS.forEach((_, b) => { for (let i = 0; i < TRAIL; i++) { const e = (b * (TRAIL + 1) + i) * 2; I.push(e, e + 1, e + 2, e + 1, e + 3, e + 2) } }); g.setIndex(I);
+  if (GL.trail) { GL.trail.geometry.dispose(); GL.trail.geometry = g } else { GL.trail = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec4 col;varying vec4 c;void main(){c=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 c;void main(){gl_FragColor=c;\n#include <colorspace_fragment>\n}' })); GL.trail.frustumCulled = false }
+  root.add(GL.trail); for (const l of LURK) root.add(l.o, l.ring);
+  if (GL.follow && !BIRDS.some(b => b.id === GL.follow)) GL.follow = '';
+}
+
+/* pirates lie in wait where the risk is, and only a watching satellite can see them */
+const lurkers = () => { const l = S.maps.map(m => [m, laneRisk(m, m)]).filter(q => q[1] > .01).sort((a, b) => b[1] - a[1]); return l.slice(0, Math.min(5, Math.ceil(seaRisk() / .03))).map(q => q[0]) };
+function lurkStep(t: number, dt: number) {
+  const at = lurkers(); while (LURK.length < at.length) { const o = smallShip('', true), ring = new THREE.Mesh(new THREE.RingGeometry(.4, .47, 40), new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); LURK.push({ o, ring, seen: 0, p: new THREE.Vector3 }); GL.sats.add(o, ring) }
+  GL.spot = 0; LURK.forEach((l, i) => {
+    const on = i < at.length; if (on) {
+      const a = t * .05 + at[i] * 2.3 + i, w = .3 + .05 * Math.sin(t * .11 + i); _b2.copy(onGlobe(at[i])); _b1.set(_b2.z, 0, -_b2.x).normalize(); _b3.crossVectors(_b2, _b1);
+      l.p.copy(_b2).multiplyScalar(Math.cos(w)).addScaledVector(_b1, Math.cos(a) * Math.sin(w)).addScaledVector(_b3, Math.sin(a) * Math.sin(w)).normalize();
+      _b4.copy(_b1).multiplyScalar(-Math.sin(a)).addScaledVector(_b3, Math.cos(a)); _b5.crossVectors(l.p, _b4).normalize(); _b4.crossVectors(_b5, l.p); l.o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(_b5, l.p, _b4)); l.o.position.copy(l.p).multiplyScalar(GR + .03);
+    }
+    const see = on && BIRDS.some(b => watcher(b.k) && b.p.dot(l.p) / b.p.length() > Math.cos(b.th)); if (see) GL.spot++;
+    l.seen = Math.max(0, Math.min(1, l.seen + (see ? dt * 3 : -dt * 1.2))); l.o.visible = l.ring.visible = l.seen > .02; l.o.scale.setScalar(Math.max(.01, l.seen)); const f = (t * .7 + i * .3) % 1; l.ring.position.copy(l.p).multiplyScalar(GR + .1); l.ring.lookAt(_b5.copy(l.p).multiplyScalar(40)); l.ring.scale.setScalar(.8 + f * .8); l.ring.material.opacity = l.seen * (1 - f * .8);
+  });
+}
+function birdsStep(t: number, dt: number) {
+  const tp = GL.trail && GL.trail.geometry.attributes.position.array, tc = GL.trail && GL.trail.geometry.attributes.col.array, c = new THREE.Color, prev = new THREE.Vector3, cur = new THREE.Vector3;
+  BIRDS.forEach((b, bi) => {
+    const aim = (S.sea.aim || {})[b.id] || 0; if (aim !== b.aim) { b.aim = aim; b.from.copy(b.p); b.mix = 0 }
+    b.mix = Math.min(1, b.mix + dt / 3.5); const q = ORBITS[b.k], e = b.mix * b.mix * (3 - 2 * b.mix), r = GR + q.up; birdAt(b.k, b.i, b.aim, t, cur); if (b.mix < 1) { cur.lerp(b.from, 1 - e).addScaledVector(_b5.set(.01, .02, .015), 1 - e).setLength(r) }
+    birdAt(b.k, b.i, b.aim, t - .2, prev); b.p.copy(cur); b.o.position.copy(cur);
+    const up = _b2.copy(cur).normalize(), go = _b4.copy(cur).sub(prev), side = _b5.crossVectors(up, go).normalize(); go.crossVectors(side, up); b.o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, go));
+    const pick = GL.follow === b.id; b.o.scale.setScalar(pick ? 1.25 : 1); b.beam.visible = pick || watcher(b.k); if (b.beam.visible) { const u = b.beam.material.uniforms; u.th.value = b.th; u.top.value = r; u.a.value = pick ? 1.25 : GL.follow ? .4 : .75; b.beam.quaternion.setFromUnitVectors(_b1.set(0, 1, 0), _b3.copy(cur).normalize()) }
+    // the trail follows the path just flown, fading out behind
+    c.set(q.c); const span = b.aim ? 9 : b.k === 'com' ? 16 : 1.25 / q.w, wide = pick ? .055 : .032, base = bi * (TRAIL + 1); birdAt(b.k, b.i, b.aim, t + span / TRAIL, prev);
+    for (let i = 0; i <= TRAIL; i++) { birdAt(b.k, b.i, b.aim, t - span * i / TRAIL, cur); _b1.copy(prev).sub(cur).cross(cur).setLength(wide * (1 - i / TRAIL * .6)); const p = (base + i) * 6, k = (base + i) * 8, a = b.mix < 1 ? 0 : (1 - i / TRAIL) ** 1.4 * (pick ? .95 : GL.follow ? .28 : .6); tp[p] = cur.x + _b1.x; tp[p + 1] = cur.y + _b1.y; tp[p + 2] = cur.z + _b1.z; tp[p + 3] = cur.x - _b1.x; tp[p + 4] = cur.y - _b1.y; tp[p + 5] = cur.z - _b1.z; for (const j of [0, 4]) { tc[k + j] = c.r; tc[k + j + 1] = c.g; tc[k + j + 2] = c.b; tc[k + j + 3] = a } prev.copy(cur) }
+  });
+  if (BIRDS.length) GL.trail.geometry.attributes.position.needsUpdate = GL.trail.geometry.attributes.col.needsUpdate = true;
+  lurkStep(t, dt);
+}
+/** Keep the followed satellite in view, seen a little from the side. */
+function followStep() {
+  const b = GL.follow && !GL.loose && BIRDS.find(q => q.id === GL.follow); if (!b) return;
+  const y = Math.atan2(b.p.x, b.p.z) - .22, d = y - GL.tyaw; GL.tyaw += Math.atan2(Math.sin(d), Math.cos(d)); GL.tpit = Math.asin(b.p.y / b.p.length()) + (b.p.y > 0 ? -.06 : .14); GL.vy = GL.vp = 0;
+}
+/** The satellite under a finger, if it is nearer than d pixels and not behind the globe. */
+function birdTap(x: number, y: number, d: number) {
+  let best = ''; const c = GL.cam.position; for (const b of BIRDS) { _b4.copy(b.p).sub(c); const L = _b4.length(), k = -c.dot(_b4.normalize()); if (k > 0 && k < L && _b5.copy(c).addScaledVector(_b4, k).length() < GR) continue; const p = _b5.copy(b.p).project(GL.cam), e = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y); if (e < Math.min(34, d)) { d = e; best = b.id } } return best;
+}
+
+/* ---------- its card ---------- */
+const birdOver = (b: Bird) => { const u = b.p.clone().normalize(); let m = 0, d = .3; for (const i of Object.keys(WHERE).map(Number)) { const a = u.angleTo(onGlobe(i)); if (a < d) { d = a; m = i } } if (m) return known(m) ? MAPS[m].n : 'Land under the fog'; const la = Math.round(Math.asin(u.y) * 57.3), lo = Math.round(Math.atan2(u.x, u.z) * 57.3); return `Sea, ${Math.abs(la)}°${la < 0 ? 'S' : 'N'} ${Math.abs(lo)}°${lo < 0 ? 'W' : 'E'}` };
+(LIVE as any).over = () => { const b = BIRDS.find(q => q.id === GL.follow); return b && b.p.lengthSq() ? birdOver(b) : '' };
+(LIVE as any).spot = () => String(GL.spot || 0);
+const dotOf = (k: string) => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${ORBITS[k].c};box-shadow:0 0 0 1px rgba(0,0,0,.35);margin-right:6px"></i>`;
+const birdChips = () => { const ids = birdIds(); return `<h3 class="sec">Satellites</h3>${ids.length ? `<div class="cities">${ids.map(id => { const k = id.slice(0, -1); return `<button data-a="sat|${id}" aria-pressed="${GL.follow === id}">${dotOf(k)}${birdName(k, +id.slice(-1))}</button>` }).join('')}</div>` : '<p class="note">None in orbit yet. Buy a scanner above, or launch satellites from Rocket HQ.</p>'}` };
+function birdPage(id: string) {
+  const k = id.slice(0, -1), i = +id.slice(-1), q = ORBITS[k], aim = (S.sea.aim || {})[id], cost = steerCost(), gain = k === 'scan' ? 'Watches the sea for pirates' : SATS[k].t;
+  return { t: birdName(k, i), s: q.way, h: `${raidCard()}<div class="st"><div>Now over<b style="white-space:normal">${live('over')}</b></div><div>Height<b class="num">${q.km} km</b></div></div><p class="note">${gain}.</p>
+    ${watcher(k) ? `<h3 class="sec">Guard an island</h3><p>${aim ? `Guarding <b>${MAPS[aim].n}</b>. Shipments to and from it are stopped half as often.` : 'Move this satellite over one island and pirates stop half as many ships going to or from it.'}</p>${S.maps.map(m => `<div class="row"><span class="n">${m === aim ? '🛡️' : '🏝️'}</span><span><b>${MAPS[m].n}</b><br><small>${m === aim ? 'Guarded now' : `Risk ${pct(laneRisk(m, m))} → ${pct(laneRisk(m, m) / 2)}`}</small></span>${m === aim ? `<button class="b alt" data-a="steer|${id}|0">Release</button>` : laneRisk(m, m) ? btn(`steer|${id}|${m}`, 'Guard', cost) : '<span class="note" style="margin:0">Safe</span>'}</div>`).join('')}` : ''}${birdChips()}`, f: '<button class="b alt" data-a="sat|">Back to the islands</button>' };
+}
+const pct = (v: number) => (v < .1 && v > 0 ? (v * 100).toFixed(1).replace(/\.0$/, '') : Math.round(v * 100)) + '%';
+const mapPage = (V as any).map, baseIsle = (ACT as any).isle;
+(V as any).map = () => { if (GL.follow && birdIds().includes(GL.follow)) return birdPage(GL.follow); GL.follow = ''; return mapPage() };
+Object.assign(ACT, {
+  isle: (m: string) => { GL.follow = ''; baseIsle(m) },
+  sat: (id: string) => { sfx.tap(); GL.follow = id || ''; GL.loose = false; if (id) GL.td = innerWidth > 760 ? .72 : .62; else { GL.td = innerWidth > 760 ? .92 : .8; aimAt(onGlobe(GL.sel)) } render(false) },
+  steer: (id: string, m: string) => { const c = +m ? steerCost() : 0; spend(steer(id, +m), c, () => { sfx.big(); GL.loose = false; toast(+m ? `${birdName(id.slice(0, -1), +id.slice(-1))} is moving over ${MAPS[+m].n}` : 'Back on its own orbit', 'good') }) },
+});

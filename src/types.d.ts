@@ -22,7 +22,7 @@ interface State {
   tower: { lv: number; end: number }; mars: { st: number; end: number; got: Record<string, number> };
   exp: { known: number[]; trip: { m: number; from: number; at: number; end: number } | null };
   dis: { next: number; now: any; ins: number; lost: any[]; count: number; last: any };
-  sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number };
+  sea: { scan: number; safe: number; raid: Raid | null; lost: number; beat: number; next: number; aim?: Record<string, number> };
   up: { day: number; owed: number }; deep: { st: number; sb: number; moon: number; boost: number; trips: number; ast: { end: number; cost: number; i: number } | null };
   auc: { w: number; price: number; max: number; done: number }; trophies: string[];
   seen: number;
