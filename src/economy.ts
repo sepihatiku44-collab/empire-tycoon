@@ -143,7 +143,7 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1)*(calOn('contractor')?.8:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>taxMul()*(S.cal.boost===CAL.day(Date.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
+const globalMul=()=>taxMul()*(CLOCK.ready&&S.cal.boost===CAL.day(CLOCK.now())?1.1:1)*(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?2:1)*showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK=1200, FLEET_PACE=1/20;
 const incAt=(k,map,l)=>KINDS[k].inc?priceOf(k,1)/(PAYBACK*(KINDS[k].price/5000)**.45)*(mul(k,map))*INC[l-1]:0;
@@ -165,14 +165,17 @@ const CAL_WEEKLY:Record<string,{n:string;d:string;act?:string}>={
  builder:{n:'City developer',d:'Finish 10 buildings or upgrades this week.',act:'Collect prize'},
  resort:{n:'Resort festival',d:'Resorts earn double all week.'},
  shortage:{n:'Supply crunch',d:'All goods trade 25% higher, and buying costs more still.'}};
-const CAL={off:false,day:(now:number)=>Math.floor((now-new Date(now).getTimezoneOffset()*6e4)/864e5),week:(now:number)=>Math.floor((CAL.day(now)+3)/7),
+/* The calendar's clock. On the web version it is the server's (calendar.ts), so changing the phone's date does nothing.
+   Days turn at midnight Malaysia time (UTC+8), the same moment for every player. */
+const CLOCK={ready:true,now:():number=>Date.now()};
+const CAL={off:false,day:(now:number)=>Math.floor((now+288e5)/864e5),week:(now:number)=>Math.floor((CAL.day(now)+3)/7),
  daily:(d:number)=>Object.keys(CAL_DAILY)[d%10],weekly:(w:number)=>Object.keys(CAL_WEEKLY)[w%5]};
-const calOn=(k:string)=>{if(CAL.off)return false;const now=Date.now();return CAL.daily(CAL.day(now))===k||CAL.weekly(CAL.week(now))===k};
+const calOn=(k:string)=>{if(CAL.off||!CLOCK.ready)return false;const now=CLOCK.now();return CAL.daily(CAL.day(now))===k||CAL.weekly(CAL.week(now))===k};
 /* a new day or week starts counting afresh */
-function calRoll(now:number){const d=CAL.day(now),w=CAL.week(now),c=S.cal;
+function calRoll(now:number){if(!CLOCK.ready)return;const d=CAL.day(now),w=CAL.week(now),c=S.cal;
  if(c.d!==d)S.cal={...S.cal,d,done:0,until:0,base:{trips:S.stats.trips||0,don:S.donated||0}};
  if(S.cal.w!==w)S.cal={...S.cal,w,wdone:0,wbase:{cars:S.stats.cars||0,exp:S.stats.exp||0,built:S.stats.built||0,goal:Math.round(Math.max(5e4,bizIncome()*7200))}}}
-const calBoost=(k:string)=>calOn(k)&&S.cal.until>Date.now();
+const calBoost=(k:string)=>calOn(k)&&S.cal.until>CLOCK.now();
 
 /* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
 const BUILDERS=2;
@@ -285,7 +288,7 @@ const builtNews:string[]=[];
 function syncUnits(){const want:[Mode,string,number,Haul][]=[];for(const k in VEH)if(VEH[k].load)for(let i=0;i<S.veh[k];i++)want.push(['truck',k,i,VEH[k]]);
  for(let i=0;i<S.trains;i++)want.push(['train','train',i,TRAIN]);for(const k in SHIPS)for(let i=0;i<S.ships[k];i++)want.push(['ship',k,i,SHIPS[k]]);
  const old=new Map(units.map(u=>[u.key,u]));units=want.map(([mode,k,i,def])=>{const key=mode+k+i;return old.get(key)||{key,mode,k,i,def,t:def.t*((i*.37)%1)*.8}})}
-function tick(dt,paid){S.t+=dt;calRoll(Date.now());for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
+function tick(dt,paid){S.t+=dt;calRoll(CLOCK.now());for(const id of finishBuilds())builtNews.push(id);stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
  for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.stats.trips=(S.stats.trips||0)+1;S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
 const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
  for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}

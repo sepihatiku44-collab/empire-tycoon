@@ -1,4 +1,25 @@
 /* ---------- EVENT CALENDAR: what is running, what is next, on a timeline (rules in economy.ts) ---------- */
+/* ---- server time: counted from the last answer with the page's own stopwatch, which a date change does not move ---- */
+let clockAsked = 0;
+async function clockSync() {
+  clockAsked = performance.now();
+  try {
+    const sent = performance.now();
+    const r = await fetch(SUPA_URL + '/rest/v1/rpc/server_now', { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: '{}' });
+    const at = +(await r.json()), got = performance.now();
+    if (!r.ok || !(at > 0)) return;
+    const base = at + (got - sent) / 2;
+    CLOCK.now = () => Math.round(base + performance.now() - got); CLOCK.ready = true;
+    if (ui && ui.v === 'cal') redraw();
+  } catch (e) { /* offline: events stay paused until the server answers */ }
+}
+/* the same hosts as cloud save; anywhere else (a preview, a local file) has no server and uses the device */
+if (/(\.github\.io|^localhost)$/.test(location.hostname)) {
+  CLOCK.ready = false; clockSync();
+  /* a stopwatch can pause while a phone sleeps, so ask again on the way back */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) clockSync() });
+}
+
 const calDate = (d: number, month = true) => new Date(d * 864e5).toLocaleDateString('en-GB', month ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', timeZone: 'UTC' });
 const calPrize = (secs: number, least: number) => Math.round(Math.max(least, bizIncome() * secs));
 const calReward = (v: number, why: string) => { S.cash += v; S.earned += v; sfx.big(); toast(`${why}: +${fmt(v)}`, 'good') };
@@ -20,15 +41,15 @@ function calGoal(k: string): [number, number] | null {
 const calDone = (k: string) => CAL_DAILY[k] ? S.cal.done : S.cal.wdone;
 /* something the player can start or collect right now */
 function calCan(k: string) {
-  if (calDone(k)) return false;
+  if (!CLOCK.ready || calDone(k)) return false;
   if (k === 'rush' || k === 'fast' || k === 'freead') return true;
   if (k === 'vip') return vipQty(S.cal.d) > 0;
   const g = calGoal(k); return !!g && g[0] >= g[1];
 }
-const calReady = () => calCan(CAL.daily(S.cal.d)) || calCan(CAL.weekly(S.cal.w));
+const calReady = () => CLOCK.ready && (calCan(CAL.daily(S.cal.d)) || calCan(CAL.weekly(S.cal.w)));
 
 function calButton(k: string) {
-  const d = CAL_DAILY[k] || CAL_WEEKLY[k], done = calDone(k), g = calGoal(k), now = Date.now();
+  const d = CAL_DAILY[k] || CAL_WEEKLY[k], done = calDone(k), g = calGoal(k), now = CLOCK.now();
   if ((k === 'rush' || k === 'fast') && S.cal.until > now) return `<p><b>Running: ${live('calleft')} left</b></p>`;
   if (done) return '<p class="note">Done ✓</p>';
   if (!d.act) return '<p class="note">On now, nothing to press.</p>';
@@ -38,7 +59,8 @@ function calButton(k: string) {
 }
 
 (V as any).cal = () => {
-  calRoll(Date.now());
+  if (!CLOCK.ready) return { t: 'Events', s: 'Waiting for the server time', h: '<div class="good"><h3>Connect to the internet</h3><p>Events follow the server clock. They start as soon as the game can reach it.</p></div>' };
+  calRoll(CLOCK.now());
   const day = S.cal.d, week = S.cal.w, start = week * 7 - 3, days = 35, pick = ui && ui.a;
   const card = (k: string, when: string) => { const d = CAL_DAILY[k] || CAL_WEEKLY[k]; return `<div class="good"><div class="top"><h3>${d.n}</h3><small>${when}</small></div><p>${d.d}</p>${calButton(k)}</div>` };
   /* the timeline: this week and the four after it, so every weekly event shows */
@@ -62,10 +84,11 @@ function calButton(k: string) {
 Object.assign(ACT, {
   calpick: k => { sfx.tap(); ui.a = ui.a === k ? undefined : k; render() },
   cal: k => {
-    calRoll(Date.now());
+    if (!CLOCK.ready) return;
+    calRoll(CLOCK.now());
     if (k !== CAL.daily(S.cal.d) && k !== CAL.weekly(S.cal.w)) return render();
     if (!calCan(k)) { sfx.no(); return toast('Not ready yet', 'bad') }
-    const now = Date.now();
+    const now = CLOCK.now();
     if (k === 'rush') { S.cal.done = 1; S.cal.until = now + 6e5; sfx.big(); toast('Rush hour: shops earn double for 10 minutes', 'good') }
     else if (k === 'fast') { S.cal.done = 1; S.cal.until = now + 36e5; sfx.big(); toast('Builders work twice as fast for 1 hour', 'good') }
     else if (k === 'freead') { S.cal.done = 1; freeAdvert(); sfx.big(); toast('Adverts are running: 2× income', 'good') }
@@ -77,14 +100,16 @@ Object.assign(ACT, {
     save(); hud(); render();
   }
 });
-(LIVE as any).calleft = () => span(Math.max(0, S.cal.until - Date.now()) / 1000);
+(LIVE as any).calleft = () => span(Math.max(0, S.cal.until - CLOCK.now()) / 1000);
 const menuCal = (V as any).menu;
 (V as any).menu = () => { const r = menuCal(); r.h = r.h.replace('<div class="menu">', `<div class="menu"><button data-a="go|cal"><svg class="i"><use href="#cup"/></svg><span>Events${calReady() ? '<i class="newdot"></i>' : ''}<small>Calendar, today and this week</small></span></button>`); return r };
 
 let calSeen = 0, calWait = 0;
 HOOKS.push(dt => {
   calWait += dt; if (calWait < 1) return; calWait = 0;
-  calRoll(Date.now());
+  if (location.hostname && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4) && /(\.github\.io|^localhost)$/.test(location.hostname)) clockSync();
+  if (!CLOCK.ready) return;
+  calRoll(CLOCK.now());
   if (calSeen === S.cal.d) return;
   calSeen = S.cal.d; toast(`Today’s event: ${CAL_DAILY[CAL.daily(S.cal.d)].n}. See ☰ → Events`);
   if (ui && ui.v === 'cal') redraw();

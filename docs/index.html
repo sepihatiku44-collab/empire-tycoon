@@ -333,7 +333,7 @@ const mul = (k, map) => isLogi(k) ? Math.sqrt(MAPS[map].m) : MAPS[map].m;
 const priceOf = (k, map) => KINDS[k].price * mul(k, map);
 const upCost = (id, l = S.b[id].l) => l >= 5 ? Infinity : priceOf(S.b[id].k, PLOT[id].map) * UPC[l - 1] * (evOn('build') ? .75 : 1) * (calOn('contractor') ? .8 : 1);
 const mgrCost = id => { const b = S.b[id]; return priceOf(b.k, PLOT[id].map) * INC[b.l - 1] * .5; };
-const globalMul = () => taxMul() * (S.cal.boost === CAL.day(Date.now()) ? 1.1 : 1) * (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
+const globalMul = () => taxMul() * (CLOCK.ready && S.cal.boost === CAL.day(CLOCK.now()) ? 1.1 : 1) * (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 2 : 1) * showMul();
 /* PACE: the free game is meant to take weeks. A cheap building pays for itself in PAYBACK seconds, dearer ones take longer. */
 const PAYBACK = 1200, FLEET_PACE = 1 / 20;
 const incAt = (k, map, l) => KINDS[k].inc ? priceOf(k, 1) / (PAYBACK * (KINDS[k].price / 5000) ** .45) * (mul(k, map)) * INC[l - 1] : 0;
@@ -357,19 +357,24 @@ const CAL_WEEKLY = {
     resort: { n: 'Resort festival', d: 'Resorts earn double all week.' },
     shortage: { n: 'Supply crunch', d: 'All goods trade 25% higher, and buying costs more still.' }
 };
-const CAL = { off: false, day: (now) => Math.floor((now - new Date(now).getTimezoneOffset() * 6e4) / 864e5), week: (now) => Math.floor((CAL.day(now) + 3) / 7),
+/* The calendar's clock. On the web version it is the server's (calendar.ts), so changing the phone's date does nothing.
+   Days turn at midnight Malaysia time (UTC+8), the same moment for every player. */
+const CLOCK = { ready: true, now: () => Date.now() };
+const CAL = { off: false, day: (now) => Math.floor((now + 288e5) / 864e5), week: (now) => Math.floor((CAL.day(now) + 3) / 7),
     daily: (d) => Object.keys(CAL_DAILY)[d % 10], weekly: (w) => Object.keys(CAL_WEEKLY)[w % 5] };
-const calOn = (k) => { if (CAL.off)
-    return false; const now = Date.now(); return CAL.daily(CAL.day(now)) === k || CAL.weekly(CAL.week(now)) === k; };
+const calOn = (k) => { if (CAL.off || !CLOCK.ready)
+    return false; const now = CLOCK.now(); return CAL.daily(CAL.day(now)) === k || CAL.weekly(CAL.week(now)) === k; };
 /* a new day or week starts counting afresh */
 function calRoll(now) {
+    if (!CLOCK.ready)
+        return;
     const d = CAL.day(now), w = CAL.week(now), c = S.cal;
     if (c.d !== d)
         S.cal = { ...S.cal, d, done: 0, until: 0, base: { trips: S.stats.trips || 0, don: S.donated || 0 } };
     if (S.cal.w !== w)
         S.cal = { ...S.cal, w, wdone: 0, wbase: { cars: S.stats.cars || 0, exp: S.stats.exp || 0, built: S.stats.built || 0, goal: Math.round(Math.max(5e4, bizIncome() * 7200)) } };
 }
-const calBoost = (k) => calOn(k) && S.cal.until > Date.now();
+const calBoost = (k) => calOn(k) && S.cal.until > CLOCK.now();
 /* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
 const BUILDERS = 2;
 const buildTime = (cost) => Math.round(Math.max(20, Math.min(28800, 30 * (cost / 5000) ** .62)));
@@ -651,7 +656,7 @@ function syncUnits() {
 }
 function tick(dt, paid) {
     S.t += dt;
-    calRoll(Date.now());
+    calRoll(CLOCK.now());
     for (const id of finishBuilds())
         builtNews.push(id);
     stepIndustry(dt);
@@ -5659,6 +5664,32 @@ HOOKS.push(dt => {
 </script>
 <script>
 /* ---------- EVENT CALENDAR: what is running, what is next, on a timeline (rules in economy.ts) ---------- */
+/* ---- server time: counted from the last answer with the page's own stopwatch, which a date change does not move ---- */
+let clockAsked = 0;
+async function clockSync() {
+    clockAsked = performance.now();
+    try {
+        const sent = performance.now();
+        const r = await fetch(SUPA_URL + '/rest/v1/rpc/server_now', { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: '{}' });
+        const at = +(await r.json()), got = performance.now();
+        if (!r.ok || !(at > 0))
+            return;
+        const base = at + (got - sent) / 2;
+        CLOCK.now = () => Math.round(base + performance.now() - got);
+        CLOCK.ready = true;
+        if (ui && ui.v === 'cal')
+            redraw();
+    }
+    catch (e) { /* offline: events stay paused until the server answers */ }
+}
+/* the same hosts as cloud save; anywhere else (a preview, a local file) has no server and uses the device */
+if (/(\.github\.io|^localhost)$/.test(location.hostname)) {
+    CLOCK.ready = false;
+    clockSync();
+    /* a stopwatch can pause while a phone sleeps, so ask again on the way back */
+    document.addEventListener('visibilitychange', () => { if (!document.hidden)
+        clockSync(); });
+}
 const calDate = (d, month = true) => new Date(d * 864e5).toLocaleDateString('en-GB', month ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', timeZone: 'UTC' });
 const calPrize = (secs, least) => Math.round(Math.max(least, bizIncome() * secs));
 const calReward = (v, why) => { S.cash += v; S.earned += v; sfx.big(); toast(`${why}: +${fmt(v)}`, 'good'); };
@@ -5687,7 +5718,7 @@ function calGoal(k) {
 const calDone = (k) => CAL_DAILY[k] ? S.cal.done : S.cal.wdone;
 /* something the player can start or collect right now */
 function calCan(k) {
-    if (calDone(k))
+    if (!CLOCK.ready || calDone(k))
         return false;
     if (k === 'rush' || k === 'fast' || k === 'freead')
         return true;
@@ -5696,9 +5727,9 @@ function calCan(k) {
     const g = calGoal(k);
     return !!g && g[0] >= g[1];
 }
-const calReady = () => calCan(CAL.daily(S.cal.d)) || calCan(CAL.weekly(S.cal.w));
+const calReady = () => CLOCK.ready && (calCan(CAL.daily(S.cal.d)) || calCan(CAL.weekly(S.cal.w)));
 function calButton(k) {
-    const d = CAL_DAILY[k] || CAL_WEEKLY[k], done = calDone(k), g = calGoal(k), now = Date.now();
+    const d = CAL_DAILY[k] || CAL_WEEKLY[k], done = calDone(k), g = calGoal(k), now = CLOCK.now();
     if ((k === 'rush' || k === 'fast') && S.cal.until > now)
         return `<p><b>Running: ${live('calleft')} left</b></p>`;
     if (done)
@@ -5713,7 +5744,9 @@ function calButton(k) {
     return bar + `<button class="b ${calCan(k) ? '' : 'off'}" data-a="cal|${k}">${d.act}</button>`;
 }
 V.cal = () => {
-    calRoll(Date.now());
+    if (!CLOCK.ready)
+        return { t: 'Events', s: 'Waiting for the server time', h: '<div class="good"><h3>Connect to the internet</h3><p>Events follow the server clock. They start as soon as the game can reach it.</p></div>' };
+    calRoll(CLOCK.now());
     const day = S.cal.d, week = S.cal.w, start = week * 7 - 3, days = 35, pick = ui && ui.a;
     const card = (k, when) => { const d = CAL_DAILY[k] || CAL_WEEKLY[k]; return `<div class="good"><div class="top"><h3>${d.n}</h3><small>${when}</small></div><p>${d.d}</p>${calButton(k)}</div>`; };
     /* the timeline: this week and the four after it, so every weekly event shows */
@@ -5736,14 +5769,16 @@ V.cal = () => {
 Object.assign(ACT, {
     calpick: k => { sfx.tap(); ui.a = ui.a === k ? undefined : k; render(); },
     cal: k => {
-        calRoll(Date.now());
+        if (!CLOCK.ready)
+            return;
+        calRoll(CLOCK.now());
         if (k !== CAL.daily(S.cal.d) && k !== CAL.weekly(S.cal.w))
             return render();
         if (!calCan(k)) {
             sfx.no();
             return toast('Not ready yet', 'bad');
         }
-        const now = Date.now();
+        const now = CLOCK.now();
         if (k === 'rush') {
             S.cal.done = 1;
             S.cal.until = now + 6e5;
@@ -5791,7 +5826,7 @@ Object.assign(ACT, {
         render();
     }
 });
-LIVE.calleft = () => span(Math.max(0, S.cal.until - Date.now()) / 1000);
+LIVE.calleft = () => span(Math.max(0, S.cal.until - CLOCK.now()) / 1000);
 const menuCal = V.menu;
 V.menu = () => { const r = menuCal(); r.h = r.h.replace('<div class="menu">', `<div class="menu"><button data-a="go|cal"><svg class="i"><use href="#cup"/></svg><span>Events${calReady() ? '<i class="newdot"></i>' : ''}<small>Calendar, today and this week</small></span></button>`); return r; };
 let calSeen = 0, calWait = 0;
@@ -5800,7 +5835,11 @@ HOOKS.push(dt => {
     if (calWait < 1)
         return;
     calWait = 0;
-    calRoll(Date.now());
+    if (location.hostname && performance.now() - clockAsked > (CLOCK.ready ? 3e5 : 3e4) && /(\.github\.io|^localhost)$/.test(location.hostname))
+        clockSync();
+    if (!CLOCK.ready)
+        return;
+    calRoll(CLOCK.now());
     if (calSeen === S.cal.d)
         return;
     calSeen = S.cal.d;

@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={CLOCK,CAL,CAL_DAILY,CAL_WEEKLY,calRoll,calOn,skipCost,finishNow,taxOf,taxStep,payTax,taxMul,TAX_WEEK,TAX_GRACE,WALLET,builders,A,finishBuilds,freeBuilders,buildTime,incOf,upCost,priceOf,vacant,fits,plotOpen,PLOTS,buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   ctx.g.CAL.off = true;/* so tests do not depend on today's event */
   return ctx.g;
 }
@@ -187,4 +187,16 @@ test('the calendar rotates daily and weekly events and counts from the start of 
   g.calRoll(noon + 864e5);
   assert.strictEqual(S.cal.done, 0);
   assert.ok(S.cal.wbase.goal >= 5e4);
+});
+
+test('events follow the calendar clock, not the device, and pause without it', () => {
+  const g = game(), S = g.S, server = Date.UTC(2026, 11, 24, 4);
+  g.CAL.off = false;
+  g.CLOCK.now = () => server;
+  g.calRoll(g.CLOCK.now());
+  assert.strictEqual(S.cal.d, g.CAL.day(server));
+  assert.ok(g.calOn(g.CAL.daily(S.cal.d)));
+  assert.strictEqual(g.CAL.day(Date.UTC(2026, 11, 24, 16)), S.cal.d + 1, 'a new day starts at midnight in Malaysia');
+  g.CLOCK.ready = false;
+  assert.ok(!g.calOn(g.CAL.daily(S.cal.d)));
 });
