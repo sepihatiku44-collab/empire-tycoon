@@ -4,7 +4,7 @@ const root = path.join(__dirname, '..');
 function game() {
   const ctx = vm.createContext({ Math, Date, JSON, console });
   const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
-  vm.runInContext(src + '\nglobalThis.g={factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  vm.runInContext(src + '\nglobalThis.g={buyShares,sellShares,bidTender,newTender,runAd,netWorth,bizIncome,sinkValue,factoryRate,rdCost,stockCap,shipSlots,KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
   return ctx.g;
 }
 const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
@@ -86,4 +86,26 @@ test('research changes factories and costs triple each level', () => {
   assert.strictEqual(g.rdCost('prod'), base[1] * 3);
   assert.ok(g.stockCap() > base[2]);
   assert.strictEqual(g.shipSlots(), base[3] + 2);
+});
+
+test('shares, tenders and adverts move cash the right way', () => {
+  const g = game(), S = g.S;
+  S.cash = 1e8;
+  assert.strictEqual(g.buyShares('halcyon', 5000), 1000, 'capped per company');
+  assert.ok(Math.abs(1e8 - S.cash - 1000 * 1000 * 1.02) < 1);
+  assert.strictEqual(g.sellShares('halcyon', 5000), 1000);
+  assert.ok(S.cash < 1e8, 'fees make an instant round trip lose money');
+  assert.strictEqual(g.sellShares('halcyon', 1), 0);
+
+  g.newTender();
+  const cap = S.tender.cap, before = S.cash, worth = g.netWorth();
+  assert.strictEqual(g.bidTender(1, 0), 'won');
+  assert.strictEqual(S.cash, before - cap);
+  assert.ok(Math.abs(g.netWorth() - worth) < 1, 'capital at work still counts');
+  g.tick(181, () => {});
+  assert.strictEqual(S.trophy.length, 1);
+  assert.ok(S.cash > before);
+
+  assert.ok(g.runAd());
+  assert.ok(!g.runAd(), 'one campaign at a time');
 });

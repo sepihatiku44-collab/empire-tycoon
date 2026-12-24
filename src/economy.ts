@@ -94,7 +94,7 @@ const rivalWorth=(r,t)=>r[1]*(1+t*r[2]*1e-6*(1+.12*Math.sin(t/97+r[2])));
 
 const fresh=():State=>({v:1,t:0,cash:25e3,name:'My Company',started:false,hq:0,map:1,maps:[1],dist:['A'],b:{},
  veh:{van:0,box:0,semi:0,cont:0,exec:0},trains:0,ships:{feeder:0,freight:0,mega:0},cargo:{truck:'food',train:'food',ship:'food'},
- stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
+ stats:{up:0,sold:0},daily:{day:'',streak:0},week:null,ach:[],hist:[],tutDone:false,stock:{},press:{},orders:[],autoSell:{},autoBuy:{},offers:[],con:null,won:0,donated:0,rd:{},mkt:{},mktT:0,divT:0,port:{},ad:null,resort:{},fran:{},lux:{},hqs:{color:'coral',logo:'letter'},show:null,tender:null,nextTender:0,trophy:[],rdSpent:0,mega:{},ev:null,nextEv:0,auto:{on:false,keep:.25},space:{built:0,sats:{com:0,nav:0,biz:0},m:null,spent:0},rv:{},rvV:0,rvT:0,acq:{},goal:0,earned:0,logi:0,inv:0,saved:Date.now(),set:{sound:true,sky:'cycle',hi:null}});
 let S:State=fresh();
 
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
@@ -143,10 +143,10 @@ const mul=(k,map)=>isLogi(k)?Math.sqrt(MAPS[map].m):MAPS[map].m;
 const priceOf=(k,map)=>KINDS[k].price*mul(k,map);
 const upCost=(id:string,l:number=S.b[id].l):number=>l>=5?Infinity:priceOf(S.b[id].k,PLOT[id].map)*UPC[l-1]*(evOn('build')?.75:1);
 const mgrCost=id=>{const b=S.b[id];return priceOf(b.k,PLOT[id].map)*INC[b.l-1]*.5};
-const globalMul=()=>(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'));
+const globalMul=()=>(1+HQS[S.hq].b+Math.min(10,S.veh.exec)*.02)*(1+.03*rdLv('brand'))*(adOn()?3:1)*showMul();
 const incAt=(k,map,l)=>KINDS[k].inc*mul(k,map)*INC[l-1];
 const incOf=id=>{const b=S.b[id];return incAt(b.k,PLOT[id].map,b.l)*(b.mgr?1.25:1)*(b.promo>S.t?2:1)*globalMul()*satMul(KINDS[b.k].cat)*evMul(KINDS[b.k].cat==='Commercial'?'shop':KINDS[b.k].cat==='Office'?'office':'')*rivalCut(id)};
-const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()};
+const bizIncome=()=>{let s=0;for(const id in S.b)s+=incOf(id);return s+subsIncome()+(resortIncome()+franIncome())*globalMul()};
 const trade=()=>Math.max(...S.maps.map(m=>MAPS[m].trade))*(1+lv('ware')*.04+lv('yard')*.08);
 const cargoOpen=c=>lv('ware')>=CARGO[c].need;
 const payOf=(u,mode)=>u.load*CARGO[S.cargo[mode]].v*trade()*evMul(mode)*satMul('Logistics');
@@ -160,7 +160,7 @@ const logiAssets=()=>{let s=S.trains*TRAIN.cost;for(const k in VEH)s+=S.veh[k]*V
  return s+Object.values(S.b).filter(b=>isLogi(b.k)).reduce((a,b)=>a+b.v,0)};
 const hqValue=()=>HQS.slice(0,S.hq+1).reduce((a,h)=>a+h.cost,0);
 const landValue=()=>S.maps.reduce((a,m)=>a+MAPS[m].cost,0)+S.dist.reduce((a,d)=>a+DIST[d].cost,0);
-const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+(S.rdSpent||0)+megaValue()+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
+const netWorth=()=>S.cash+bizValue()+logiAssets()+hqValue()+landValue()+S.space.spent+(S.rdSpent||0)+megaValue()+sinkValue()+Object.values(S.acq).reduce((a,c)=>a+c.v,0);
 const score=()=>Math.floor((netWorth()+hqValue()+landValue()+bizValue()+logiAssets()+S.logi)/1e3)+Object.keys(S.b).length*50;
 const level=()=>Math.max(1,1+Math.floor(Math.log2(Math.max(1,netWorth()/25e3))*2));
 const table=():Standing[]=>[...RIVALS.filter(r=>!S.acq[r[0]]).map((r):Standing=>({n:r[0] as string,w:rivalWorth(r,S.t)})),{n:S.name,w:netWorth(),me:1}].sort((a,b)=>b.w-a.w);
@@ -241,7 +241,7 @@ let units:Unit[]=[];
 function syncUnits(){const want:[Mode,string,number,Haul][]=[];for(const k in VEH)if(VEH[k].load)for(let i=0;i<S.veh[k];i++)want.push(['truck',k,i,VEH[k]]);
  for(let i=0;i<S.trains;i++)want.push(['train','train',i,TRAIN]);for(const k in SHIPS)for(let i=0;i<S.ships[k];i++)want.push(['ship',k,i,SHIPS[k]]);
  const old=new Map(units.map(u=>[u.key,u]));units=want.map(([mode,k,i,def])=>{const key=mode+k+i;return old.get(key)||{key,mode,k,i,def,t:def.t*((i*.37)%1)*.8}})}
-function tick(dt,paid){S.t+=dt;stepIndustry(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
+function tick(dt,paid){S.t+=dt;stepIndustry(dt);stepSinks(dt);const inc=bizIncome()*dt;S.cash+=inc;S.earned+=inc;
  for(const u of units){u.t+=dt*speedOf(u.mode);while(u.t>=u.def.t){u.t-=u.def.t;const v=payOf(u.def,u.mode);S.cash+=v;S.earned+=v;S.logi+=v;if(S.con&&S.cargo[u.mode]===S.con.c)S.con.got+=u.def.load;paid&&paid(u,v)}}}
 const fmt=(n:number,dec?:number|boolean)=>{n=Math.max(0,n);if(n<1e4&&!dec)return '$'+Math.floor(n).toLocaleString('en-US');
  for(const[d,s]of[[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']] as [number,string][])if(n>=d){const v=n/d;return '$'+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)).replace(/\.0+$|(\.\d*[1-9])0+$/,'$1')+s}
@@ -269,3 +269,62 @@ const MEGA:Record<string,{n:string;d:string;base:number}>={
 const megaStage=(k:string)=>(S.mega&&S.mega[k])||0;
 const megaCost=(k:string)=>MEGA[k].base*(megaStage(k)+1);
 const megaValue=()=>Object.keys(MEGA).reduce((a,k)=>a+MEGA[k].base*megaStage(k)*(megaStage(k)+1)/2,0);
+
+/* ---------- places for spare cash: shares, adverts, resorts, franchises, luxuries, shows and tenders ---------- */
+const STOCKS:Record<string,{n:string;base:number}>={
+ nova:{n:'Nova Corporation',base:5e4},titan:{n:'Titan Industries',base:2e4},blue:{n:'Bluewater Shipping',base:5e3},halcyon:{n:'Halcyon Foods',base:1e3},summit:{n:'Summit Motors',base:200}};
+const SHARE_CAP=1000,FEE=.02,DIV=.002;
+const priceNow=(k:string)=>{const h=S.mkt&&S.mkt[k];return h?h[h.length-1]:STOCKS[k].base};
+const sharesHeld=(k:string)=>S.port&&S.port[k]?S.port[k].q:0;
+const shareValue=()=>Object.keys(STOCKS).reduce((a,k)=>a+sharesHeld(k)*priceNow(k),0);
+/* each price wanders, and is pulled gently back towards its usual level */
+function stepMarket(){const m={...S.mkt};for(const k in STOCKS){const b=STOCKS[k].base,p=priceNow(k),next=Math.max(b*.5,Math.min(b*1.8,p*(1+(Math.random()-.5)*.09)+(b-p)*.04));m[k]=[...(m[k]||[b]),Math.round(next*100)/100].slice(-30)}S.mkt=m}
+function buyShares(k:string,n:number){const q=Math.min(n,SHARE_CAP-sharesHeld(k),Math.floor(S.cash/(priceNow(k)*(1+FEE))));if(q<1)return 0;const c=q*priceNow(k)*(1+FEE),o=S.port&&S.port[k]||{q:0,cost:0};S.cash-=c;S.port={...S.port,[k]:{q:o.q+q,cost:o.cost+c}};return q}
+function sellShares(k:string,n:number){const q=Math.min(n,sharesHeld(k));if(q<1)return 0;const o=S.port[k],got=q*priceNow(k)*(1-FEE);S.cash+=got;S.port={...S.port,[k]:{q:o.q-q,cost:o.cost*(o.q-q)/o.q}};return q}
+
+const adOn=()=>!!S.ad&&S.ad.end>S.t, adCost=()=>Math.round(Math.max(5e4,(bizIncome()/(adOn()?3:1))*150));
+function runAd(){if((S.ad&&S.ad.cool>S.t)||!pay(adCost()))return false;S.ad={end:S.t+120,cool:S.t+600};return true}
+
+const RESORTS:Record<string,{n:string;d:string;cost:number}>={
+ villas:{n:'Beach Villas',d:'Thatched villas around a pool.',cost:2e6},coral:{n:'Coral Resort',d:'A long hotel with a lagoon.',cost:12e6},
+ skyline:{n:'Sunset Hotel',d:'A tall hotel over the sea.',cost:6e7},paradise:{n:'Paradise Island',d:'The grandest stay on the coast.',cost:3e8}};
+const resortLv=(k:string)=>(S.resort&&S.resort[k])||0, resortCost=(k:string)=>RESORTS[k].cost*(resortLv(k)+1);
+const resortPays=(k:string,l=resortLv(k))=>RESORTS[k].cost*l/1200*(1+.15*beautyLevel());
+const resortIncome=()=>Object.keys(RESORTS).reduce((a,k)=>a+resortPays(k),0);
+
+const FRAN_BASE:Record<number,number>={2:5e6,3:2e7,4:8e7,5:3e8};
+const franLv=(m:number)=>(S.fran&&S.fran[m])||0, franCost=(m:number)=>FRAN_BASE[m]*(franLv(m)+1);
+const franPays=(m:number,l=franLv(m))=>FRAN_BASE[m]*l/1000;
+const franIncome=()=>Object.keys(FRAN_BASE).reduce((a,m)=>a+franPays(+m),0);
+
+const LUX:Record<string,{n:string;d:string;cost:number}>={
+ balloon:{n:'Hot air balloon',d:'Drifts over the city.',cost:1e6},heli:{n:'Private helicopter',d:'Circles the towers.',cost:5e6},
+ yacht:{n:'Luxury yacht',d:'Cruises round the island.',cost:2e7},jet:{n:'Private jet',d:'Flies high with your colours.',cost:8e7}};
+const owned=(k:string)=>!!(S.lux&&S.lux[k]);
+
+const HQ_COLORS:Record<string,string>={coral:'#e2542c',teal:'#1c6e8c',violet:'#6a45b0',green:'#0b7d47',gold:'#c98a12',black:'#1d2528'};
+const HQ_ITEMS:Record<string,{n:string;cost:number}>={flags:{n:'Company flags',cost:5e5},lights:{n:'Night lights',cost:2e6},garden:{n:'Fountain garden',cost:5e6},statue:{n:'Golden statue',cost:2e7}};
+const HQ_LOGOS=['letter','★','♛','◆'], PAINT=1e5;
+
+const SHOWS:Record<string,{n:string;d:string;cost:number;mul:number;dur:number}>={
+ fire:{n:'Fireworks night',d:'Fireworks over the city. +10% income for 2 minutes.',cost:5e5,mul:1.1,dur:120},
+ parade:{n:'Street parade',d:'Floats and balloons in town. +20% income for 3 minutes.',cost:3e6,mul:1.2,dur:180},
+ concert:{n:'Mega concert',d:'A stage with a light show. +35% income for 3 minutes.',cost:15e6,mul:1.35,dur:180}};
+const showOn=()=>S.show&&S.show.end>S.t?S.show.k:'';
+function startShow(k:string){if(showOn()||!pay(SHOWS[k].cost))return false;S.show={k,end:S.t+SHOWS[k].dur};return true}
+
+const WORKS=['Coastal highway','General hospital','Rail extension','National library','Flood barrier','Solar park','Sports complex','Harbour bridge'];
+const MARGINS:[string,number,number][]=[['Modest',.2,.9],['Standard',.5,.65],['Ambitious',1,.35]];
+/* a government project: you put up the capital, and win it back with your margin */
+function newTender(){S.tender={n:WORKS[Math.random()*WORKS.length|0],cap:nice(Math.max(1e6,netWorth()*.02)),till:S.t+120}}
+function bidTender(i:number,roll=Math.random()){const t=S.tender,m=MARGINS[i];if(!t||t.end||!m||S.cash<t.cap)return null;
+ if(roll>=m[2]){S.cash-=t.cap*.05;S.tender=null;S.nextTender=S.t+120;return'lost'}S.cash-=t.cap;S.tender={...t,end:S.t+180,back:t.cap*(1+m[1])};return'won'}
+
+const sinkValue=()=>shareValue()+Object.keys(RESORTS).reduce((a,k)=>a+RESORTS[k].cost*resortLv(k)*(resortLv(k)+1)/2,0)+
+ Object.keys(FRAN_BASE).reduce((a,m)=>a+FRAN_BASE[+m]*franLv(+m)*(franLv(+m)+1)/2,0)+Object.keys(LUX).reduce((a,k)=>a+(owned(k)?LUX[k].cost:0),0)+(S.tender&&S.tender.end?S.tender.cap:0);
+const showMul=()=>showOn()?SHOWS[showOn()].mul:1;
+const sinkNews:[string,string][]=[];
+function stepSinks(dt:number){S.mktT=(S.mktT||0)+dt;for(let i=0;i<30&&S.mktT>=5;i++){S.mktT-=5;stepMarket()}S.mktT%=5;
+ S.divT=(S.divT||0)+dt;if(S.divT>=60){const n=Math.floor(S.divT/60);S.divT%=60;const d=shareValue()*DIV*n;if(d>=1){S.cash+=d;S.earned+=d;sinkNews.push(['Dividends',String(d)])}}
+ const t=S.tender;if(t&&t.end){if(S.t>=t.end){S.cash+=t.back;S.earned+=t.back-t.cap;S.trophy=[...(S.trophy||[]),t.n].slice(-20);S.tender=null;S.nextTender=S.t+240;sinkNews.push([t.n+' finished',String(t.back)])}}
+ else if(t){if(S.t>=t.till){S.tender=null;S.nextTender=S.t+90}}else if(S.t>=(S.nextTender||0))newTender()}

@@ -17,7 +17,7 @@ interface Standing { n: string; w: number; me?: number }
 
 /* Everything that goes into the save file */
 interface State {
-  rd: Record<string, number>; rdSpent: number; mega: Record<string, number>;
+  rd: Record<string, number>; mkt: Record<string, number[]>; mktT: number; divT: number; port: Record<string, { q: number; cost: number }>; ad: { end: number; cool: number } | null; resort: Record<string, number>; fran: Record<string, number>; lux: Record<string, number>; hqs: { color?: string; logo?: string; flags?: number; lights?: number; garden?: number; statue?: number }; show: { k: string; end: number } | null; tender: { n: string; cap: number; till: number; end?: number; back?: number } | null; nextTender: number; trophy: string[]; rdSpent: number; mega: Record<string, number>;
   donated: number;
   v: number; t: number; cash: number; name: string; started: boolean; hq: number; map: number; maps: number[]; dist: string[];
   b: Record<string, Biz>;
@@ -51,7 +51,7 @@ interface Mover {
 }
 type Anim = ((t: number) => void) & { keep?: number };
 interface World {
-  mega?: any;
+  mega?: any; resorts?: any; showG?: any;
   deco?: any;
   id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;
   plots: Record<string, PlotView>; unit: Mover[]; cars: any[]; anim: Anim[];

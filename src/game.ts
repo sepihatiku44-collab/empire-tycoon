@@ -19,7 +19,7 @@ function readSave(alt){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}ca
  const f=fresh();for(const k of['veh','ships','cargo','set','auto','space'])d[k]={...f[k],...d[k]};d.space.sats={...f.space.sats,...d.space.sats};d={...f,...d};for(const id in d.b)if(!PLOT[id]||!KINDS[d.b[id].k])delete d.b[id];if(!MAPS[d.map])d.map=1;if(!Array.isArray(d.offers))d.offers=[];for(const id in d.rv)if(!PLOT[id]||d.b[id]||!KINDS[d.rv[id].k]||!BRAND[d.rv[id].r])delete d.rv[id];return d}
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
 let report=null;
-function awayPay(sec){if(S.ev){S.ev=null;S.nextEv=S.t+110}const promos=Object.values(S.b).map((b):[Biz,number]=>[b,b.promo]);for(const[b]of promos)b.promo=0;const t=Math.min(sec,14400),biz=bizIncome()*t*.25,logi=logiIncome()*t*.25;for(const[b,p]of promos)b.promo=p;
+function awayPay(sec){if(S.ad)S.ad.end=0;S.show=null;if(S.ev){S.ev=null;S.nextEv=S.t+110}const promos=Object.values(S.b).map((b):[Biz,number]=>[b,b.promo]);for(const[b]of promos)b.promo=0;const t=Math.min(sec,14400),biz=bizIncome()*t*.25,logi=logiIncome()*t*.25;for(const[b,p]of promos)b.promo=p;
  S.cash+=biz+logi;S.earned+=biz+logi;
  /* factories keep working at the same quarter rate, and shipments arrive */
  const before=S.earned;for(let i=0;i<60;i++)stepIndustry(t*.25/60);stepOrders(sec);const sold=S.earned-before;

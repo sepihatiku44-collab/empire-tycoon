@@ -244,7 +244,7 @@ const RIVALS = [['Nova Corporation', 15.2e9, 9], ['Titan Industries', 9.8e9, 14]
 const rivalWorth = (r, t) => r[1] * (1 + t * r[2] * 1e-6 * (1 + .12 * Math.sin(t / 97 + r[2])));
 const fresh = () => ({ v: 1, t: 0, cash: 25e3, name: 'My Company', started: false, hq: 0, map: 1, maps: [1], dist: ['A'], b: {},
     veh: { van: 0, box: 0, semi: 0, cont: 0, exec: 0 }, trains: 0, ships: { feeder: 0, freight: 0, mega: 0 }, cargo: { truck: 'food', train: 'food', ship: 'food' },
-    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, rd: {}, rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
+    stats: { up: 0, sold: 0 }, daily: { day: '', streak: 0 }, week: null, ach: [], hist: [], tutDone: false, stock: {}, press: {}, orders: [], autoSell: {}, autoBuy: {}, offers: [], con: null, won: 0, donated: 0, rd: {}, mkt: {}, mktT: 0, divT: 0, port: {}, ad: null, resort: {}, fran: {}, lux: {}, hqs: { color: 'coral', logo: 'letter' }, show: null, tender: null, nextTender: 0, trophy: [], rdSpent: 0, mega: {}, ev: null, nextEv: 0, auto: { on: false, keep: .25 }, space: { built: 0, sats: { com: 0, nav: 0, biz: 0 }, m: null, spent: 0 }, rv: {}, rvV: 0, rvT: 0, acq: {}, goal: 0, earned: 0, logi: 0, inv: 0, saved: Date.now(), set: { sound: true, sky: 'cycle', hi: null } });
 let S = fresh();
 /* Rival branches stand on real plots. Each one in a block takes 8% off the player's shops and offices there. */
 const LOCALS = { 1: ['Maple Street Cafe', 'Corner Books', 'Dockside Traders'], 2: ['Summit Motors', 'Ironbridge Steel', 'Redwood Supply'], 3: ['Northgate Realty', 'Halcyon Foods', 'Parkside Malls'], 4: ['Bluewater Shipping', 'Kestrel Lines', 'Vantage Freight'], 5: ['Nova Corporation', 'Titan Industries', 'Orion Holdings'] };
@@ -332,11 +332,11 @@ const mul = (k, map) => isLogi(k) ? Math.sqrt(MAPS[map].m) : MAPS[map].m;
 const priceOf = (k, map) => KINDS[k].price * mul(k, map);
 const upCost = (id, l = S.b[id].l) => l >= 5 ? Infinity : priceOf(S.b[id].k, PLOT[id].map) * UPC[l - 1] * (evOn('build') ? .75 : 1);
 const mgrCost = id => { const b = S.b[id]; return priceOf(b.k, PLOT[id].map) * INC[b.l - 1] * .5; };
-const globalMul = () => (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand'));
+const globalMul = () => (1 + HQS[S.hq].b + Math.min(10, S.veh.exec) * .02) * (1 + .03 * rdLv('brand')) * (adOn() ? 3 : 1) * showMul();
 const incAt = (k, map, l) => KINDS[k].inc * mul(k, map) * INC[l - 1];
 const incOf = id => { const b = S.b[id]; return incAt(b.k, PLOT[id].map, b.l) * (b.mgr ? 1.25 : 1) * (b.promo > S.t ? 2 : 1) * globalMul() * satMul(KINDS[b.k].cat) * evMul(KINDS[b.k].cat === 'Commercial' ? 'shop' : KINDS[b.k].cat === 'Office' ? 'office' : '') * rivalCut(id); };
 const bizIncome = () => { let s = 0; for (const id in S.b)
-    s += incOf(id); return s + subsIncome(); };
+    s += incOf(id); return s + subsIncome() + (resortIncome() + franIncome()) * globalMul(); };
 const trade = () => Math.max(...S.maps.map(m => MAPS[m].trade)) * (1 + lv('ware') * .04 + lv('yard') * .08);
 const cargoOpen = c => lv('ware') >= CARGO[c].need;
 const payOf = (u, mode) => u.load * CARGO[S.cargo[mode]].v * trade() * evMul(mode) * satMul('Logistics');
@@ -364,7 +364,7 @@ const logiAssets = () => {
 };
 const hqValue = () => HQS.slice(0, S.hq + 1).reduce((a, h) => a + h.cost, 0);
 const landValue = () => S.maps.reduce((a, m) => a + MAPS[m].cost, 0) + S.dist.reduce((a, d) => a + DIST[d].cost, 0);
-const netWorth = () => S.cash + bizValue() + logiAssets() + hqValue() + landValue() + S.space.spent + (S.rdSpent || 0) + megaValue() + Object.values(S.acq).reduce((a, c) => a + c.v, 0);
+const netWorth = () => S.cash + bizValue() + logiAssets() + hqValue() + landValue() + S.space.spent + (S.rdSpent || 0) + megaValue() + sinkValue() + Object.values(S.acq).reduce((a, c) => a + c.v, 0);
 const score = () => Math.floor((netWorth() + hqValue() + landValue() + bizValue() + logiAssets() + S.logi) / 1e3) + Object.keys(S.b).length * 50;
 const level = () => Math.max(1, 1 + Math.floor(Math.log2(Math.max(1, netWorth() / 25e3)) * 2));
 const table = () => [...RIVALS.filter(r => !S.acq[r[0]]).map((r) => ({ n: r[0], w: rivalWorth(r, S.t) })), { n: S.name, w: netWorth(), me: 1 }].sort((a, b) => b.w - a.w);
@@ -590,6 +590,7 @@ function syncUnits() {
 function tick(dt, paid) {
     S.t += dt;
     stepIndustry(dt);
+    stepSinks(dt);
     const inc = bizIncome() * dt;
     S.cash += inc;
     S.earned += inc;
@@ -641,6 +642,113 @@ const MEGA = {
 const megaStage = (k) => (S.mega && S.mega[k]) || 0;
 const megaCost = (k) => MEGA[k].base * (megaStage(k) + 1);
 const megaValue = () => Object.keys(MEGA).reduce((a, k) => a + MEGA[k].base * megaStage(k) * (megaStage(k) + 1) / 2, 0);
+/* ---------- places for spare cash: shares, adverts, resorts, franchises, luxuries, shows and tenders ---------- */
+const STOCKS = {
+    nova: { n: 'Nova Corporation', base: 5e4 }, titan: { n: 'Titan Industries', base: 2e4 }, blue: { n: 'Bluewater Shipping', base: 5e3 }, halcyon: { n: 'Halcyon Foods', base: 1e3 }, summit: { n: 'Summit Motors', base: 200 }
+};
+const SHARE_CAP = 1000, FEE = .02, DIV = .002;
+const priceNow = (k) => { const h = S.mkt && S.mkt[k]; return h ? h[h.length - 1] : STOCKS[k].base; };
+const sharesHeld = (k) => S.port && S.port[k] ? S.port[k].q : 0;
+const shareValue = () => Object.keys(STOCKS).reduce((a, k) => a + sharesHeld(k) * priceNow(k), 0);
+/* each price wanders, and is pulled gently back towards its usual level */
+function stepMarket() { const m = { ...S.mkt }; for (const k in STOCKS) {
+    const b = STOCKS[k].base, p = priceNow(k), next = Math.max(b * .5, Math.min(b * 1.8, p * (1 + (Math.random() - .5) * .09) + (b - p) * .04));
+    m[k] = [...(m[k] || [b]), Math.round(next * 100) / 100].slice(-30);
+} S.mkt = m; }
+function buyShares(k, n) { const q = Math.min(n, SHARE_CAP - sharesHeld(k), Math.floor(S.cash / (priceNow(k) * (1 + FEE)))); if (q < 1)
+    return 0; const c = q * priceNow(k) * (1 + FEE), o = S.port && S.port[k] || { q: 0, cost: 0 }; S.cash -= c; S.port = { ...S.port, [k]: { q: o.q + q, cost: o.cost + c } }; return q; }
+function sellShares(k, n) { const q = Math.min(n, sharesHeld(k)); if (q < 1)
+    return 0; const o = S.port[k], got = q * priceNow(k) * (1 - FEE); S.cash += got; S.port = { ...S.port, [k]: { q: o.q - q, cost: o.cost * (o.q - q) / o.q } }; return q; }
+const adOn = () => !!S.ad && S.ad.end > S.t, adCost = () => Math.round(Math.max(5e4, (bizIncome() / (adOn() ? 3 : 1)) * 150));
+function runAd() { if ((S.ad && S.ad.cool > S.t) || !pay(adCost()))
+    return false; S.ad = { end: S.t + 120, cool: S.t + 600 }; return true; }
+const RESORTS = {
+    villas: { n: 'Beach Villas', d: 'Thatched villas around a pool.', cost: 2e6 }, coral: { n: 'Coral Resort', d: 'A long hotel with a lagoon.', cost: 12e6 },
+    skyline: { n: 'Sunset Hotel', d: 'A tall hotel over the sea.', cost: 6e7 }, paradise: { n: 'Paradise Island', d: 'The grandest stay on the coast.', cost: 3e8 }
+};
+const resortLv = (k) => (S.resort && S.resort[k]) || 0, resortCost = (k) => RESORTS[k].cost * (resortLv(k) + 1);
+const resortPays = (k, l = resortLv(k)) => RESORTS[k].cost * l / 1200 * (1 + .15 * beautyLevel());
+const resortIncome = () => Object.keys(RESORTS).reduce((a, k) => a + resortPays(k), 0);
+const FRAN_BASE = { 2: 5e6, 3: 2e7, 4: 8e7, 5: 3e8 };
+const franLv = (m) => (S.fran && S.fran[m]) || 0, franCost = (m) => FRAN_BASE[m] * (franLv(m) + 1);
+const franPays = (m, l = franLv(m)) => FRAN_BASE[m] * l / 1000;
+const franIncome = () => Object.keys(FRAN_BASE).reduce((a, m) => a + franPays(+m), 0);
+const LUX = {
+    balloon: { n: 'Hot air balloon', d: 'Drifts over the city.', cost: 1e6 }, heli: { n: 'Private helicopter', d: 'Circles the towers.', cost: 5e6 },
+    yacht: { n: 'Luxury yacht', d: 'Cruises round the island.', cost: 2e7 }, jet: { n: 'Private jet', d: 'Flies high with your colours.', cost: 8e7 }
+};
+const owned = (k) => !!(S.lux && S.lux[k]);
+const HQ_COLORS = { coral: '#e2542c', teal: '#1c6e8c', violet: '#6a45b0', green: '#0b7d47', gold: '#c98a12', black: '#1d2528' };
+const HQ_ITEMS = { flags: { n: 'Company flags', cost: 5e5 }, lights: { n: 'Night lights', cost: 2e6 }, garden: { n: 'Fountain garden', cost: 5e6 }, statue: { n: 'Golden statue', cost: 2e7 } };
+const HQ_LOGOS = ['letter', '★', '♛', '◆'], PAINT = 1e5;
+const SHOWS = {
+    fire: { n: 'Fireworks night', d: 'Fireworks over the city. +10% income for 2 minutes.', cost: 5e5, mul: 1.1, dur: 120 },
+    parade: { n: 'Street parade', d: 'Floats and balloons in town. +20% income for 3 minutes.', cost: 3e6, mul: 1.2, dur: 180 },
+    concert: { n: 'Mega concert', d: 'A stage with a light show. +35% income for 3 minutes.', cost: 15e6, mul: 1.35, dur: 180 }
+};
+const showOn = () => S.show && S.show.end > S.t ? S.show.k : '';
+function startShow(k) { if (showOn() || !pay(SHOWS[k].cost))
+    return false; S.show = { k, end: S.t + SHOWS[k].dur }; return true; }
+const WORKS = ['Coastal highway', 'General hospital', 'Rail extension', 'National library', 'Flood barrier', 'Solar park', 'Sports complex', 'Harbour bridge'];
+const MARGINS = [['Modest', .2, .9], ['Standard', .5, .65], ['Ambitious', 1, .35]];
+/* a government project: you put up the capital, and win it back with your margin */
+function newTender() { S.tender = { n: WORKS[Math.random() * WORKS.length | 0], cap: nice(Math.max(1e6, netWorth() * .02)), till: S.t + 120 }; }
+function bidTender(i, roll = Math.random()) {
+    const t = S.tender, m = MARGINS[i];
+    if (!t || t.end || !m || S.cash < t.cap)
+        return null;
+    if (roll >= m[2]) {
+        S.cash -= t.cap * .05;
+        S.tender = null;
+        S.nextTender = S.t + 120;
+        return 'lost';
+    }
+    S.cash -= t.cap;
+    S.tender = { ...t, end: S.t + 180, back: t.cap * (1 + m[1]) };
+    return 'won';
+}
+const sinkValue = () => shareValue() + Object.keys(RESORTS).reduce((a, k) => a + RESORTS[k].cost * resortLv(k) * (resortLv(k) + 1) / 2, 0) +
+    Object.keys(FRAN_BASE).reduce((a, m) => a + FRAN_BASE[+m] * franLv(+m) * (franLv(+m) + 1) / 2, 0) + Object.keys(LUX).reduce((a, k) => a + (owned(k) ? LUX[k].cost : 0), 0) + (S.tender && S.tender.end ? S.tender.cap : 0);
+const showMul = () => showOn() ? SHOWS[showOn()].mul : 1;
+const sinkNews = [];
+function stepSinks(dt) {
+    S.mktT = (S.mktT || 0) + dt;
+    for (let i = 0; i < 30 && S.mktT >= 5; i++) {
+        S.mktT -= 5;
+        stepMarket();
+    }
+    S.mktT %= 5;
+    S.divT = (S.divT || 0) + dt;
+    if (S.divT >= 60) {
+        const n = Math.floor(S.divT / 60);
+        S.divT %= 60;
+        const d = shareValue() * DIV * n;
+        if (d >= 1) {
+            S.cash += d;
+            S.earned += d;
+            sinkNews.push(['Dividends', String(d)]);
+        }
+    }
+    const t = S.tender;
+    if (t && t.end) {
+        if (S.t >= t.end) {
+            S.cash += t.back;
+            S.earned += t.back - t.cap;
+            S.trophy = [...(S.trophy || []), t.n].slice(-20);
+            S.tender = null;
+            S.nextTender = S.t + 240;
+            sinkNews.push([t.n + ' finished', String(t.back)]);
+        }
+    }
+    else if (t) {
+        if (S.t >= t.till) {
+            S.tender = null;
+            S.nextTender = S.t + 90;
+        }
+    }
+    else if (S.t >= (S.nextTender || 0))
+        newTender();
+}
 </script>
 <script>
 /* ---------- INDUSTRY AND TRADE: raw materials, factories, city markets and shipments ---------- */
@@ -2242,10 +2350,13 @@ function loadMap(id) {
     buildPad();
     beautify();
     megaBuild();
+    resortBuild();
     for (const p of PLOTS[id])
         w.plots[p.id] = { p, o: null };
     w.curtain = {};
     refreshAll();
+    luxBuild();
+    showBuild();
     // ambient sailboats and ferry
     for (let i = 0; i < (id === 5 ? 1 : 3); i++) {
         const q = new Geo;
@@ -2295,6 +2406,7 @@ function buildPlot(id, pop) {
         const bk = new Geo;
         bk.box(0, 0, 14.95, 9.6, 3.4, .4, '#16343c');
         o.add(s, bk.mesh());
+        hqDeco(o);
         if (S.hq === 4) {
             for (let i = 0; i < 3; i++) {
                 const q = new Geo;
@@ -2362,7 +2474,7 @@ function buildPlot(id, pop) {
     e.box = new THREE.Box3(new THREE.Vector3(p.x - sz / 2, 0, p.z - sz / 2), new THREE.Vector3(p.x + sz / 2, Math.max(1, e.top), p.z + sz / 2));
     R.shadowMap.needsUpdate = true;
 }
-function nameTex() { signs.delete('hqname'); const c = document.createElement('canvas'); c.width = 512; c.height = 148; const x = c.getContext('2d'); x.fillStyle = '#e2542c'; x.fillRect(0, 0, 512, 148); x.fillStyle = '#fff'; x.beginPath(); x.arc(74, 74, 46, 0, 7); x.fill(); x.fillStyle = '#e2542c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 58px Lexend,sans-serif'; x.fillText((S.name[0] || 'E').toUpperCase(), 74, 78); x.fillStyle = '#fff'; x.textAlign = 'left'; let s = 60; do
+function nameTex() { signs.delete('hqname'); const c = document.createElement('canvas'); c.width = 512; c.height = 148; const x = c.getContext('2d'); const bg = HQ_COLORS[S.hqs.color] || HQ_COLORS.coral; x.fillStyle = bg; x.fillRect(0, 0, 512, 148); x.fillStyle = '#fff'; x.beginPath(); x.arc(74, 74, 46, 0, 7); x.fill(); x.fillStyle = bg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 58px Lexend,sans-serif'; x.fillText(S.hqs.logo && S.hqs.logo !== 'letter' ? S.hqs.logo : (S.name[0] || 'E').toUpperCase(), 74, 78); x.fillStyle = '#fff'; x.textAlign = 'left'; let s = 60; do
     x.font = `800 ${s}px Lexend,sans-serif`;
 while (x.measureText(S.name).width > 345 && --s > 16); x.fillText(S.name, 140, 78); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function refreshAll() { W.anim = W.anim.filter(f => f.keep); for (const id in W.plots)
@@ -2742,7 +2854,7 @@ function animate(dt) {
 }
 /* camera */
 const C = { x: 0, z: 0, d: 120, yaw: .62, pit: .86, tx: 0, tz: 0, td: 120, tyaw: .62, tpit: .86 }, LIM = { min: 34, max: 330 };
-function camLimits() { C.tx = Math.max(W.id === 1 && megaValue() ? -W.hw - 110 : -W.hw - 10, Math.min(W.hw + 10, C.tx)); C.tz = Math.max(W.id === 5 ? PADZ - 10 : -W.hd - 10, Math.min(W.hd + 44, C.tz)); C.td = Math.max(LIM.min, Math.min(LIM.max, C.td)); C.tpit = Math.max(.5, Math.min(1.3, C.tpit)); }
+function camLimits() { C.tx = Math.max(W.id === 1 && megaValue() ? -W.hw - 110 : -W.hw - 10, Math.min(W.hw + 10, C.tx)); C.tz = Math.max(W.id === 5 ? PADZ - 10 : W.id === 1 && resortIncome() ? -W.hd - 110 : -W.hd - 10, Math.min(W.hd + 44, C.tz)); C.td = Math.max(LIM.min, Math.min(LIM.max, C.td)); C.tpit = Math.max(.5, Math.min(1.3, C.tpit)); }
 function goTo(x, z, d) { C.tx = x; C.tz = z; if (d)
     C.td = d; camLimits(); }
 let insetY = 0, insetT = 0, insetX = 0, insetXT = 0; // keep the focus clear of an open panel
@@ -2967,6 +3079,168 @@ const MEGA_MODEL = {
         }
     }
 };
+/* ---------- what spare cash has bought, drawn on the map ---------- */
+const resortSpot = (k) => ({ x: (Object.keys(RESORTS).indexOf(k) - 1.5) * 88, z: -W.hd - 90 });
+function resortBuild() {
+    if (W.resorts)
+        free(W.resorts);
+    W.resorts = null;
+    if (W.id !== 1 || !resortIncome())
+        return;
+    const g = new Geo, T = THEME[1];
+    for (const k in RESORTS) {
+        const l = resortLv(k);
+        if (!l)
+            continue;
+        const { x, z } = resortSpot(k), i = Object.keys(RESORTS).indexOf(k);
+        g.cyl(x, -4, z, 38, 35, 3.45, T.s, { n: 24 }).cyl(x, -.6, z, 30, 30, .65, T.g, { n: 24 });
+        g.box(x, -.5, (z + 30 - W.hd - 20) / 2, 6, .6, -W.hd - 20 - z - 30 + 6, '#a9774c', { bot: 1 });
+        g.cyl(x, .05, z + 13, 9, 9, .15, '#d9d3c6', { n: 20 }).cyl(x, .2, z + 13, 7.5, 7.5, .05, '#38b6c9', { n: 20 });
+        for (let j = 0; j < 10; j++) {
+            const a = j / 10 * 6.283 + .2;
+            if (Math.sin(a) < .9)
+                g.add('palm', x + Math.cos(a) * 27, 0, z + Math.sin(a) * 27, a, 1.1);
+        }
+        if (i === 0) {
+            for (let j = 0; j < l * 2 + 1; j++) {
+                const a = 3.5 + j * 2.4 / (l * 2), px = x + Math.cos(a) * 18, pz = z + Math.sin(a) * 14;
+                g.box(px, 0, pz, 6, 3, 5, '#f3e6c8').cyl(px, 3, pz, 5, .3, 3.4, '#a9774c', { n: 8 });
+            }
+        }
+        else {
+            const h = [0, 7, 15, 22][i] + l * 4, w = i === 1 ? 30 : i === 2 ? 13 : 18, c = ['', '#fbf3e4', '#f4a98b', '#eef3f4'][i];
+            g.box(x, 0, z - 8, w, h, 10, c).win(x, .6, z - 8, w, h - 1, 10, Math.round(w / 3), Math.round(h / 3), 3).box(x, h, z - 8, w + 1, .7, 11, '#1c6e8c');
+            if (l > 1)
+                for (const s of [-1, 1])
+                    g.box(x + s * (w / 2 + 4), 0, z - 6, 7, h * .55, 8, c).box(x + s * (w / 2 + 4), h * .55, z - 6, 7.6, .6, 8.6, '#e2542c');
+            if (l > 2)
+                g.ball(x, h + 3, z - 8, 2.6, '#ffd76a', { n: 10 });
+        }
+        for (let j = 0; j < 4; j++)
+            g.cyl(x - 9 + j * 6, .2, z + 22, .1, .1, 2.4, '#fff', { n: 5 }).cyl(x - 9 + j * 6, 2.6, z + 22, 2, 0, 1, ['#e2542c', '#f2b632', '#2aa6a0', '#d9447a'][j], { n: 8 });
+    }
+    W.resorts = g.mesh();
+    W.g.add(W.resorts);
+    R.shadowMap.needsUpdate = true;
+}
+/* luxuries fly and sail around whichever island you are on */
+let luxMade = [];
+function luxBuild() {
+    for (const m of luxMade)
+        if (m.w === W)
+            free(m.o);
+    luxMade = [];
+    const col = HQ_COLORS[S.hqs.color] || HQ_COLORS.coral;
+    W.anim = W.anim.filter(f => !f.lux);
+    const add = (k, draw, move) => { if (!owned(k))
+        return; const g = new Geo; draw(g); const o = g.mesh(false, false); W.g.add(o); luxMade.push({ o, w: W }); const f = (t) => move(t, o); f.keep = 1; f.lux = 1; f(elapsed); W.anim.push(f); };
+    const orbit = (o, a, rx, rz, y) => { o.position.set(Math.cos(a) * rx, y, Math.sin(a) * rz); o.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz); };
+    add('balloon', g => { g.dome(0, 7.5, 0, 5.2, 5.2, col, { n: 12, s: 4 }).cyl(0, 4.5, 0, 4, 5.2, 3, '#f2b632', { n: 12 }).cyl(0, 1.4, 0, 1.1, 4, 3.1, col, { n: 12 }).box(0, -1.4, 0, 2, 1.6, 2, '#8a5a3a'); for (const s of [-.8, .8])
+        g.box(s, 0, s, .12, 1.6, .12, '#3a4448'); }, (t, o) => { o.position.set(Math.cos(t * .04) * W.hw * .6, 34 + Math.sin(t * .5) * 1.5, Math.sin(t * .04) * W.hd * .6); });
+    let rotor = 0;
+    add('heli', g => { g.box(0, 0, 0, 2.6, 2.4, 5, col).box(0, .4, 2.9, 2.2, 1.6, 1, '#8fd0e6').box(0, 1, -4.6, .7, .7, 4.4, col).box(0, 1, -6.8, .2, 2.2, .6, '#f7f7f3').box(0, 2.5, 0, 11, .12, .5, '#2b3236').box(0, 2.5, 0, .5, .12, 11, '#2b3236'); for (const s of [-1.3, 1.3])
+        g.box(s, -.8, 0, .2, .2, 4.6, '#3a4448'); }, (t, o) => orbit(o, t * .22, W.hw * .55, W.hd * .55, 24));
+    add('yacht', g => { g.ext([[-3, 0], [3, 0], [3.6, 2.4], [-3.6, 2.4]], 0, 18, '#f7f7f3').box(0, 2.4, -1, 5, 2, 11, '#fbfbf8').win(0, 2.7, -1, 5, 1.3, 11, 7, 1, 3).box(0, 4.4, -2, 3.6, 1.6, 6, col).box(0, 6, -2, .3, 3, .3, '#9aa5a6'); g.tri([-3.6, 2.4, 9], [0, 2.4, 14], [3.6, 2.4, 9], '#f7f7f3').quad([3, 0, 9], [3.6, 2.4, 9], [0, 2.4, 14], [0, 0, 12.6], '#e6e9ea').quad([0, 0, 12.6], [0, 2.4, 14], [-3.6, 2.4, 9], [-3, 0, 9], '#e6e9ea'); }, (t, o) => { orbit(o, t * .035 + 2, W.hw + 84, W.hd + 78, -1.2); });
+    add('jet', g => { g.box(0, 0, 0, 2, 2, 14, '#f7f7f3').box(0, .2, 7.6, 1.5, 1.4, 1.4, '#8fd0e6').box(0, .6, 0, 17, .3, 3, col).box(0, 1, -6, 7, .25, 1.8, col).box(0, 1.8, -6.4, .3, 3.4, 2, col); }, (t, o) => orbit(o, -t * .14, W.hw + 30, W.hd + 30, 62));
+}
+/* extras around the headquarters */
+function hqDeco(o) {
+    const h = S.hqs, col = HQ_COLORS[h.color] || HQ_COLORS.coral, g = new Geo;
+    if (h.flags) {
+        for (const x of [-14, -10, 10, 14]) {
+            g.cyl(x, 0, 14, .14, .1, 8, '#dfe5e6', { n: 5 }).box(x + 1.2, 6, 14, 2.3, 1.6, .1, col, { bot: 1 });
+        }
+    }
+    if (h.lights) {
+        for (let i = 0; i <= 8; i++) {
+            const q = -14 + i * 3.5;
+            for (const s of [-14.6, 14.6])
+                g.cyl(q, 0, s, .12, .12, 1.6, '#3a4448', { n: 5 }).ball(q, 1.9, s, .35, col, { n: 6 }).box(q, 1.6, s, .45, .45, .45, '#fff6dc', { m: 'light' });
+        }
+    }
+    if (h.garden) {
+        for (const x of [-11, 11])
+            g.cyl(x, 0, 9, 2.4, 2.4, .5, '#d9d3c6', { n: 14 }).cyl(x, .5, 9, 2, 2, .1, '#8fd0e6', { n: 14 }).cyl(x, .5, 9, .25, .15, 2.6, '#efe7d8', { n: 6 }).ball(x, 3.4, 9, .55, '#cfeaf2', { n: 8 });
+    }
+    if (h.statue)
+        g.box(-12, 0, -12, 3, 1.4, 3, '#d9d3c6').cyl(-12, 1.4, -12, .9, .5, 3.4, '#f2c14e', { n: 8 }).ball(-12, 5.6, -12, .8, '#ffd76a', { n: 8 }).box(-12, 3.8, -12, 3.4, .35, .35, '#f2c14e');
+    const m = g.mesh();
+    o.add(m);
+}
+/* a show in town: it lives until its time is up */
+let showPts = null;
+function showBuild() {
+    if (W.showG) {
+        free(W.showG);
+        W.showG = null;
+    }
+    W.anim = W.anim.filter(f => !f.show);
+    const k = showOn();
+    if (!k || W.id !== 1)
+        return;
+    const hq = PLOTS[1].find(p => p.zone === 'H'), root = W.showG = new THREE.Group;
+    W.g.add(root);
+    const run = (f) => { const a = f; a.keep = 1; a.show = 1; a(elapsed); W.anim.push(a); };
+    const colors = ['#ff5a4a', '#ffd23d', '#4ee08a', '#5ab4ff', '#e070ff', '#ffffff'];
+    /* bursts of sparks: eight points clouds, each replayed in turn */
+    const bursts = (n, spread, high) => {
+        for (let b = 0; b < n; b++) {
+            const p = new Float32Array(90 * 3), dir = [];
+            for (let i = 0; i < 90; i++) {
+                const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - u * u);
+                dir.push([r * Math.cos(a), u, r * Math.sin(a)]);
+            }
+            const geo = new THREE.BufferGeometry;
+            geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+            const mat = new THREE.PointsMaterial({ color: colors[b % colors.length], size: 1.7, transparent: true, depthWrite: false, fog: false, toneMapped: false }), pts = new THREE.Points(geo, mat);
+            pts.frustumCulled = false;
+            root.add(pts);
+            let last = -1, cx = 0, cy = 0, cz = 0;
+            run(t => { const u = (t * .45 + b / n) % 1, round = Math.floor(t * .45 + b / n); if (round !== last) {
+                last = round;
+                cx = hq.x + (Math.random() - .5) * spread;
+                cz = hq.z + (Math.random() - .5) * spread;
+                cy = high + Math.random() * 16;
+            } const rad = 18 * (1 - (1 - u) ** 3); dir.forEach((d, i) => { p[i * 3] = cx + d[0] * rad; p[i * 3 + 1] = cy + d[1] * rad - u * u * 7; p[i * 3 + 2] = cz + d[2] * rad; }); geo.attributes.position.needsUpdate = true; mat.opacity = 1 - u * u; });
+        }
+    };
+    if (k === 'fire')
+        bursts(8, 110, 30);
+    if (k === 'parade') {
+        const lane = hq.z + 20;
+        for (let i = 0; i < 6; i++) {
+            const g = new Geo, c = colors[i % 5];
+            g.box(0, .4, 0, 4, 1.4, 6, c).box(0, 0, 0, 3.4, .5, 5.4, '#2b3236').cyl(0, 1.8, 0, 1.4, .9, 1.6, '#fff', { n: 10 }).ball(0, 4.4, 0, 1.2, colors[(i + 2) % 5], { n: 8 }).cyl(0, 3.4, 0, .08, .08, 1, '#999', { n: 5 });
+            for (const s of [-1.4, 1.4])
+                g.ball(s, 6 + Math.abs(s) * .3, 1.6, .9, colors[(i + 3) % 5], { n: 8 }).box(s, 1.8, 1.6, .07, 4.2, .07, '#aaa');
+            const o = g.mesh(false, false);
+            root.add(o);
+            run(t => { const x = ((t * 5 + i * 13) % 78) - 39; o.position.set(hq.x + x, .1, lane); o.rotation.y = Math.PI / 2; });
+        }
+        bursts(3, 50, 22);
+    }
+    if (k === 'concert') {
+        const g = new Geo;
+        g.box(0, 0, 0, 22, 1.2, 9, '#2b3236').box(0, 1.2, -4, 22, 9, .6, '#3a2a5a').box(0, 3, -3.6, 12, 5, .2, '#8fd0e6', { m: 'light' });
+        for (const x of [-10.6, 10.6])
+            g.box(x, 1.2, 3.6, .6, 10, .6, '#9aa5a6').box(x, 1.2, 1, 2, 4, 2, '#111418');
+        g.box(0, 11, 3.6, 22, .5, .5, '#9aa5a6');
+        for (let i = 0; i < 60; i++)
+            g.cyl(-9 + (i % 12) * 1.6, 0, 7 + Math.floor(i / 12) * 1.4, .35, .25, 1.3, colors[i % 6], { n: 5 }).ball(-9 + (i % 12) * 1.6, 1.6, 7 + Math.floor(i / 12) * 1.4, .32, '#e8b98a', { n: 5 });
+        const o = g.mesh(false, false);
+        o.position.set(hq.x, .3, hq.z + 22);
+        root.add(o);
+        for (let i = 0; i < 5; i++) {
+            const geo = new THREE.ConeGeometry(3.4, 34, 12, 1, true);
+            geo.translate(0, -17, 0);
+            geo.rotateX(Math.PI);
+            const beam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i], transparent: true, opacity: .2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
+            beam.position.set(hq.x - 10 + i * 5, 10, hq.z + 22);
+            root.add(beam);
+            run(t => { beam.rotation.z = Math.sin(t * 1.6 + i) * .5; beam.rotation.x = Math.cos(t * 1.1 + i * 2) * .35; });
+        }
+    }
+}
 </script>
 <script>
 /* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
@@ -3344,6 +3618,9 @@ function readSave(alt) {
 /* time away pays a quarter of normal income, up to 4 hours, with no event or promotion running */
 let report = null;
 function awayPay(sec) {
+    if (S.ad)
+        S.ad.end = 0;
+    S.show = null;
     if (S.ev) {
         S.ev = null;
         S.nextEv = S.t + 110;
@@ -4671,6 +4948,120 @@ Object.assign(ACT, {
         return; spend(S.cash >= c, c, () => { S.cash -= c; S.mega = { ...S.mega, [k]: megaStage(k) + 1 }; sfx.big(); megaBuild(); toast(megaStage(k) === 5 ? `${MEGA[k].n} is complete!` : `${MEGA[k].n}: stage ${megaStage(k)} built`, 'good'); }); hud(); },
     seemega: k => { sfx.tap(); if (S.map !== 1)
         sail(1); close(); const p = megaSpot(k); goTo(p.x, p.z, k === 'tower' ? 230 : 150); }
+});
+</script>
+<script>
+/* ---------- SINKS: screens for the places spare cash can go ---------- */
+const tabbar = (list, tab) => `<div class="tabs">${list.map(x => `<button data-a="pick|${x}" aria-pressed="${x === tab}">${x}</button>`).join('')}</div>`;
+const card = (title, side, text, act) => `<div class="good"><div class="top"><h3>${title}</h3><b class="num">${side}</b></div><p>${text}</p>${act}</div>`;
+const spark = (h) => { if (!h || h.length < 2)
+    return ''; const lo = Math.min(...h), hi = Math.max(...h), r = hi - lo || 1; return `<svg viewBox="0 0 300 40" preserveAspectRatio="none" style="width:100%;height:36px" aria-hidden="true"><polyline points="${h.map((v, i) => `${(i / (h.length - 1) * 300).toFixed(1)},${(37 - (v - lo) / r * 34).toFixed(1)}`).join(' ')}" fill="none" stroke="${h[h.length - 1] >= h[0] ? '#0b7d47' : '#d1431b'}" stroke-width="2"/></svg>`; };
+const pl = (k) => { const q = sharesHeld(k); if (!q)
+    return 'You own none'; const d = q * priceNow(k) * (1 - FEE) - S.port[k].cost; return `You own ${q} · ${d >= 0 ? 'up' : 'down'} ${fmt(Math.abs(d))}`; };
+Object.assign(LIVE, { price: k => fmt(priceNow(k), priceNow(k) < 1e3), mine: k => pl(k), stocks: () => fmt(shareValue()), adleft: () => adOn() ? clock(S.ad.end - S.t) : '', adwait: () => S.ad && S.ad.cool > S.t ? clock(S.ad.cool - S.t) : '', showleft: () => showOn() ? clock(S.show.end - S.t) : '', tleft: () => S.tender ? clock((S.tender.end || S.tender.till) - S.t) : '' });
+Object.assign(V, {
+    invest() {
+        const tab = ui.k || (ui.k = 'Shares');
+        let h = tabbar(['Shares', 'Tenders'], tab);
+        if (tab === 'Shares')
+            h += `<div class="st" style="margin-top:0"><div>Your shares${live('stocks')}</div><div>Dividends<b>${DIV * 100}% a minute</b></div></div>` + Object.keys(STOCKS).map(k => `<div class="good"><div class="top"><h3>${STOCKS[k].n}</h3>${live('price', k)}</div>${spark(S.mkt[k])}<p>${live('mine', k)}</p><div class="chips"><button data-a="shares|${k}|10">Buy 10</button><button data-a="shares|${k}|100">Buy 100</button>${sharesHeld(k) ? `<button data-a="shares|${k}|-100">Sell 100</button><button data-a="shares|${k}|-${SHARE_CAP}">Sell all</button>` : ''}</div></div>`).join('') + `<p class="note">Game money only. ${FEE * 100}% fee each way, up to ${SHARE_CAP} shares per company.</p>`;
+        else {
+            const t = S.tender;
+            h += !t ? '<div class="good empty">No tender right now. A new one is on its way.</div>' : t.end ? card(t.n, fmt(t.back), `You won. Work finishes in ${live('tleft')} and pays you back with your margin.`, '') : card(t.n, fmt(t.cap), `Capital needed. Offer closes in ${live('tleft')}. A lost bid costs 5%.`, MARGINS.map(([n, m, p], i) => btn('bid|' + i, `${n} +${m * 100}%, ${p * 100}% chance`, null, S.cash < t.cap ? 'off' : 'alt')).join(''));
+            h += `<h3 class="sec">Completed works</h3>` + (S.trophy.length ? S.trophy.map(n => `<div class="row"><span class="n">🏆</span><span>${n}</span></div>`).join('') : '<p class="note">Your trophies appear here.</p>');
+        }
+        return { t: 'Investments', s: 'Shares and government work', h };
+    },
+    grow() {
+        const tab = ui.k || (ui.k = 'Resorts');
+        let h = tabbar(['Resorts', 'Franchise', 'Adverts'], tab);
+        if (tab === 'Resorts')
+            h += Object.keys(RESORTS).map(k => { const d = RESORTS[k], l = resortLv(k); return card(d.n, l ? fmt(resortPays(k)) + '/s' : '', `${d.d} Level ${l} of 3.${l < 3 ? ` Next level pays ${fmt(resortPays(k, l + 1))}/s.` : ''}`, (l < 3 ? btn('resort|' + k, l ? 'Upgrade' : 'Build', resortCost(k)) : '') + (l ? `<button class="b alt" data-a="seeresort|${k}">View</button>` : '')); }).join('') + '<p class="note">City Foundation beautification adds 15% per step to resort income.</p>';
+        else if (tab === 'Franchise')
+            h += Object.keys(FRAN_BASE).map(Number).map(m => { const l = franLv(m); return card(MAPS[m].n, l ? fmt(franPays(m)) + '/s' : '', S.maps.includes(m) ? `${l} of 5 branches.` : 'Unlock this island to open branches.', S.maps.includes(m) && l < 5 ? btn('fran|' + m, 'Open a branch', franCost(m)) : ''); }).join('');
+        else
+            h += card('City-wide campaign', '3× income', 'All business income is tripled for 2 minutes. 10 minutes between campaigns.', adOn() ? `<p>Running: ${live('adleft')} left</p>` : S.ad && S.ad.cool > S.t ? `<p>Ready again in ${live('adwait')}</p>` : btn('advert', 'Run adverts', adCost()));
+        return { t: 'Expand', s: 'Resorts, branches and adverts', h };
+    },
+    life() {
+        const tab = ui.k || (ui.k = 'Luxury');
+        let h = tabbar(['Luxury', 'HQ style', 'Events'], tab);
+        if (tab === 'Luxury')
+            h += Object.keys(LUX).map(k => card(LUX[k].n, owned(k) ? '✓' : '', LUX[k].d, owned(k) ? '' : btn('lux|' + k, 'Buy', LUX[k].cost))).join('');
+        else if (tab === 'HQ style')
+            h += `<h3 class="sec" style="margin-top:0">Colour · ${fmt(PAINT)}</h3><div class="chips">${Object.keys(HQ_COLORS).map(c => `<button data-a="style|color|${c}" aria-pressed="${S.hqs.color === c}"><i style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${HQ_COLORS[c]};margin-right:6px;vertical-align:-2px"></i>${c}</button>`).join('')}</div><h3 class="sec">Logo · ${fmt(PAINT)}</h3><div class="chips">${HQ_LOGOS.map(l => `<button data-a="style|logo|${l}" aria-pressed="${S.hqs.logo === l}">${l === 'letter' ? 'Initial' : l}</button>`).join('')}</div><h3 class="sec">Around the building</h3>` + Object.keys(HQ_ITEMS).map(k => card(HQ_ITEMS[k].n, S.hqs[k] ? '✓' : '', '', S.hqs[k] ? '' : btn('hqitem|' + k, 'Add', HQ_ITEMS[k].cost))).join('') + '<p><button class="b alt" data-a="jump|hq">Visit HQ</button></p>';
+        else
+            h += Object.keys(SHOWS).map(k => { const d = SHOWS[k], on = showOn() === k; return card(d.n, on ? live('showleft') : '', d.d, on ? '<p>Happening now</p>' : showOn() ? '' : btn('show|' + k, 'Start', d.cost)); }).join('');
+        return { t: 'Lifestyle', s: 'Enjoy your fortune', h };
+    }
+});
+const buyIt = (cost, ok, done) => { const can = ok(); spend(can, cost, () => { done(); sfx.up(); }); hud(); };
+Object.assign(ACT, {
+    shares: (k, n) => { const q = +n > 0 ? buyShares(k, +n) : sellShares(k, -n); if (q) {
+        sfx.coin();
+        toast(`${+n > 0 ? 'Bought' : 'Sold'} ${q} shares`, 'good');
+        save();
+    }
+    else {
+        sfx.no();
+        toast(+n > 0 ? (sharesHeld(k) >= SHARE_CAP ? 'You own the most allowed' : 'Not enough cash for one share') : 'You own no shares', 'bad');
+    } render(); hud(); },
+    bid: i => { if (S.tender && S.cash < S.tender.cap)
+        return spend(false, S.tender.cap, () => { }); const r = bidTender(+i); if (!r)
+        return; if (r === 'won') {
+        sfx.big();
+        toast('Your bid won', 'good');
+    }
+    else {
+        sfx.no();
+        toast('Another company won this one', 'bad');
+    } save(); render(); hud(); },
+    resort: k => { const c = resortCost(k); if (resortLv(k) >= 3)
+        return; buyIt(c, () => pay(c), () => { S.resort = { ...S.resort, [k]: resortLv(k) + 1 }; resortBuild(); toast(`${RESORTS[k].n}: level ${resortLv(k)}`, 'good'); }); },
+    seeresort: k => { sfx.tap(); if (S.map !== 1)
+        sail(1); close(); const p = resortSpot(k); goTo(p.x, p.z, 150); },
+    fran: m => { const c = franCost(+m); if (franLv(+m) >= 5 || !S.maps.includes(+m))
+        return; buyIt(c, () => pay(c), () => { S.fran = { ...S.fran, [m]: franLv(+m) + 1 }; toast(`New branch in ${MAPS[+m].n}`, 'good'); }); },
+    advert: () => { const c = adCost(); buyIt(c, runAd, () => toast('Adverts are running: 3× income', 'good')); },
+    lux: k => { if (owned(k))
+        return; const c = LUX[k].cost; buyIt(c, () => pay(c), () => { S.lux = { ...S.lux, [k]: 1 }; luxBuild(); toast(`${LUX[k].n} is yours`, 'good'); }); },
+    style: (k, v) => { if (S.hqs[k] === v)
+        return; buyIt(PAINT, () => pay(PAINT), () => { S.hqs = { ...S.hqs, [k]: v }; refreshHQ(); luxBuild(); }); },
+    hqitem: k => { if (S.hqs[k])
+        return; const c = HQ_ITEMS[k].cost; buyIt(c, () => pay(c), () => { S.hqs = { ...S.hqs, [k]: 1 }; refreshHQ(); toast(`${HQ_ITEMS[k].n} added`, 'good'); }); },
+    show: k => { const c = SHOWS[k].cost; if (showOn())
+        return; const can = startShow(k); spend(can, c, () => { sfx.big(); if (S.map !== 1)
+        sail(1); showBuild(); close(); const p = PLOTS[1].find(p => p.zone === 'H'); goTo(p.x, p.z + 14, k === 'fire' ? 250 : 140); toast(SHOWS[k].n + ' has started', 'good'); }); hud(); }
+});
+const refreshHQ = () => { if (S.map === 1)
+    buildPlot(PLOTS[1].find(p => p.zone === 'H').id); };
+const menuSinks = V.menu;
+V.menu = () => {
+    const r = menuSinks(), row = (v, icon, name, hint) => `<button data-a="go|${v}"><svg class="i"><use href="#${icon}"/></svg><span>${name}<small>${hint}</small></span></button>`;
+    r.h = r.h.replace('<div class="menu">', '<div class="menu">' + row('invest', 'cup', 'Investments', 'Shares and government tenders') + row('grow', 'hq', 'Expand', 'Resorts, franchises and adverts') + row('life', 'gift', 'Lifestyle', 'Luxuries, HQ style and events'));
+    return r;
+};
+/* keep the screens and the city in step with timers that run out */
+let shown = '', sinkWait = 0;
+HOOKS.push(dt => {
+    while (sinkNews.length) {
+        const [what, v] = sinkNews.shift();
+        toast(`${what}: +${fmt(+v)}`, 'good');
+    }
+    sinkWait += dt;
+    if (sinkWait < 1)
+        return;
+    sinkWait = 0;
+    if (W.showG && !showOn())
+        showBuild();
+    else if (!W.showG && showOn() && W.id === 1)
+        showBuild();
+    const state = [adOn(), S.ad && S.ad.cool > S.t, showOn(), S.tender && S.tender.n + !!S.tender.end, S.trophy.length].join();
+    if (state !== shown) {
+        shown = state;
+        if (ui && ['invest', 'grow', 'life'].includes(ui.v))
+            render();
+    }
 });
 </script>
 </body></html>

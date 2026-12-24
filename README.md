@@ -68,6 +68,12 @@ Menu → **Research**: bonus kekal (pengeluaran, kos, stor, penghantaran, slot, 
 Menu → **Mega projects**: stadium, lapangan terbang dan menara, lima peringkat, di pulau kecil barat Starter City.
 Nilainya dikira dalam net worth.
 
+## Tempat belanja duit lebih
+
+- **Investments**: saham (dividen 0.2% seminit) dan tender kerajaan.
+- **Expand**: 4 resort di utara Starter City, francais di pulau lain, kempen iklan 3×.
+- **Lifestyle**: belon, helikopter, kapal layar, jet, hiasan HQ, bunga api, perarakan dan konsert.
+
 ## Ujian
 
 ```sh
