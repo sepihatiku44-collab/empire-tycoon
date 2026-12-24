@@ -129,6 +129,7 @@ let shake = 0;
 const ORBIT_AT = 21;
 function animPad(t: number) {
   if (!pad) return; const dt = Math.min(.1, Math.max(0, t - pad.last)), T = launchT, y = rocketY(), k = pad.r; pad.last = t;
+  const quiet = T >= 0; if (quiet !== pad.quiet) { pad.quiet = quiet; for (const c of W.g.children as any[]) if (c.isSprite) c.visible = !quiet }   // no signs in the way of the view
   pad.rk.visible = S.space.built > 1 && (!!S.space.m || T >= 0); if (!pad.rk.visible) { shake = 0; return }
   const lit = T >= 8.6, power = lit ? Math.min(1, (T - 8.6) / .9) * (.94 + .06 * Math.sin(t * 53)) : 0, tail = y + DECK;
   shake = lit ? power * .32 * Math.exp(-Math.max(0, y - 20) / 60) : 0;
@@ -137,7 +138,6 @@ function animPad(t: number) {
   // spent boosters: springs push them off, then they fall behind and tumble
   k.boosters.forEach((b: any) => { const s = b.userData.s, d = Math.max(0, T - 16.2); b.position.set(-d * d * .5, -d * d * 3.4, s * (3.42 + d * 2.4 + d * d * .6)); b.rotation.set(s * d * d * .16, 0, d * .12) });
   pad.glow.visible = lit; if (lit) { pad.glow.position.set(PADX + rocketX(), Math.max(3, tail - 4), 0); pad.glow.scale.setScalar(17 + 26 * night + 2 * Math.sin(t * 37)); pad.glow.material.opacity = power * (.32 + .5 * night) }
-  const quiet = T >= 0; if (quiet !== pad.quiet) { pad.quiet = quiet; for (const c of W.g.children as any[]) if (c.isSprite) c.visible = !quiet }   // no signs in the way of the view
   if (!T || T < 0) { // cold tanks vent wisps of vapour while it waits
     pad.vent -= dt; if (pad.vent <= 0) { pad.vent = .22; const a = Math.random() < .5; puff(PADX + 2.3, PADZ * 0 + DECK + (a ? 19.6 : 8.6), PADZ + (a ? .6 : -.5), { vx: 2.2, vy: -.5, r: .5, grow: 1.5, life: 1.7, a: .36, c: [.9, .92, .94] }) } return;
   }
