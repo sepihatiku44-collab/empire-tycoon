@@ -22,7 +22,8 @@ npm install
 ./build.sh          # hasil: docs/index.html (satu fail, berdiri sendiri)
 ```
 
-`index.html` memuatkan Three.js 0.160.0 dan fon daripada CDN, jadi perlu sambungan internet semasa dimainkan.
+`index.html` memuatkan Three.js 0.160.0 dan fon daripada CDN, jadi perlu sambungan internet kali pertama.
+Selepas itu versi web boleh dimain tanpa internet (`docs/sw.js`).
 
 ## Nota
 
@@ -43,3 +44,19 @@ Perlu di Supabase dashboard: Authentication → Sign In / Providers → matikan 
 Kilang dibina di lot **Factory Belt** (Starter City) atau di tiga pulau baru: Timber Coast, Iron Highlands dan Oil Desert Bay.
 Bijih besi hanya dilombong di Iron Highlands dan minyak di Oil Desert Bay. Skrin **Trade** menjual dan membeli barang
 dengan harga setiap bandar. Peraturan ada di `src/trade.ts`.
+
+## Leaderboard, lawat bandar dan lupa kata laluan
+
+Pemain yang log masuk boleh memilih untuk disenaraikan (nama syarikat dan nilai bersih) dan membenarkan bandarnya
+dilawati. Kedua-duanya mati secara lalai. Skema ada di `supabase/players.sql`. Nilai dihantar oleh pelayar pemain,
+jadi leaderboard ini untuk suka-suka dan boleh ditipu.
+
+Untuk **Forgot password**, tetapkan di Supabase: Authentication → URL Configuration → Site URL dan Redirect URLs =
+`https://sepihatiku44-collab.github.io/empire-tycoon/`. Perkhidmatan email lalai Supabase hanya menghantar kepada
+alamat ahli organisasi; untuk pemain lain perlu SMTP sendiri.
+
+## Ujian
+
+```sh
+npm test            # lot lama tidak berpindah, kilang berfungsi, jual beli
+```

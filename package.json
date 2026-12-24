@@ -1,10 +1,10 @@
 {
-  "name": "game",
+  "name": "empire-tycoon",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "3D business tycoon in one web page",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "./build.sh",
+    "test": "tsc && UPDATE_LOTS= node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",

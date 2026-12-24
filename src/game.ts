@@ -94,8 +94,8 @@ const V={
   f:n?(A.hqReady()?btn('hqup',n.n,n.cost):`<button class="b off" data-a="say|Unlock ${MAPS[5].n} first">${n.n}<small>Unlock ${MAPS[5].n} first</small></button>`)+(S.map===1?'<button class="b alt" style="flex:0 1 auto" data-a="visit|hq">Visit</button>':''):'<button class="b alt" data-a="visit|hq">Visit Rocket HQ</button><button class="b" data-a="gospace">ASTRA launch site</button>'}},
  board(){const t=table(),i=t.findIndex(r=>r.me),show=t.map((_,x)=>x),own=Object.keys(S.acq);
   return{t:'Global tycoons',s:'Simulated rivals. Tap one to see or buy it.',h:show.map(x=>{const r=t[x],c=`<span class="n num">${x+1}</span><span>${esc(r.n)}</span><b class="num">${fmt(r.w)}</b>`;return r.me?`<div class="row me">${c}</div>`:`<button class="row" data-a="open|co|${r.n}">${c}</button>`}).join('')+(own.length?`<h3 class="sec">Companies you own</h3>`+own.map(n=>`<button class="row" data-a="open|co|${n}"><span class="n"></span><span>${n}</span><b class="num">+${fmt(S.acq[n].v/700*globalMul())}/s</b></button>`).join(''):'')+`<div class="st"><div>Tycoon score${live('score')}</div><div>${i?'Gap to #'+i:'Lead over #2'}<b class="num">${fmt(Math.abs(i?t[i-1].w-t[i].w:t[0].w-t[1].w))}</b></div><div>Logistics revenue<b class="num">${fmt(S.logi)}</b></div><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div></div>`}},
- set(){const seg=(k,o)=>`<div class="tabs" style="margin:6px 0 0">${o.map(([v,l])=>`<button data-a="set|${k}|${v}" aria-pressed="${String(k==='hi'?HI():S.set[k]??true)===String(v)}">${l}</button>`).join('')}</div>`;
-  return{t:'Settings',s:'Saves by itself every 10 seconds',h:`<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky',[['cycle','Day and night'],['day','Day'],['sunset','Sunset'],['night','Night']])}<h3 class="sec">Graphics</h3>${seg('hi',[['true','Detailed'],['false','Fast']])}<h3 class="sec">Sound</h3>${seg('sound',[['true','On'],['false','Off']])}${CLOUD.panel()}
+ set(){const seg=(k,o)=>`<div class="tabs" style="margin:6px 0 0">${o.map(([v,l])=>`<button data-a="set|${k}|${v}" aria-pressed="${String(k==='hi'?HI():k==='saver'?!!S.set.saver:S.set[k]??true)===String(v)}">${l}</button>`).join('')}</div>`;
+  return{t:'Settings',s:'Saves by itself every 10 seconds',h:`<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky',[['cycle','Day and night'],['day','Day'],['sunset','Sunset'],['night','Night']])}<h3 class="sec">Graphics</h3>${seg('hi',[['true','Detailed'],['false','Fast']])}<h3 class="sec">Battery saver</h3>${seg('saver',[['true','On'],['false','Off']])}<p class="note" style="margin:6px 0 0">30 frames a second and a softer picture.</p><h3 class="sec">Sound</h3>${seg('sound',[['true','On'],['false','Off']])}${CLOUD.panel()}
    <h3 class="sec">Music</h3>${seg('music',[['true','On'],['false','Off']])}<h3 class="sec">Weather</h3>${seg('weather',[['true','On'],['false','Off']])}<h3 class="sec">Help</h3><p style="margin:0"><button class="b alt" data-a="tutagain">Show the tips again</button></p><h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
    ${confirmReset?`<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn()?', including the cloud copy':''}.</p>`:''}`,f:confirmReset?`<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>`:`<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>`}},
 };
@@ -151,7 +151,7 @@ const ACT={
  city:m=>{sfx.tap();ui.a=m;render()},sellg:(m,g)=>{const q=sendGoods(+m,g);if(q){sfx.coin();toast(`${num(q)} ${GOODS[g].n.toLowerCase()} sent to ${MAPS[m].n}`,'good');save()}else{toast(S.orders.length>=SHIP_SLOTS?'All shipments are busy':'Nothing to sell yet','bad');sfx.no()}render()},
  buyg:(m,g)=>{const q=buyGoods(+m,g);if(q){sfx.tap();toast(`Bought ${num(q)} ${GOODS[g].n.toLowerCase()}`,'good');save()}else{toast(have(g)>=stockCap()?'Storage is full':'Not enough cash','bad');sfx.no()}render()},
  asell:g=>{sfx.tap();S.autoSell[g]=!S.autoSell[g];save();render()},abuy:g=>{sfx.tap();S.autoBuy[g]=!S.autoBuy[g];save();render()},
- set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi')applyQuality();save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
+ set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi'||k==='saver')applyQuality();save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
  csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),
  reset:()=>{CLOUD.wipe();const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a]');if(!b)return;const[f,...a]=b.dataset.a.split('|');ACT[f](...a)});
@@ -199,7 +199,9 @@ function econ(){const had=S.offers.map(o=>o&&o.id).join(),c=S.con,r=stepContract
  if(S.t-autoT>2.5||S.t<autoT){autoT=S.t;const id=A.auto();if(id){if(PLOT[id].map===S.map){rebuilt([id]);const p=PLOT[id];pop(new THREE.Vector3(p.x,8,p.z),'Level '+S.b[id].l)}if(ui&&(ui.v==='biz'||ui.a===id))redraw()}}}
 
 let last=0,acc=0,acc1=0,accS=0,accP=0,slow=0,nFrames=0;
-function frame(now){requestAnimationFrame(frame);step(Math.min(3600*24,(now-last)/1e3));last=now}
+function frame(now){requestAnimationFrame(frame);
+ if(S.set.saver&&now-last<1000/30-4)return;
+ step(Math.min(3600*24,(now-last)/1e3));last=now}
 function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt));if(real>5){if(launchT>=0)endLaunch();const keep=report,v=awayPay(real);if(real>=60&&v>0){save();open('away')}else report=keep}else{tick(real,(u,v)=>pop(payAt(u),'+'+fmt(v)));for(const o of stepOrders(real)){sfx.coin();toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`,'good');save()}}}
  stepLaunch(dt);stepKeys(dt);if(!playing)C.tyaw+=dt*.04;stepCam(dt);animate(dt);stepPops(dt);R.render(scene,cam);
  if(!playing)return;acc+=real;acc1+=real;accS+=real;accP+=real;
@@ -207,7 +209,7 @@ function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt
  if(accP>1.1){accP=0;const l=Object.keys(S.b).filter(i=>PLOT[i].map===S.map);const earn=l.filter(i=>!isFactory(S.b[i].k));if(earn.length){const id=earn[Math.random()*earn.length|0],e=W.plots[id];pop(new THREE.Vector3(e.p.x,e.top+1,e.p.z),'+'+fmt(incOf(id)))}}
  if(acc1>1){acc1=0;if(ui&&ui.v==='trade')redraw();for(const id in W.plots){const e=W.plots[id];if(e.arrow)e.arrow.visible=!!S.b[id]&&S.b[id].l<5&&upCost(id)<=S.cash}if(ui&&ui.v==='board')redraw()}
  if(accS>10){accS=0;save()}
- if(real<1){slow+=real;if(++nFrames===120){if(slow/120>.036){if(R.getPixelRatio()>1){R.setPixelRatio(Math.max(1,R.getPixelRatio()-.35));resize()}}nFrames=0;slow=0}}}
+ if(real<1&&!S.set.saver){slow+=real;if(++nFrames===120){if(slow/120>.036){if(R.getPixelRatio()>1){R.setPixelRatio(Math.max(1,R.getPixelRatio()-.35));resize()}}nFrames=0;slow=0}}}
 addEventListener('resize',()=>{resize();frameInset()});
 const leave=()=>{if(playing){save();CLOUD.push(true)}};addEventListener('pagehide',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
 

@@ -29,7 +29,7 @@ interface State {
   space: { built: number; sats: Record<SatKey, number>; m: { k: SatKey; ready: number; cost: number } | null; spent: number };
   rv: Record<string, RivalShop>; rvV: number; rvT: number; acq: Record<string, { v: number }>;
   goal: number; earned: number; logi: number; inv: number; saved: number;
-  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; shareCity?: boolean };
+  set: { sound: boolean; sky: 'cycle' | 'day' | 'sunset' | 'night'; hi: boolean | null; music?: boolean; weather?: boolean; share?: boolean; saver?: boolean; shareCity?: boolean };
 }
 
 type V3 = import('three').Vector3;

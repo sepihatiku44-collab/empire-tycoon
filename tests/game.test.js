@@ -1,0 +1,44 @@
+// Rules that must not break: old saves keep their lots, factories feed each other, trade pays.
+const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.join(__dirname, '..');
+function game() {
+  const ctx = vm.createContext({ Math, Date, JSON, console });
+  const src = ['economy', 'trade'].map(f => fs.readFileSync(path.join(root, 'build', f + '.js'), 'utf8')).join('\n');
+  vm.runInContext(src + '\nglobalThis.g={KINDS,MAPS,PLOT,GOODS,fresh,tick,sendGoods,buyGoods,stepOrders,get S(){return S},set S(v){S=v}}', ctx);
+  return ctx.g;
+}
+const lotsOf = g => Object.fromEntries(Object.values(g.PLOT).map(p => [p.id, [p.x, p.z, p.size, p.zone]]));
+
+test('existing lots never move, so saved buildings stay put', () => {
+  const file = path.join(__dirname, 'lots.json'), now = lotsOf(game());
+  if (process.env.UPDATE_LOTS) fs.writeFileSync(file, JSON.stringify(now));
+  for (const [id, lot] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) assert.deepStrictEqual([...now[id]], lot, id);
+});
+
+test('a raw producer supplies a factory', () => {
+  const g = game(), S = g.S;
+  const [kind, def] = Object.entries(g.KINDS).find(([, k]) => k.cat === 'Industry' && k.in);
+  const feeders = Object.keys(def.in).map(good => Object.entries(g.KINDS).find(([, k]) => k.out === good)[0]);
+  const lots = Object.values(g.PLOT).filter(p => p.zone === 'F' && p.size === 2);
+  [...feeders, ...feeders, ...feeders, kind].forEach((k, i) => { S.b[lots[i].id] = { k, l: 1, v: 0 } });
+  for (let i = 0; i < 600; i++) g.tick(1, () => {});
+  assert.ok(S.stock[def.out] > 0, `${def.out} was produced`);
+});
+
+test('a shipment takes goods now and pays on arrival', () => {
+  const g = game(), S = g.S, cash = S.cash;
+  S.stock.grain = 100;
+  const q = g.sendGoods(1, 'grain');
+  assert.ok(q > 0);
+  assert.strictEqual(S.stock.grain, 100 - q);
+  assert.strictEqual(S.cash, cash);
+  g.stepOrders(1000);
+  assert.ok(S.cash > cash);
+  assert.strictEqual(S.orders.length, 0);
+});
+
+test('buying costs cash and fills storage', () => {
+  const g = game(), S = g.S, cash = S.cash;
+  assert.ok(g.buyGoods(1, 'grain') > 0);
+  assert.ok(S.cash < cash && S.stock.grain > 0);
+});

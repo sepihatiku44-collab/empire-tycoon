@@ -130,3 +130,6 @@ Object.assign(ACT,{
  refresh:()=>{sfx.tap();loadPlayers();render()},
  share:k=>{sfx.tap();S.set[k]=!S.set[k];save();CLOUD.publish().then(loadPlayers,()=>toast('Could not update the list. Try again.','bad'));render()},
  tour:id=>{sfx.tap();tour(id)},home:()=>{sfx.tap();goHome()}});
+
+/* ---------- offline play on the web address ---------- */
+if('serviceWorker' in navigator&&(location.hostname.endsWith('.github.io')||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});

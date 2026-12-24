@@ -1571,7 +1571,7 @@ function initWorld(canvas) {
     }
     applyQuality();
 }
-function applyQuality() { const hi = HI(); textureDetail(hi); R.setPixelRatio(Math.min(devicePixelRatio || 1, hi ? 2 : 1.5)); const n = hi ? 4096 : 2048, sh = sun.shadow; if (sh.mapSize.x !== n) {
+function applyQuality() { const hi = HI(); textureDetail(hi); R.setPixelRatio(Math.min(devicePixelRatio || 1, S.set.saver ? 1 : hi ? 2 : 1.5)); const n = hi ? 4096 : 2048, sh = sun.shadow; if (sh.mapSize.x !== n) {
     sh.mapSize.set(n, n);
     if (sh.map) {
         sh.map.dispose();
@@ -3182,8 +3182,8 @@ const V = {
         return { t: 'Global tycoons', s: 'Simulated rivals. Tap one to see or buy it.', h: show.map(x => { const r = t[x], c = `<span class="n num">${x + 1}</span><span>${esc(r.n)}</span><b class="num">${fmt(r.w)}</b>`; return r.me ? `<div class="row me">${c}</div>` : `<button class="row" data-a="open|co|${r.n}">${c}</button>`; }).join('') + (own.length ? `<h3 class="sec">Companies you own</h3>` + own.map(n => `<button class="row" data-a="open|co|${n}"><span class="n"></span><span>${n}</span><b class="num">+${fmt(S.acq[n].v / 700 * globalMul())}/s</b></button>`).join('') : '') + `<div class="st"><div>Tycoon score${live('score')}</div><div>${i ? 'Gap to #' + i : 'Lead over #2'}<b class="num">${fmt(Math.abs(i ? t[i - 1].w - t[i].w : t[0].w - t[1].w))}</b></div><div>Logistics revenue<b class="num">${fmt(S.logi)}</b></div><div>Lifetime earnings<b class="num">${fmt(S.earned)}</b></div></div>` };
     },
     set() {
-        const seg = (k, o) => `<div class="tabs" style="margin:6px 0 0">${o.map(([v, l]) => `<button data-a="set|${k}|${v}" aria-pressed="${String(k === 'hi' ? HI() : S.set[k] ?? true) === String(v)}">${l}</button>`).join('')}</div>`;
-        return { t: 'Settings', s: 'Saves by itself every 10 seconds', h: `<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky', [['cycle', 'Day and night'], ['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']])}<h3 class="sec">Graphics</h3>${seg('hi', [['true', 'Detailed'], ['false', 'Fast']])}<h3 class="sec">Sound</h3>${seg('sound', [['true', 'On'], ['false', 'Off']])}${CLOUD.panel()}
+        const seg = (k, o) => `<div class="tabs" style="margin:6px 0 0">${o.map(([v, l]) => `<button data-a="set|${k}|${v}" aria-pressed="${String(k === 'hi' ? HI() : k === 'saver' ? !!S.set.saver : S.set[k] ?? true) === String(v)}">${l}</button>`).join('')}</div>`;
+        return { t: 'Settings', s: 'Saves by itself every 10 seconds', h: `<label class="f" for="cn">Company name<input type="text" id="cn" maxlength="24" autocomplete="off" value="${esc(S.name)}"></label><h3 class="sec">Sky</h3>${seg('sky', [['cycle', 'Day and night'], ['day', 'Day'], ['sunset', 'Sunset'], ['night', 'Night']])}<h3 class="sec">Graphics</h3>${seg('hi', [['true', 'Detailed'], ['false', 'Fast']])}<h3 class="sec">Battery saver</h3>${seg('saver', [['true', 'On'], ['false', 'Off']])}<p class="note" style="margin:6px 0 0">30 frames a second and a softer picture.</p><h3 class="sec">Sound</h3>${seg('sound', [['true', 'On'], ['false', 'Off']])}${CLOUD.panel()}
    <h3 class="sec">Music</h3>${seg('music', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Weather</h3>${seg('weather', [['true', 'On'], ['false', 'Off']])}<h3 class="sec">Help</h3><p style="margin:0"><button class="b alt" data-a="tutagain">Show the tips again</button></p><h3 class="sec">Controls</h3><p class="note" style="margin:0">Touch: one finger moves, two fingers zoom and turn, tap selects.<br>Mouse: drag turns, right-drag moves, wheel zooms, click selects. WASD moves, Q and E turn.</p>
    ${confirmReset ? `<h3 class="sec">Erase this company and start over?</h3><p class="note">Everything you built will be gone for good${CLOUD.signedIn() ? ', including the cloud copy' : ''}.</p>` : ''}`, f: confirmReset ? `<button class="b red" data-a="reset">Erase and restart</button><button class="b alt" data-a="noreset">Keep playing</button>` : `<button class="b" data-a="save">Save</button><button class="b alt" data-a="askreset">Reset game</button>` };
     },
@@ -3451,7 +3451,7 @@ const ACT = {
         sfx.no();
     } render(); },
     asell: g => { sfx.tap(); S.autoSell[g] = !S.autoSell[g]; save(); render(); }, abuy: g => { sfx.tap(); S.autoBuy[g] = !S.autoBuy[g]; save(); render(); },
-    set: (k, v) => { S.set[k] = v === 'true' ? true : v === 'false' ? false : v; sfx.tap(); if (k === 'hi')
+    set: (k, v) => { S.set[k] = v === 'true' ? true : v === 'false' ? false : v; sfx.tap(); if (k === 'hi' || k === 'saver')
         applyQuality(); save(); render(); }, save: () => { sfx.tap(); save(true); }, askreset: () => { confirmReset = true; render(); $('body').scrollTop = 1e5; }, noreset: () => { confirmReset = false; render(); },
     csign: () => CLOUD.signIn(), csignout: () => { CLOUD.signOut(); render(); }, cuse: w => CLOUD.use(w),
     reset: () => { CLOUD.wipe(); const keep = S.set; S = fresh(); S.set = keep; units = []; confirmReset = false; close(); try {
@@ -3701,7 +3701,13 @@ function econ() {
     }
 }
 let last = 0, acc = 0, acc1 = 0, accS = 0, accP = 0, slow = 0, nFrames = 0;
-function frame(now) { requestAnimationFrame(frame); step(Math.min(3600 * 24, (now - last) / 1e3)); last = now; }
+function frame(now) {
+    requestAnimationFrame(frame);
+    if (S.set.saver && now - last < 1000 / 30 - 4)
+        return;
+    step(Math.min(3600 * 24, (now - last) / 1e3));
+    last = now;
+}
 function step(real) {
     const dt = Math.min(.1, real);
     if (playing) {
@@ -3774,7 +3780,7 @@ function step(real) {
         accS = 0;
         save();
     }
-    if (real < 1) {
+    if (real < 1 && !S.set.saver) {
         slow += real;
         if (++nFrames === 120) {
             if (slow / 120 > .036) {
@@ -4163,5 +4169,8 @@ Object.assign(ACT, {
     share: k => { sfx.tap(); S.set[k] = !S.set[k]; save(); CLOUD.publish().then(loadPlayers, () => toast('Could not update the list. Try again.', 'bad')); render(); },
     tour: id => { sfx.tap(); tour(id); }, home: () => { sfx.tap(); goHome(); }
 });
+/* ---------- offline play on the web address ---------- */
+if ('serviceWorker' in navigator && (location.hostname.endsWith('.github.io') || location.hostname === 'localhost'))
+    navigator.serviceWorker.register('sw.js').catch(() => { });
 </script>
 </body></html>
