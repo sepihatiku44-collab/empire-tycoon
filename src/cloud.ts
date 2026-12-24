@@ -1,4 +1,4 @@
-/* ---------- CLOUD SAVE: Google sign-in and Supabase, only on the hosted web version ---------- */
+/* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
 /* The publishable key is meant to be public. Row level security (supabase/saves.sql) protects the data. */
 const SUPA_URL = 'https://iiyzjmcytjpfivcppmle.supabase.co';
 const SUPA_KEY = 'sb_publishable_KdsQrcrQdlEHDBTOc00YeA_uYN11_Mc';
@@ -87,26 +87,47 @@ const CLOUD = (() => {
     busy = false;
   }
 
-  async function signIn() {
-    if (!sb) return;
-    if (playing) save();
-    /* the page leaves for Google and comes back to this same address */
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-    if (error) { toast('Sign-in failed. Try again.', 'bad'); say('Sign-in failed. Try again.') }
+  const closeLogin = () => document.getElementById('cloudin')?.remove();
+  function signIn() {
+    if (!sb || document.getElementById('cloudin')) return;
+    const el = document.createElement('div'); el.id = 'cloudin';
+    el.style.cssText = 'position:fixed;inset:0;z-index:19;display:grid;place-items:center;padding:16px;background:#0f262ccc;overflow:auto';
+    const field = 'width:100%;box-sizing:border-box;margin-top:4px;padding:12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)';
+    el.innerHTML = `<form style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(380px,100%);display:grid;gap:12px;text-align:left">
+      <h3>Cloud save</h3>
+      <label>Email<input name="email" type="email" required autocomplete="email" style="${field}"></label>
+      <label>Password (6 characters or more)<input name="password" type="password" required minlength="6" autocomplete="current-password" style="${field}"></label>
+      <p class="note" role="alert" style="margin:0"></p>
+      <button type="submit" class="b" value="in">Sign in</button>
+      <button type="submit" class="b alt" value="up">Create account</button>
+      <button type="button" class="b alt">Cancel</button></form>`;
+    document.body.append(el);
+    const form = el.querySelector('form'), note = el.querySelector('p');
+    el.querySelector<HTMLElement>('button[type=button]').onclick = closeLogin;
+    form.onsubmit = async (e: SubmitEvent) => {
+      e.preventDefault();
+      const create = (e.submitter as HTMLButtonElement)?.value === 'up', data = new FormData(form);
+      const login = { email: String(data.get('email')).trim(), password: String(data.get('password')) };
+      note.textContent = 'Please wait…';
+      try {
+        const { data: got, error } = create ? await sb.auth.signUp(login) : await sb.auth.signInWithPassword(login);
+        if (error) note.textContent = error.message;
+        else if (!got.session) note.textContent = 'Check your email to confirm the account, then sign in.';
+        else closeLogin();
+      } catch (err) { note.textContent = 'No connection. Try again.' }
+    };
   }
 
   const script = (src: string) => new Promise<void>((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(); s.onerror = no; document.head.append(s) });
   async function start() {
     if (!/(\.github\.io|^localhost)$/.test(location.hostname)) return;
-    const back = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1)).get('error_description');
     try {
       await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
       sb = (window as any).supabase.createClient(SUPA_URL, SUPA_KEY);
     } catch (e) { sb = null; return }
     const b = document.createElement('button');
-    b.type = 'button'; b.id = 'csb'; b.className = 'b alt'; b.dataset.a = 'csign'; b.textContent = 'Sign in with Google (cloud save)';
+    b.type = 'button'; b.id = 'csb'; b.className = 'b alt'; b.dataset.a = 'csign'; b.textContent = 'Sign in (cloud save)';
     document.getElementById('sf').append(b);
-    if (back) toast('Sign-in failed: ' + back, 'bad');
     sb.auth.onAuthStateChange((_: string, session: any) => {
       const u = session ? session.user : null;
       if ((u && u.id) === (user && user.id)) return show();
@@ -134,7 +155,7 @@ const CLOUD = (() => {
       if (!sb) return '';
       return `<h3 class="sec">Cloud save</h3>` + (user
         ? `<p class="note">${esc(user.email || 'Signed in')}<br>${esc(status)}</p><button type="button" class="b alt" data-a="csignout">Sign out</button>`
-        : `<p class="note">Sign in to keep your company on any device.</p><button type="button" class="b alt" data-a="csign">Sign in with Google</button>`);
+        : `<p class="note">Sign in to keep your company on any device.</p><button type="button" class="b alt" data-a="csign">Sign in with email</button>`);
     }
   };
 })();
