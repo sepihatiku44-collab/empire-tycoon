@@ -118,12 +118,8 @@ const VM={
  hover:g=>{g.box(0,.2,0,1.8,.5,4,'#f7f7f3',{t:.7}).box(0,.7,-.1,1.2,.5,2,'#7cc7e0',{t:.6,m:'glass'}).box(0,0,0,1.5,.2,3.4,'#7fe3ff',{m:'light',bot:1})},
  loco:g=>{g.add('engine')},
  wagon:g=>{g.box(0,.75,0,2.2,.3,6.6,'#46555c');P.wheels(g,.9,[-2.4,2.4],.42)},
- feeder:(g,c)=>(hull as Function)(g,26,6,'#1c6e8c',2,c),freight:(g,c)=>(hull as Function)(g,40,8,'#b23a48',3,c),mega:(g,c)=>(hull as Function)(g,58,11,'#23394a',4,c),
  sail:g=>{g.ext([[-.9,.6],[-.5,-.2],[.5,-.2],[.9,.6]],0,4,'#fff').cyl(0,.6,.3,.08,.05,6,'#8a5a3a',{n:4});g.tri([0,6.2,.2],[0,1,.2],[0,1,-2.4],'#fff').tri([0,6.2,.2],[0,1,-2.4],[0,1,.2],'#fff').tri([0,5.4,.5],[0,1,2.2],[0,1,.5],'#e2542c').tri([0,5.4,.5],[0,1,.5],[0,1,2.2],'#e2542c')},
 };
-function hull(g,L,W,c,h){const H=2.2+h*.5,w=W/2,q=w*.8,Z=L/2;for(const[y0,y1,a,b,col]of[[-1,.5,q,w*.95,'#c0492f'],[.5,H,w*.95,w,c]]){const s=(y,k,f)=>[[-k,y,-Z],[k,y,-Z],[k,y,Z*.6],[0,y,Z*(f)],[-k,y,Z*.6]];const A=s(y0,a,.95),E=s(y1,b,1.05);for(let i=0;i<5;i++){const j=(i+1)%5;g.quad(A[j],A[i],E[i],E[j],col)}g.tri(E[4],E[3],E[2],'#8b979a').quad(E[0],E[4],E[2],E[1],'#8b979a')}
- g.box(0,H,-Z+4,W*.8,3+h*1.6,4,'#f7f7f3').win(0,H+1+h,-Z+4,W*.8,1.6+h*.4,4,4,1,2,{fx:.8}).box(0,H+3+h*1.6,-Z+4,W+.6,.5,3,'#f7f7f3').cyl(0,H+3.5+h*1.6,-Z+3,.9,.7,2,'#e08a1c',{n:8}).box(0,H+5+h*1.6,-Z+5,.4,.4,.4,'#ff5a4a',{m:'light'});
- const nx=Math.floor((W-.6)/2.5),nz=Math.floor((L-15)/6.6);for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)for(let k=0;k<1+(i*3+j*5+h)%h;k++)P.cont(g,(i-(nx-1)/2)*2.5,H+k*2.4,-Z+10.5+j*6.5,pick(CCOL,i*3+j*2+k*5))}
 
 /* ---------- industry: raw producers, processors and the three big factories ---------- */
 const pile=(g,x,z,r,c)=>g.cyl(x,.1,z,r,0,r*.85,c,{n:9});

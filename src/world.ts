@@ -100,7 +100,7 @@ function loadMap(id){
  const cx=(Math.min(...pc)+Math.max(...pc)+1)*20-hw,half=Math.max((Math.max(...pc)-Math.min(...pc)+1)*20,66),x0=cx-half,x1=cx+half,qz=hd+27;w.quay={x0,x1,z:hd+40,cx};
  g.box(w.quay.cx,-4,qz,x1-x0+6,4.05,26,'#b7bdbb').box(w.quay.cx,-1.6,hd+40.2,x1-x0+6,1.2,.6,'#3a4448');for(let x=x0;x<=x1;x+=8)g.cyl(x,.05,hd+38.8,.35,.45,.7,'#f2b632',{n:6});
  const sc=Math.min(...pc)+ (pc.length>1?1:0);w.spurX=sc*40-hw;g.box(w.spurX,-.1,hd+16,7,.17,26,'#59656b');for(const s of[-5.4,5.4])g.box(w.spurX+s,0,hd+7.6+(s>0?7:0),.3,3,.3,'#fff').box(w.spurX+s,3,hd+7.6+(s>0?7:0),1.6,.4,.2,'#e2542c');
- P.stack(g,x0+3,hd+20.5,2,1,2,3);
+ dressQuay(g,w,hd);
  // passenger dock and ferry: the way to the next island
  const fx=x0>-hw+30?-hw+22:x1+16;w.ferry={x:fx,z:hd+42};g.box(fx,-1.2,hd+31,4,.5,24,'#a9774c',{bot:1});for(let i=0;i<5;i++)for(const s of[-2,2])g.cyl(fx+s,-3,hd+21+i*5,.25,.25,3,'#7a5232',{n:5});g.box(fx,0,hd+17,7,3.4,4,'#fff').gable(fx,3.4,hd+17,8,1.8,5,'#1c6e8c','#fff').win(fx,.6,hd+17,7,2.4,4,3,1,1);
  // blocks
@@ -125,7 +125,7 @@ function loadMap(id){
   const o=q.mesh(false,false);const off=id===11?150:0;o.position.set(Math.cos(a)*(hw+off+(i%2?300:210)),0,Math.sin(a)*(hd+off+(i%2?280:190)));w.g.add(o);const s=sprite('isle'+m+S.maps.includes(m),[MAPS[m].n,S.maps.includes(m)?'Open':fmt(MAPS[m].cost)],S.maps.includes(m)?'#12a05c':'#16343c','#fff',17);s.position.set(o.position.x,56,o.position.z);w.g.add(s);w.isles.push({m,box:new THREE.Box3().setFromCenterAndSize(_v.set(o.position.x,28,o.position.z),new THREE.Vector3(80,72,70))})});
  pad=null;buildPad();beautify();megaBuild();resortBuild();if(typeof trophyBuild==='function')trophyBuild();
  for(const p of PLOTS[id])w.plots[p.id]={p,o:null};
- w.curtain={};refreshAll();luxBuild();showBuild();
+ w.curtain={};refreshAll();yardTrucks();luxBuild();showBuild();
  // ambient sailboats and ferry
  for(let i=0;i<(id===5?1:3);i++){const q=new Geo;VM.sail(q);const o=q.mesh(false,false);o.scale.setScalar(1.5);w.g.add(o);((w as any).boats||((w as any).boats=[])).push([o,6,2.4,.3,.3]);w.anim.push(t=>{const a=t*.018*(i%2?1:-1)+i*2.1,x=Math.cos(a)*(hw+62+i*12),z=Math.sin(a)*(hd+(Math.sin(a)>0?82:60)+i*14);o.position.set(x,-1.2+Math.sin(t+i)*.2,z);o.rotation.y=Math.atan2(-Math.sin(a)*(i%2?1:-1)*(hw+62),Math.cos(a)*(i%2?1:-1)*(hd+60))})}
  {const q=new Geo;q.ext([[-2.4,0],[2.4,0],[2.8,2],[-2.8,2]],0,13,'#fff').box(0,2,-1,4.4,2.4,8,'#e2542c').win(0,2.2,-1,4.4,2,8,2,1,5).cyl(0,4.4,-3,.6,.6,1.6,'#16343c',{n:7});const o=q.mesh(false,false);w.g.add(o);((w as any).boats||((w as any).boats=[])).push([o,13,5,.1,0]);w.anim.push(t=>{const u=(t%50)/50,k=u<.3?0:u<.65?(u-.3)/.35:u<.7?1:1-(u-.7)/.3,e=k*k*(3-2*k);const px=o.position.x,pz=o.position.z;o.position.set(fx+5.6-e*190,-1.4+Math.sin(t*1.3)*.12,hd+34+e*110);const mx=o.position.x-px,mz=o.position.z-pz;if(Math.hypot(mx,mz)>.001&&t>.2){let r=Math.atan2(mx,mz)-o.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.rotation.y+=r*.06}})}
@@ -146,7 +146,6 @@ function refreshAll(){W.anim=W.anim.filter(f=>f.keep);for(const id in W.plots)bu
 function curtains(){for(const d in W.curtain)free(W.curtain[d]);W.curtain={};if(W.id!==1)return;const done=new Set;for(const p of PLOTS[1])if(!S.dist.includes(p.d)){let c=W.curtain[p.d];if(!c){c=W.curtain[p.d]=new THREE.Group;c.n=0;c.sx=0;c.sz=0;W.g.add(c)}const k=p.r+','+p.c;if(done.has(k))continue;done.add(k);const x=(p.c+.5)*40-W.hw,z=(p.r+.5)*40-W.hd;const m=new THREE.Mesh(curtainG,curtainM);m.position.set(x,.75,z);c.add(m);c.n++;c.sx+=x;c.sz+=z}
  for(const d in W.curtain){const c=W.curtain[d],s=sprite('dist'+d,[DIST[d].n,'Open for '+fmt(DIST[d].cost)],'#16343c','#fff',9.5);s.position.set(c.sx/c.n,9,c.sz/c.n);c.add(s);c.box=new THREE.Box3().setFromCenterAndSize(s.position,new THREE.Vector3(18,9,18))}}
 const curtainG=new THREE.BoxGeometry(33,.1,33),curtainM=new THREE.MeshBasicMaterial({color:'#24505a',transparent:true,opacity:.42,depthWrite:false});(curtainG as any).keep=1;
-function cranes(){if(W.cr)W.cr.forEach(c=>free(c.o));W.cr=[];const n=Object.keys(S.b).filter(i=>PLOT[i].map===W.id&&S.b[i].k==='port').reduce((a,i)=>a+S.b[i].l,0);const k=Math.min(6,n?1+n:1),w=W.quay.x1-W.quay.x0;for(let i=0;i<k;i++){const g=new Geo,c=i%2?'#1c6e8c':'#e2542c';for(const x of[-3.2,3.2])for(const z of[-4.5,4.5])g.box(x,0,z,.8,13,.8,c);g.box(0,8,-4.5,7,.8,.8,c).box(0,8,4.5,7,.8,.8,c).box(0,13,0,7.2,1,10,c).box(0,14,5,1.6,1,30,c).box(0,14,-3,.7,7,.7,c).box(0,15,-7,3.4,2.4,3.4,'#f7f7f3').box(0,20.6,-3,.5,.5,.5,'#ff5a4a',{m:'light'});const o=g.mesh();o.position.set(W.quay.x0+w*(i+.5)/k,0,W.hd+34);const h=new Geo;h.box(0,0,0,2.4,.4,3,'#f2b632');P.cont(h,0,-2.4,0,pick(CCOL,i+1),1.5708);const cb=new Geo;for(const q of[-.8,.8])cb.box(q,0,0,.09,1,.09,'#23282c');const hk=h.mesh(false,false),cable=cb.mesh(false,false);hk.add(cable);o.add(hk);W.g.add(o);W.cr.push({o,hk,cable,i,live:n>0,sw:new Sway})}R.shadowMap.needsUpdate=true}
 
 /* highlight frames */
 let selM,hiM;const frameGeo=(list,c)=>{const g=new Geo;for(const p of list){const s=p.size===2?31:15;for(const q of[-1,1])g.box(p.x+q*s/2,0,p.z,.7,.5,s+.7,c,{m:'light'}).box(p.x,0,p.z+q*s/2,s+.7,.5,.7,c,{m:'light'})}return g.mesh(false,false)};
@@ -178,50 +177,13 @@ function buildUnits(){const was=new Map(W.unit.map(m=>[m.key,m]));W.unit.forEach
  for(const m of W.unit){const o=was.get(m.key);if(o)for(const k of['at','path','s','wait','x','z','ry','fresh','leg'])if(o[k]!==undefined)m[k]=o[k]}
  W.tr=[];for(let i=0;i<Math.min(3,S.trains);i++){const t:any=[];for(let j=0;j<8;j++){const g=new Geo;if(j)VM.wagon(g),P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2);else VM.loco(g);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
  buildShips()}
-/* ---------- the port: your ships and visiting merchant ships share three berths ---------- */
-const VISITORS=['Blue Pearl','Sea Falcon','Nusantara Star','Harbour Queen','Golden Strait','Monsoon Bay'];
-function buildShips(){(W.sh||[]).forEach(s=>{free(s.o);free(s.quay);s.tag.remove()});W.sh=[];
- const q=W.quay,reach=(q.x1-q.x0)/2-16,mine=units.filter(u=>u.mode==='ship').sort((a,b)=>b.def.cost-a.def.cost).slice(0,3),total=Math.min(3,mine.length+2);
- for(let i=0;i<total;i++){const u=mine[i]||null,k=u?u.k:i%2?'feeder':'freight',colour=u?CARGO[S.cargo.ship].c:pick(CCOL,i*3+W.id);
-  const g=new Geo;VM[k](g,colour);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);W.g.add(o);
-  const bw={feeder:3,freight:4,mega:5.5}[k],x=q.cx+[0,-reach,reach][i],z=q.z+bw+1.2,far=150+i*34;
-  /* one box swings across on the crane hook, the others pile up on the quay */
-  const quay=new THREE.Group,c=new Geo;P.cont(c,0,0,0,colour,Math.PI/2,5);const lift=c.mesh(false,true);quay.add(lift);
-  const stack=[];for(let n=0;n<6;n++){const b=lift.clone();b.position.set(x-6+(n%3)*6,.1+Math.floor(n/3)*2.45,W.hd+34.5);quay.add(b);stack.push(b)}W.g.add(quay);
-  const tag=document.createElement('div');tag.className='shiptag';$('pops').append(tag);
-  W.sh.push({o,u,x,z,quay,lift,stack,tag,len:{feeder:26,freight:40,mega:58}[k],sw:new Sway,off:[.0,.37,.69][i],name:u?SHIPS[k].n:VISITORS[(i+W.id*2)%VISITORS.length],
-   inn:new THREE.CatmullRomCurve3([[x+430,far-60],[x+230,far+W.hd-40],[x+90,W.hd+72+i*8],[x+34,z+7],[x,z]].map(p=>new THREE.Vector3(p[0],0,p[1]))),out:new THREE.CatmullRomCurve3([[x,z],[x-34,z+7],[x-90,W.hd+76+i*8],[x-250,far+W.hd-30],[x-430,far-120]].map(p=>new THREE.Vector3(p[0],0,p[1])))})}}
-/* One trip as a fraction f. Berthed from .68 round to .24 (unloading, then loading), sailing out until .46, sailing in until .68.
-   Your ships are paid when f wraps to 0, which is while they are alongside. */
-const tagAt=new THREE.Vector3;
-function stepShips(t,dt){let working=false;const show=playing&&!ui&&!placing&&launchT<0&&C.d<430;
- for(const s of W.sh){const period=s.u?s.u.def.t:80,f=s.u?s.u.t/period:(elapsed/period+s.off)%1,rate=s.u?speedOf('ship'):1,docked=f>=.68||f<.24;let status:string,left:number;
-  if(docked){working=true;const g=(f>=.68?f-.68:f+.32)/.56,unloading=g<.6;s.o.position.set(s.x,-1.3+Math.sin(t+s.x)*.08,s.z);s.o.rotation.y=-Math.PI/2;floatBoat(s.o,s.len,s.len/5,.2,dt,t);
-   /* six boxes go ashore, then four go back aboard */
-   const step=unloading?g/.6*6:(g-.6)/.4*4,done=Math.floor(step),part=step-done,ashore=unloading?done:6-done,e=unloading?part:1-part;
-   s.stack.forEach((b,n)=>b.visible=n<ashore-(unloading?0:1));s.lift.visible=true;
-   const to=s.stack[Math.max(0,Math.min(5,unloading?done:ashore-1))].position;
-   s.lift.position.set(s.x+(to.x-s.x)*e,2.6+(to.y-2.6)*e+Math.sin(e*Math.PI)*7,s.z+(to.z-s.z)*e);
-   if(physOn()){const q=s.lift.position,L=9;s.sw.step(dt,q.x,q.z,L);s.sw.hang(s.lift,q.x,q.y+L,q.z,L)}else s.lift.rotation.set(0,0,0);
-   status=unloading?'Unloading':'Loading';left=(f>=.68?1.24-f:.24-f)*period/rate}
-  else{const leaving=f<.46;let k=leaving?(f-.24)/.22:(f-.46)/.22;k=leaving?k*k:1-(1-k)*(1-k);const c=leaving?s.out:s.inn,p=c.getPoint(k),d=c.getTangent(k);
-   s.o.position.set(p.x,-1.3+Math.sin(t+s.x)*.1,p.z);s.o.rotation.y=Math.atan2(d.x,d.z);floatBoat(s.o,s.len,s.len/5,.2,dt,t);s.lift.visible=false;s.stack.forEach((b,n)=>b.visible=!leaving&&n<4);
-   status=leaving?'Departing':'Arriving';left=(.68-f)*period/rate}
-  tagAt.copy(s.o.position);tagAt.y=15;tagAt.project(cam);const on=show&&tagAt.z<1&&Math.abs(tagAt.x)<.92&&Math.abs(tagAt.y)<.8;s.tag.hidden=!on;
-  if(!on)continue;
-  const line=s.u?`${CARGO[S.cargo.ship].n} · ${fmt(payOf(SHIPS[s.u.k],'ship'))}`:'Visiting merchant';
-  const when=docked?`${status}, ${Math.ceil(left)}s`:status==='Arriving'?`Arriving in ${Math.ceil(left)}s`:'Departing';
-  const html=`<b>${s.name}</b><span>${line}</span><span>${when}</span>`;if(s.html!==html)s.tag.innerHTML=s.html=html;
-  s.tag.style.transform=`translate(${(tagAt.x+1)/2*innerWidth}px,${(1-tagAt.y)/2*innerHeight}px) translate(-50%,-100%)`}
- return working}
 function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
 
 function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t;
  stepWind(t);for(const m of W.unit)stepMover(m,dt);
  const L=railLen(W);W.trS=(W.trS||0)+dt*13;for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
- const working=stepShips(t,dt);
- for(const c of W.cr){const a=t*.5+c.i*1.7,on=working||!c.live&&0;const L=14-(on?6+Math.sin(a*2)*4.2:9),z=on?5+Math.sin(a)*11:2;if(physOn())c.sw.step(dt,0,z,L+2);else c.sw.a=c.sw.b=0;c.sw.hang(c.hk,0,14,z,L);c.cable.scale.y=L}
+ stepShips(t,dt);
  for(const f of W.anim)f(t);
  animPad(t);stepPhysics(dt,t);
  for(const id in W.plots){const e=W.plots[id];if(e.pop!==undefined)stepDrop(e,dt);if(e.arrow&&e.arrow.visible)e.arrow.position.y=e.top+3+Math.sin(t*3+e.p.x)*.5}

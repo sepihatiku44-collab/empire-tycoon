@@ -69,9 +69,9 @@ function sailOn(o: any, pts: any[], k: number, t: number, off = 0) {
   const f = Math.max(0, Math.min(.9999, k)) * (pts.length - 1), i = Math.floor(f), p = pts[i].clone().lerp(pts[i + 1], f - i), up = p.clone().normalize(), d = pts[i + 1].clone().sub(pts[i]).normalize(), side = new THREE.Vector3().crossVectors(up, d).normalize(); d.crossVectors(side, up);
   o.position.copy(p).addScaledVector(side, off).addScaledVector(up, .012 + Math.sin(t * 1.4 + p.x * 3) * .006); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, d)); o.rotateZ(Math.sin(t * 1.1 + p.x) * .05); o.rotateX(Math.sin(t * .9 + p.z) * .03);
 }
-function smallShip(col: string, pirate = false) {
+function smallShip(col: string, pirate = false, kind: ShipKind = 'box') {
   const g = new Geo; if (pirate) { g.ext([[-2.6, 1.6], [-1.5, -1], [1.5, -1], [2.6, 1.6]], 0, 15, '#2a2422').box(0, 1.6, -4.5, 4, 2.4, 4, '#4a2f25').cyl(0, 1.6, 1, .24, .16, 12, '#6b4a33', { n: 6 }).box(0, 1.6, 7.6, .3, .3, 3.4, '#6b4a33'); for (const [y, h, w] of [[4, 5, 8], [9.4, 3.2, 6]]) g.quad([-w / 2, y, 1.4], [w / 2, y, 1.4], [w / 2 - .5, y + h, .9], [-w / 2 + .5, y + h, .9], '#1c1c1e').quad([w / 2, y, 1.4], [-w / 2, y, 1.4], [-w / 2 + .5, y + h, .9], [w / 2 - .5, y + h, .9], '#1c1c1e'); g.box(0, 5.4, 1.35, 1.7, 1.6, .3, '#e8e4da').box(0, 13.6, .4, .1, 1, 2.2, '#b0201c') }
-  else VM.freight(g, col);
+  else vessel(g, 'freight', col, kind);
   const o = g.mesh(false, false), k = new THREE.Group; o.scale.setScalar(pirate ? .034 : .017); k.add(o);
   // the wake
   const w = new THREE.Mesh(new THREE.PlaneGeometry(.26, .9).rotateX(-Math.PI / 2).translate(0, 0, -.62), wakeMat()); k.add(w); return k;
@@ -109,10 +109,10 @@ function globeBuild() {
 
 /* ships and lanes: every shipment is drawn where it really is; the company's own ships ply between the open islands */
 function voyages() {
-  const v: { key: string; a: number; b: number; k: number; col: string; own: number; raid: boolean }[] = [], r = S.sea.raid;
-  S.orders.forEach((o, i) => { const a = o.from || 1, b = o.m === a ? (a === 1 ? 6 : 1) : o.m; v.push({ key: 'o' + i + a + b, a, b, k: 1 - o.left / o.total, col: GOODS[o.g].c, own: 0, raid: !!o.held }) });
-  units.filter(u => u.mode === 'ship').slice(0, 8).forEach((u, i) => { const [a, b] = homeTo(i), f = u.t / u.def.t, back = f > .5, hit = !!r && r.kind === 'fleet' && r.key === u.key; v.push({ key: 'u' + u.key + a + b, a: back ? b : a, b: back ? a : b, k: hit ? .5 : (f * 2) % 1, col: CARGO[S.cargo.ship].c, own: 1, raid: hit }) });
-  const e = S.exp.trip; if (e && CLOCK.ready) v.push({ key: 'x' + e.m, a: e.from === e.m ? 1 : e.from, b: e.m, k: Math.min(1, (CLOCK.now() - e.at) / (e.end - e.at)), col: '#e8e4da', own: 1, raid: false });
+  const v: { key: string; a: number; b: number; k: number; col: string; own: number; raid: boolean; kind: ShipKind }[] = [], r = S.sea.raid;
+  S.orders.forEach((o, i) => { const a = o.from || 1, b = o.m === a ? (a === 1 ? 6 : 1) : o.m; v.push({ key: 'o' + i + a + b + o.g, a, b, k: 1 - o.left / o.total, col: GOODS[o.g].c, own: 0, raid: !!o.held, kind: kindOfGood(o.g) }) });
+  units.filter(u => u.mode === 'ship').slice(0, 8).forEach((u, i) => { const [a, b] = homeTo(i), f = u.t / u.def.t, back = f > .5, hit = !!r && r.kind === 'fleet' && r.key === u.key; v.push({ key: 'u' + u.key + a + b + S.cargo.ship, a: back ? b : a, b: back ? a : b, k: hit ? .5 : (f * 2) % 1, col: CARGO[S.cargo.ship].c, own: 1, raid: hit, kind: kindOfCargo(S.cargo.ship) }) });
+  const e = S.exp.trip; if (e && CLOCK.ready) v.push({ key: 'x' + e.m, a: e.from === e.m ? 1 : e.from, b: e.m, k: Math.min(1, (CLOCK.now() - e.at) / (e.end - e.at)), col: '#e8e4da', own: 1, raid: false, kind: 'box' });
   return v;
 }
 function globeSync(t: number) {
@@ -127,7 +127,7 @@ function globeSync(t: number) {
   }
   // move the ships, keeping each one between frames
   const seen = new Set<string>; let hunted: any = null;
-  for (const q of v) { seen.add(q.key); let s = GL.ships.get(q.key); if (!s) { s = { o: smallShip(q.col), pts: lanePoints(q.a, q.b), a: q.a }; GL.ships.set(q.key, s); GL.fleet.add(s.o) } if (s.a !== q.a) { s.pts = lanePoints(q.a, q.b); s.a = q.a } s.k = s.k === undefined || Math.abs(s.k - q.k) > .2 ? q.k : s.k + (q.k - s.k) * .15; sailOn(s.o, s.pts, s.k, t); if (q.raid) hunted = s }
+  for (const q of v) { seen.add(q.key); let s = GL.ships.get(q.key); if (!s) { s = { o: smallShip(q.col, false, q.kind), pts: lanePoints(q.a, q.b), a: q.a }; GL.ships.set(q.key, s); GL.fleet.add(s.o) } if (s.a !== q.a) { s.pts = lanePoints(q.a, q.b); s.a = q.a } s.k = s.k === undefined || Math.abs(s.k - q.k) > .2 ? q.k : s.k + (q.k - s.k) * .15; sailOn(s.o, s.pts, s.k, t); if (q.raid) hunted = s }
   for (const [k, s] of GL.ships) if (!seen.has(k)) { free(s.o); GL.ships.delete(k) }
   if (hunted) { if (!GL.pirate) { GL.pirate = smallShip('', true); GL.pirate.userData.t = t; GL.fleet.add(GL.pirate); const s = sprite('pirates', ['PIRATES'], '#c0281f', '#fff', .6); s.material = s.material.clone(); s.material.depthTest = false; s.position.set(0, .95, 0); s.renderOrder = 6; GL.pirate.add(s) } const k = Math.min(1, (t - GL.pirate.userData.t) / 3); sailOn(GL.pirate, hunted.pts, hunted.k - .16 * (1 - k) * (1 - k), t, .2 + .5 * (1 - k)); GL.alarm.visible = true; const f = t * .8 % 1; GL.alarm.position.copy(hunted.o.position).multiplyScalar(1.004); GL.alarm.lookAt(hunted.o.position.clone().multiplyScalar(3)); GL.alarm.scale.setScalar(.6 + f * 1.5); GL.alarm.material.opacity = 1 - f }
   else { if (GL.pirate) { free(GL.pirate); GL.pirate = null } GL.alarm.visible = false }
