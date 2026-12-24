@@ -3415,7 +3415,10 @@ function refreshLive() { for (const e of document.querySelectorAll('#panel [data
     e.classList.toggle('off', S.cash < +e.dataset.c); }
 function frameInset() { const m = innerWidth <= 760, o = !!ui; insetT = o && m ? Math.min($('panel').offsetHeight, innerHeight * .58) * .9 : 0; insetXT = o && !m ? 402 : 0; }
 function open(v, a, k) { if (ui && ui.v === 'away' && v !== 'away')
-    report = null; unplace(); confirmReset = false; confirmSell = null; ui = { v, a, k }; $('panel').classList.remove('full'); $('panel').style.transform = ''; select(v === 'plot' || v === 'bld' || v === 'man' || v === 'riv' ? a : v === 'hq' && S.map === 1 ? PLOTS[1].find(p => p.zone === 'H').id : null); render(false); arrows(); if (v === 'board') {
+    report = null; unplace(); confirmReset = false; confirmSell = null; ui = { v, a, k }; if (sliding) {
+    sliding.cancel();
+    sliding = null;
+} $('panel').classList.remove('full'); $('panel').style.transform = ''; select(v === 'plot' || v === 'bld' || v === 'man' || v === 'riv' ? a : v === 'hq' && S.map === 1 ? PLOTS[1].find(p => p.zone === 'H').id : null); render(false); arrows(); if (v === 'board') {
     const m = $('body').querySelector('.me');
     if (m)
         $('body').scrollTop = Math.max(0, m.offsetTop - $('body').offsetTop - 120);
@@ -3430,6 +3433,7 @@ function arrows() { for (const id in W.plots) {
         e.arrow.visible = !!ui && (ui.v === 'bld' || ui.v === 'man') && ui.a === id && !!S.b[id] && S.b[id].l < 5 && upCost(id) <= S.cash;
 } }
 /* on phones the sheet slides out, and can be dragged by its title bar: up for full height, down to close */
+let sliding = null;
 function hidePanel() {
     const p = $('panel');
     if (p.hidden)
@@ -3438,7 +3442,8 @@ function hidePanel() {
         p.hidden = true;
         return;
     }
-    p.animate([{ transform: p.style.transform || 'none' }, { transform: 'translateY(100%)' }], { duration: 170, easing: 'ease-in' }).onfinish = () => { p.style.transform = ''; if (!ui)
+    sliding = p.animate([{ transform: p.style.transform || 'none' }, { transform: 'translateY(100%)' }], { duration: 170, easing: 'ease-in' });
+    sliding.onfinish = () => { p.style.transform = ''; if (!ui)
         p.hidden = true; };
 }
 {
@@ -3700,8 +3705,8 @@ const ACT = {
     }
     catch { } showcase(); home(); playing = false; $('play').hidden = true; showStart(); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b)
-    return; const [f, ...a] = b.dataset.a.split('|'); ACT[f](...a); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || (!ui && b.closest('#panel')))
+    return; /* a sheet that is sliding away takes no more taps */ /* a sheet that is sliding away takes no more taps */ const [f, ...a] = b.dataset.a.split('|'); ACT[f](...a); });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'cn') {
     S.name = t.value.trim() || 'My Company';
     save();
