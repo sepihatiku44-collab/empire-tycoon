@@ -3,6 +3,17 @@
 let pad: any = null, launchT = -1;
 const PADZ = -190, PADX = 10, DECK = 4.5;
 
+/** One side booster, engine at the bottom. For the way home it also gets legs and grid fins. */
+function makeBooster(col: string, s: number, home = false) {
+  const b = new THREE.Group, q = new Soft, dark = '#25292c', white = '#eceeec', prof: number[][] = [[1.02, 1.1]]; for (let y = 1.3; y <= 17; y += .35) prof.push([1.12, y]); for (let i = 1; i <= 10; i++) { const k = i / 10; prof.push([1.12 * Math.sqrt(1 - k * k), 17 + k * 2.9]) }
+  q.lathe(0, 0, 0, [[.82, 0], [.82 * .92, .375], [.82 * .7, .9], [.82 * .42, 1.35], [.82 * .38, 1.65]], '#6b6460', 20); q.lathe(0, 0, 0, [[.82 * .38, 1.5], [.82 * .8, .45], [.82 * .95, .02]], '#1a1715', 20);
+  q.lathe(0, 0, 0, prof, (_, j, p) => p[1] < (home ? 5.2 : 1.9) ? home && p[1] > 1.9 ? '#8f8b85' : dark : Math.abs(p[1] - 6.4) < .3 || Math.abs(p[1] - 11.8) < .3 ? dark : p[1] > 15.2 && p[1] < 16 ? col : p[1] > 17.2 ? '#d5d9d8' : home && p[1] < 9 && j % 5 === 0 ? '#c4c1ba' : white, 30); q.disc(0, 1.1, 0, 1.02, '#33302d', -1); b.add(q.mesh());
+  const f = new Geo; for (const y of [3, 15.4]) f.box(0, y, -s * 1.35, .5, .35, .9, '#59636a', { bot: 1 });
+  if (home) for (let i = 0; i < 4; i++) f.at(0, 0, 0, i * 1.571 + .785, g => { g.box(1.65, 16.6, 0, 1, .1, 1, '#3b4144', { bot: 1 }); for (const k of [-.3, 0, .3]) g.box(1.65, 16.7, k, .95, .09, .05, '#7b8386').box(1.65 + k, 16.7, 0, .05, .09, .95, '#7b8386') });
+  b.add(f.mesh(false, false));
+  if (home) b.userData.legs = [0, 1, 2, 3].map(i => { const a = new THREE.Group, l = new THREE.Group, g = new Geo; g.box(0, 0, 0, .3, 5.6, .8, '#2f3538', { t: .8 }).box(0, -.2, 0, 1.1, .3, 1.2, '#59636a', { bot: 1 }); const m = g.mesh(false, false); m.position.y = -5.6; l.add(m); l.position.set(1.15, 3.3, 0); a.rotation.y = i * 1.571; a.add(l); b.add(a); return l });
+  return b;
+}
 /** The rocket in parts: core, two boosters that come away, and the plumes. The base of the engines is at y = 0. */
 function makeRocket(col: string) {
   const o = new THREE.Group, white = '#eceeec', dark = '#25292c', grey = '#9ea5a7', core = new Soft;
@@ -23,11 +34,7 @@ function makeRocket(col: string) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = Math.PI / 2;
   const name = new THREE.Mesh(new THREE.CylinderGeometry(2.015, 2.015, 10.5, 14, 1, true, -.4, .8), new THREE.MeshLambertMaterial({ map: t, transparent: true })); name.position.y = 13.6; name.rotation.y = .75; o.add(name);
   // boosters
-  const boosters = [-1, 1].map(s => {
-    const b = new THREE.Group, q = new Soft, prof: number[][] = [[1.02, 1.1]]; for (let y = 1.3; y <= 17; y += .35) prof.push([1.12, y]); for (let i = 1; i <= 10; i++) { const k = i / 10; prof.push([1.12 * Math.sqrt(1 - k * k), 17 + k * 2.9]) }
-    nozzle(q, 0, 0, .82, 1.5); q.lathe(0, 0, 0, prof, (_, __, p) => p[1] < 1.9 || Math.abs(p[1] - 6.4) < .3 || Math.abs(p[1] - 11.8) < .3 ? dark : p[1] > 15.2 && p[1] < 16 ? col : p[1] > 17.2 ? '#d5d9d8' : white, 30); q.disc(0, 1.1, 0, 1.02, '#33302d', -1); b.add(q.mesh());
-    const f = new Geo; for (const y of [3, 15.4]) f.box(0, y, -s * 1.35, .5, .35, .9, '#59636a', { bot: 1 }); b.add(f.mesh(false, false)); b.position.z = s * 3.42; b.userData.s = s; o.add(b); return b;
-  });
+  const boosters = [-1, 1].map(s => { const b = makeBooster(col, s); b.position.z = s * 3.42; b.userData.s = s; o.add(b); return b });
   const plume = (x: number, z: number, r: number, len: number, into: any, hot: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.9, len, 22, 14, true), plumeMat(hot)); m.position.set(x, -len / 2 + .1, z); m.visible = false; m.renderOrder = 1; into.add(m); return m };
   const plumes = [plume(0, 0, 1.4, 16, o, 0), ...boosters.map(b => plume(0, 0, .8, 21, b, 1))];
   return { o, boosters, plumes };
@@ -107,6 +114,13 @@ function buildPad() {
     for (let i = 0; i < 5; i++) if (i !== 1) g.add('sedan', -16 + i * 2.4, .2, 21.6, 0, .62, pick(CCOL, i)); P.planter(g, -13.5, 24, 3); P.planter(g, -6.5, 24, 3); P.flag(g, .4, 24.4, 6, HQ_TINT());
   } else lot(-10, 29, 18, 9);
 
+  const home: any[] = []; if (n > 2) { // two steel platforms at sea, where the boosters come down
+    HOMES.forEach(([x, z], i) => { g.cyl(x, 1.6, z, 8.6, 8.6, .8, '#6f787b', { n: 28 }).cyl(x, 2.4, z, 8.2, 8.2, .06, '#4d555a', { n: 28 }); for (const [r, w, c] of [[6.6, .3, '#f2f2ec'], [3.2, .3, '#f2b632']] as [number, number, string][]) for (let k = 0; k < 28; k++) { const a = k / 28 * 6.283; g.at(x, 2.47, z, -a, q => q.box(r, 0, 0, w, .02, r * .23, c)) } for (const q of [-1, 1]) g.at(x, 2.48, z, q * .785, w => w.box(0, 0, 0, .35, .02, 5, '#f2b632'));
+      for (let k = 0; k < 6; k++) { const a = k * 1.047; g.cyl(x + Math.cos(a) * 6.8, -5, z + Math.sin(a) * 6.8, .55, .55, 6.7, '#8a9294', { n: 10 }); strut(g, [x + Math.cos(a) * 6.8, -1.5, z + Math.sin(a) * 6.8], [x + Math.cos(a + 1.047) * 6.8, 1.6, z + Math.sin(a + 1.047) * 6.8], .3, '#8a9294') } for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; g.box(x + Math.cos(a) * 8.3, 2.4, z + Math.sin(a) * 8.3, .25, .3, .25, k % 2 ? '#fff3d0' : '#ff5a4a', { m: 'light' }) }
+      g.box(x + (i ? 9.8 : -9.8), 1.7, z, 3.4, .6, 5, '#6f787b').box(x + (i ? 10 : -10), 2.3, z, 2.4, 2.2, 3, '#e4e6e2').box(x + (i ? 10 : -10), 3.1, z + 1.52, 1.6, .7, .06, '#22323a', { m: 'glass' }).cyl(x + (i ? 10.6 : -10.6), 4.5, z - .8, .1, .06, 4, '#c9cfcd', { n: 6 });
+      const b = makeBooster(HQ_TINT(), 1, true), fire = new THREE.Mesh(new THREE.CylinderGeometry(.75, 1.7, 13, 22, 14, true).translate(0, -6.4, 0), plumeMat(1)); fire.renderOrder = 1; fire.visible = false; b.add(fire); b.visible = false; o.add(b);
+      home.push({ b, x, y: 3.55, z, fire, owed: 0, down: false, legs: (k: number) => b.userData.legs.forEach((l: any) => l.rotation.z = 3.08 - k * 2.33) }) }) }
+
   if (S.space.lab) { // orbital research centre: a white laboratory block, a glass wing and a telescope dome
     const x = 9, z = -31; g.tex(SF.paving, () => g.box(x, .14, z, 21, .06, 13, '#bdb8ab')); block(g, [x - 3.4, .2, z, 11, 9], 2, 2.7, '#cfd2cf', SF.clad, (f, s) => ({ bay: 1.8, sill: f ? .7 : .3, head: .5, pier: .5, door: !f && !s ? 2 : -1, frame: '#22282b' })); P.roof(g, x - 3.4, 5.6, z, 11, 9, 6, '#cfd2cf');
     curtain(g, x + 5.6, .2, z, 7, 7, 4.2, '#4f6872', { ch: 2.1, cw: 1.1, fins: 1 }); g.box(x + 5.6, 4.4, z, 7.6, .35, 7.6, '#d2cfc5', { bot: 1 }).cyl(x + 5.6, 4.7, z, 2.5, 2.5, 1, '#e3e6e3', { n: 28 });
@@ -117,7 +131,7 @@ function buildPad() {
   o.add(g.mesh(true, true)); if (!n) { const s = sprite('astra', ['ASTRA'], '#23345c', '#fff', 6); s.position.set(-22, 6, 2); o.add(s) }
   const r = makeRocket(HQ_TINT()); r.o.position.set(PADX, DECK, 0); o.add(r.o);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#ffb45e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); glow.visible = false; glow.scale.setScalar(30); o.add(glow);
-  pad = { o, rk: r.o, r, glow, last: elapsed, owed: 0, vent: 0 }; R.shadowMap.needsUpdate = true;
+  pad = { home: home.length ? home : null, o, rk: r.o, r, glow, last: elapsed, owed: 0, vent: 0 }; R.shadowMap.needsUpdate = true;
 }
 let _glow: any = null;
 function glowTex() { if (_glow) return _glow; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,230,190,.5)'); g.addColorStop(1, 'rgba(255,190,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return _glow = new THREE.CanvasTexture(c) }
@@ -126,27 +140,35 @@ function glowTex() { if (_glow) return _glow; const c = document.createElement('
 const climb = (t: number) => t <= 0 ? 0 : .9 * t * t + .16 * t * t * t;
 const rocketY = () => climb(launchT - 10), rocketX = () => { const t = Math.max(0, launchT - 12); return .16 * t * t * t };
 let shake = 0;
-const ORBIT_AT = 21, STAGE_TIME = 6.5, LAUNCH_END = ORBIT_AT + STAGE_TIME + 17;
+const ORBIT_AT = 21, STAGE_TIME = 6.5, HOME_AT = ORBIT_AT + 5.6, HOME_TIME = 9, LAUNCH_END = ORBIT_AT + STAGE_TIME + HOME_TIME + 17;
+/* while the second stage burns, the picture cuts back to ASTRA to watch the boosters land */
+const homing = () => launchT >= HOME_AT && launchT < HOME_AT + HOME_TIME, inOrbit = () => launchT >= ORBIT_AT && !homing();
+const orbitTime = () => launchT - ORBIT_AT - (launchT < HOME_AT ? 0 : Math.min(HOME_TIME, launchT - HOME_AT));
 /* what mission control reads out: scene time, then seconds since lift-off, height in km and speed in km/h */
-const FLIGHT = [[10, 0, 0, 0], [16.2, 118, 58, 5400], [21, 158, 92, 8200], [23.2, 166, 104, 8900], [25.2, 176, 117, 8850], [30.8, 512, 478, 27200], [LAUNCH_END, 900, 500, 27560]];
+const FLIGHT = [[10, 0, 0, 0], [16.2, 118, 58, 5400], [21, 158, 92, 8200], [23.2, 166, 104, 8900], [25.2, 176, 117, 8850], [HOME_AT, 230, 168, 12100], [HOME_AT + HOME_TIME, 430, 395, 23400], [30.8 + HOME_TIME, 512, 478, 27200], [LAUNCH_END, 900, 500, 27560]];
 function telemetry() {
   const T = launchT; if (T <= 10) return { t: 'T−' + clock(Math.ceil(10 - T)), km: 0, v: 0 }; let i = 1; while (i < FLIGHT.length - 1 && T > FLIGHT[i][0]) i++; const a = FLIGHT[i - 1], b = FLIGHT[i], k = Math.min(1, (T - a[0]) / (b[0] - a[0])), mix = (j: number, p = 1) => a[j] + (b[j] - a[j]) * k ** p;
+  if (homing()) { const q = Math.max(0, 1 - (T - HOME_AT) / HOME_FALL); return { t: 'T+' + clock(Math.floor(mix(1))), km: q * q * 2.8, v: 1150 * q } }
   return { t: 'T+' + clock(Math.floor(mix(1))), km: mix(2, i === 1 ? 2.2 : 1), v: mix(3, i === 1 ? 1.3 : 1) };
 }
 /** The big word and the line under it, for each part of the flight. */
 function flightWords(): [string, string] {
-  const T = launchT, o = T - ORBIT_AT, p = o - STAGE_TIME; if (T < 10) return [String(Math.max(0, Math.ceil(10 - T))), T < 8.6 ? SATS[S.space.m.k].n : 'Ignition'];
+  const T = launchT, o = T < ORBIT_AT ? T - ORBIT_AT : orbitTime(), p = o - STAGE_TIME; if (T < 10) return [String(Math.max(0, Math.ceil(10 - T))), T < 8.6 ? SATS[S.space.m.k].n : 'Ignition'];
+  if (homing()) { const n = (S.space.m.land || []).filter(q => q).length; return ['Landing', T < HOME_AT + HOME_FALL + 1.1 ? 'Boosters coming home' : n === 2 ? 'Both boosters are down' : n ? 'One down, one lost' : 'Both boosters lost'] }
   if (o < 0) return ['Lift-off', T < 16.2 ? 'Climbing' : 'Boosters away']; if (o < 2.2) return ['Boost', 'First stage burning']; if (o < 3.9) return ['Separation', 'First stage falls away']; if (p < 3) return ['Boost', 'Second stage burning'];
   return ['Orbit', p < 4.2 ? 'Engine off' : p < 8.2 ? 'Fairing open' : p < 11 ? 'Satellite released' : p < 13.5 ? 'Wings unfolding' : 'In orbit'];
 }
 function animPad(t: number) {
   if (!pad) return; const dt = Math.min(.1, Math.max(0, t - pad.last)), T = launchT, y = rocketY(), k = pad.r; pad.last = t;
   const quiet = T >= 0; if (quiet !== pad.quiet) { pad.quiet = quiet; for (const c of W.g.children as any[]) if (c.isSprite) c.visible = !quiet }   // no signs in the way of the view
+  const HL = pad.home; if (HL && T < HOME_AT) HL.forEach((h: any, i: number) => { h.b.visible = !S.space.m && T < 0 && i < (S.space.re || 0); if (h.b.visible) { h.b.position.set(h.x, h.y, h.z); h.b.rotation.set(0, 0, 0); h.legs(1); h.fire.visible = false } });
   pad.rk.visible = S.space.built > 1 && (!!S.space.m || T >= 0); if (!pad.rk.visible) { shake = 0; return }
-  const lit = T >= 8.6, power = lit ? Math.min(1, (T - 8.6) / .9) * (.94 + .06 * Math.sin(t * 53)) : 0, tail = y + DECK;
+  pad.rk.visible = pad.rk.visible && !homing();
+  const lit = T >= 8.6 && !homing(), power = lit ? Math.min(1, (T - 8.6) / .9) * (.94 + .06 * Math.sin(t * 53)) : 0, tail = y + DECK;
   shake = lit ? power * .32 * Math.exp(-Math.max(0, y - 20) / 60) : 0;
   pad.rk.position.set(PADX + rocketX() + (T > 8.6 && T < 10.4 ? Math.sin(t * 61) * .035 : 0), tail, 0); pad.rk.rotation.z = -Math.min(.42, Math.max(0, T - 12) ** 2 * .0085);
   k.plumes.forEach((p: any, i: number) => { p.visible = lit && (i === 0 || T < 16); p.scale.set(1, power * (.92 + .08 * Math.sin(t * 41 + i)), 1); p.position.y = -p.geometry.parameters.height / 2 * p.scale.y + .1 }); for (const m of plumeMats) if (m) m.uniforms.power.value = power;
+  homeStep(dt);
   // spent boosters: springs push them off, then they fall behind and tumble
   k.boosters.forEach((b: any) => { const s = b.userData.s, d = Math.max(0, T - 16.2); b.position.set(-d * d * .5, -d * d * 3.4, s * (3.42 + d * 2.4 + d * d * .6)); b.rotation.set(s * d * d * .16, 0, d * .12) });
   pad.glow.visible = lit; if (lit) { pad.glow.position.set(PADX + rocketX(), Math.max(3, tail - 4), 0); pad.glow.scale.setScalar(17 + 26 * night + 2 * Math.sin(t * 37)); pad.glow.material.opacity = power * (.32 + .5 * night) }
@@ -161,8 +183,27 @@ function animPad(t: number) {
     else puff(PADX + rocketX() + (Math.random() - .5) * 2, Math.max(2, tail - 9 - Math.random() * 7), PADZ - 4 - Math.random() * 6, { vx: (Math.random() - .5) * 5, vy: -7, vz: -2 - Math.random() * 5, r: 2.4 + Math.random() * 1.6, grow: 2.3, life: 5.5, a: .55, c: [.88, .86, .83] }) }
 }
 
+/* the way home: a hard brake all the way down, so the speed runs out exactly at the deck. A lost one tips over and goes into the sea */
+const HOMES = [[62, 12], [80, -14]], HOME_FALL = 6;
+function homeStep(dt: number) {
+  const H = pad && pad.home; if (!H || launchT < HOME_AT) return; const land = (S.space.m && S.space.m.land) || [true, true];
+  H.forEach((h: any, i: number) => {
+    const u = launchT - HOME_AT - i * .9, q = Math.max(0, 1 - u / HOME_FALL), high = 125 * q * q, ok = land[i]; if (!homing()) { h.b.visible = false; return } h.b.visible = true; let x = h.x + Math.sin(u * 1.3 + i) * 1.6 * q, y = h.y + high, z = h.z, tilt = Math.sin(u * 1.7 + i) * .05 * q + q * .12;
+    const fall = ok ? 0 : Math.max(0, u - 4.7); if (fall) { x += fall * fall * 3.4; tilt -= fall * fall * .42; if (u > HOME_FALL - .2) y -= (u - HOME_FALL + .2) ** 2 * 9; y = Math.max(-14, y) }
+    const on = u > .3 && u < HOME_FALL + .15 && !(fall > .5), p = on ? Math.min(1, (u - .3) / .5) * (.9 + .1 * Math.sin(launchT * 47 + i)) * (q < .25 ? .6 + q * 1.6 : 1) : 0; h.fire.visible = p > .02; h.fire.scale.set(1, Math.max(.01, Math.min(p, (high + 1.4) / 12)), 1); if (plumeMats[1]) plumeMats[1].uniforms.power.value = 1;
+    const bounce = u > HOME_FALL && ok ? Math.sin((u - HOME_FALL) * 14) * .16 * Math.exp(-(u - HOME_FALL) * 5) : 0; h.b.position.set(x, y + bounce, z); h.b.rotation.set(0, 0, tilt); h.legs(Math.max(0, Math.min(1, (u - 3.4) / 1.1)));
+    if (u > 0 && u < HOME_FALL + .3) { h.owed += dt * (HI() ? 34 : 18); while (h.owed > 1) { h.owed--; if (high < 26) { const a = Math.random() * 6.283, v = 10 + Math.random() * 9; puff(x + Math.cos(a) * 2, 3, PADZ + z + Math.sin(a) * 2, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .6, lift: 1.4, r: 1.1, grow: 2.6, life: 2.4, a: .42, c: [.86, .85, .83] }) } } }
+    if (!h.down && u > HOME_FALL) { h.down = true; if (ok) thud(.22); else { thud(.3); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, v = 4 + Math.random() * 9; puff(x + 4, 0, PADZ + z, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 7 + Math.random() * 12, r: 1.3, grow: 2.2, life: 2.3, a: .6, c: [.9, .95, .98] }) } } }
+  });
+}
+function homeCam() {
+  const u = launchT - HOME_AT, q = Math.max(0, 1 - (u - .5) / HOME_FALL), tall = cam.aspect < .8, x = (HOMES[0][0] + HOMES[1][0]) / 2, fov = tall ? 60 : 44; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
+  cam.position.set(x - 6, 13, Math.min(PADZ + 66, -W.hd - 25)); cam.lookAt(x - 1, 12 + 92 * q * q, PADZ); cam.clearViewOffset();
+}
+
 /** The ground camera watches from the water; from the tower's top on it flies with the rocket. */
 function launchCam(far: number) {
+  if (homing()) return homeCam();
   const T = launchT, x = PADX + rocketX(), y = rocketY() + DECK, k = Math.max(0, Math.min(1, (T - 13) / 3.5)), e = k * k * (3 - 2 * k);
   // the ground camera hangs over the water between the city and the pad, so no building of the player's can ever stand in front; a wide lens makes up for being close
   const shore = -W.hd - 21, z0 = Math.min(PADZ + 64, shore - 4);
@@ -234,7 +275,7 @@ function orbitStart() {
   orb = { first, fire1, gas, towns, sky: sky_, fill, o, shell, sat, fire, cam: cam_, hid: [GL.tags, GL.ring, GL.lane, GL.fleet, GL.sats, GL.alarm, ...Object.values(GL.isle).map((g: any) => g.children[1]), ...Object.keys(GL.isle).filter(m => !known(+m)).map(m => GL.isle[m]), ...Object.values(GL.fog)].map((x: any) => { const v = x.visible; x.visible = false; return [x, v] }) };
 }
 function orbitStep(dt: number) {
-  if (!orb) orbitStart(); const T0 = launchT - ORBIT_AT, T = T0 - STAGE_TIME, q = orb, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (T - a) / (b - a))); return k * k * (3 - 2 * k) }, ease0 = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (T0 - a) / (b - a))); return k * k * (3 - 2 * k) };
+  if (!orb) orbitStart(); const T0 = orbitTime(), T = T0 - STAGE_TIME, q = orb, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (T - a) / (b - a))); return k * k * (3 - 2 * k) }, ease0 = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (T0 - a) / (b - a))); return k * k * (3 - 2 * k) };
   // flying east round the globe, nose along the track, a gentle roll before release
   const a = -.86 + T0 * .02, R_ = GR + 2.1, up = new THREE.Vector3(Math.sin(a), .42, Math.cos(a)).normalize(), fwd = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), side = new THREE.Vector3().crossVectors(up, fwd).normalize(); fwd.crossVectors(side, up);
   q.o.position.copy(up).multiplyScalar(R_); q.o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, fwd)); q.o.rotateZ(.6 + T * .02);

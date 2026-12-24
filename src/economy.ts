@@ -162,7 +162,9 @@ const evOn=k=>!!S.ev&&S.ev.k===k&&S.ev.end>S.t, evMul=on=>S.ev&&S.ev.end>S.t&&on
 const PADS=[{n:'Rocket hangar',cost:1e9,d:'Where the rocket is put together.'},{n:'Launch tower',cost:2e9,d:'Holds the rocket on the pad and fuels it.'},{n:'Mission control',cost:15e8,d:'Runs the countdown and tracks the flight.'}];
 const SATS:Record<string,{n:string;b:number;cat:string;d:string;x:number;t:string}>={com:{n:'Communication satellite',b:.05,cat:'Commercial',d:'shops and malls',x:1,t:'+5% on shops and malls'},nav:{n:'Navigation satellite',b:.1,cat:'Logistics',d:'every delivery',x:1,t:'+10% on every delivery'},biz:{n:'Business data satellite',b:.05,cat:'Office',d:'offices and towers',x:1,t:'+5% on offices and towers'},
  met:{n:'Weather satellite',b:0,cat:'',d:'',x:.6,t:'10 more seconds of disaster warning, 10% less damage'},geo:{n:'Resource mapper',b:0,cat:'',d:'',x:.8,t:'+15% in every deposit you survey'},sea:{n:'Ocean watch satellite',b:0,cat:'',d:'',x:.7,t:'20% fewer pirate raids'}};
-const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=(k='com')=>Math.ceil(2e9*(1+satCount()*.6)*SATS[k].x*(1-.08*orbLv('engine')));
+const LOADING=30, satCount=()=>Object.values(S.space.sats).reduce((a,b)=>a+b,0), missionCost=(k='com')=>Math.ceil(2e9*(1+satCount()*.6)*SATS[k].x*(1-.08*orbLv('engine'))*(1-REUSE*(S.space.re||0)));
+/* each booster that lands takes a tenth off the next launch; now and then one is lost */
+const REUSE=.1, LANDS=.88, landing=(a=Math.random(),b=Math.random())=>[a<LANDS,b<LANDS];
 const tripShare=()=>1-.1*orbLv('drive');
 /* Deep space: the station (permanent), moon trips (a day of bonus) and asteroid probes (a gamble). All timed by CLOCK. */
 const MODULES=[['Power module',3e9,1],['Living quarters',5e9,2],['Science lab',8e9,4],['Docking ring',12e9,6],['Observatory',18e9,8]] as [string,number,number][];
@@ -324,8 +326,8 @@ const A={ // every way the player can change the company
  mapReady:m=>S.hq>=MAPS[m].hq&&(!!MAPS[m].free||S.maps.includes(m-1)),
  map(m){if(S.maps.includes(m)||!known(m)||!A.mapReady(m)||!pay(MAPS[m].cost))return false;S.maps.push(m);return true},
  pad(){const n=PADS[S.space.built];if(S.hq<4||!n||!pay(n.cost))return false;S.space.built++;S.space.spent+=n.cost;return true},
- load(k){if(!SATS[k])return false;const c=missionCost(k);if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};return true},
- orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.spent+=m.cost;S.space.m=null;return m.k},
+ load(k){if(!SATS[k])return false;const c=missionCost(k);if(S.space.built<3||S.space.m||S.space.sats[k]>=3||!pay(c))return false;S.space.m={k,ready:S.t+LOADING,cost:c};S.space.re=0;return true},
+ orbit(){const m=S.space.m;if(!m||m.ready>S.t)return null;S.space.sats[m.k]++;S.space.re=(m.land||landing()).filter(q=>q).length;S.space.spent+=m.cost;S.space.m=null;return m.k},
  war(id){const r=S.rv[id];if(!r||r.war||r.weak>S.t||!pay(warCost(id)))return false;r.war=S.t+45;return true},
  buyout(id){const r=S.rv[id];if(!r||r.war)return false;const v=rvValue(id);if(!pay(rvPrice(id)))return false;delete S.rv[id];S.rvV++;S.b[id]={k:r.k,l:r.l,v};return true},
  acquire(n){if(S.hq<2||S.acq[n])return null;const c=coPrice(n),v=coWorth(n);if(!pay(c))return null;S.acq[n]={v};const got=branches(n);for(const id of got){const r=S.rv[id];S.b[id]={k:r.k,l:r.l,v:rvValue(id)};delete S.rv[id]}S.rvV++;return got},

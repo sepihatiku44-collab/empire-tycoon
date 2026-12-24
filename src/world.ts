@@ -190,7 +190,7 @@ function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t
  if(selM)selM.position.y=.35+Math.sin(t*5)*.15;if(hiM)hiM.position.y=.35+Math.sin(t*5)*.2;
  // day and night
  const ph=(S.t%300)/300;let n=S.set.sky==='day'?0:S.set.sky==='night'?1:S.set.sky==='sunset'?.4:ph<.55?0:ph<.65?(ph-.55)*10:ph<.9?1:1-(ph-.9)*10;night+=(n-night)*Math.min(1,dt*2);const dusk=4*night*(1-night);
- sky.copy(HAZE).lerp(NIGHTC,night).lerp(DUSK,dusk*.55);if(launchT>13)sky.lerp(_c.set('#04070f'),Math.min(1,(launchT-13)/7));scene.background=sky;scene.fog.color.copy(sky);waterU.night.value=night;
+ sky.copy(HAZE).lerp(NIGHTC,night).lerp(DUSK,dusk*.55);if(launchT>13&&!homing())sky.lerp(_c.set('#04070f'),Math.min(1,(launchT-13)/7));scene.background=sky;scene.fog.color.copy(sky);waterU.night.value=night;
  sun.intensity=2.9-2.25*night;sun.color.set('#ffe6bd').lerp(_c.set('#8fb0ff'),night).lerp(_c.set('#ff9a5c'),dusk*.6);hemi.intensity=1.6-.85*night;hemi.color.set('#d4e8ff').lerp(_c.set('#6d8ad8'),night);
  storm+=((evOn('storm')||galeOn()?1:0)-storm)*Math.min(1,dt*1.5);if(storm>.01){sky.lerp(_c.set('#6b8290').multiplyScalar(1-.6*night),storm*.8);scene.fog.color.copy(sky);sun.intensity*=1-.62*storm;hemi.intensity*=1-.22*storm;waterU.night.value=Math.max(night,storm*.42)}envLevels((1-.82*night)*(1-.45*storm));rain.visible=storm>.03;if(rain.visible){rain.position.set(C.x,-(t*85%90),C.z);rain.material.opacity=storm*.6}
  MAT.glass.emissiveIntensity=Math.max(night*1.05,storm*.45);MAT.light.emissiveIntensity=.45+night*1.5+(.12*Math.sin(t*4));curtainM.opacity=.42+.1*night;W.pool.visible=night>.05;W.pool.material.opacity=night*.5}
