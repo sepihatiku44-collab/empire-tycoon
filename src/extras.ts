@@ -68,3 +68,38 @@ HOOKS.push(dt=>{
  if(tick1<1)return;tick1=0;week();
  for(const[id,n,test,v]of AWARDS)if(!S.ach.includes(id)&&test()){S.ach.push(id);give(v,'Award, '+n.toLowerCase());save();break}
  $('giftdot').hidden=!giftReady()});
+
+/* ---------- music and ambient sound, all made on the spot ---------- */
+let amb:{wave:GainNode;music:GainNode}=null,beat=0,nextNote=0,wasIn=0;
+function startAudio(){if(amb||!ac)return;const n=ac.sampleRate*4,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=(v+(Math.random()*2-1)*.05)*.98;d[i]=v}
+ const src=ac.createBufferSource(),lp=ac.createBiquadFilter(),swell=ac.createGain(),lfo=ac.createOscillator(),depth=ac.createGain(),wave=ac.createGain(),music=ac.createGain();
+ src.buffer=buf;src.loop=true;lp.type='lowpass';lp.frequency.value=700;swell.gain.value=.6;lfo.frequency.value=.13;depth.gain.value=.4;lfo.connect(depth).connect(swell.gain);
+ wave.gain.value=0;music.gain.value=0;src.connect(lp).connect(swell).connect(wave).connect(ac.destination);music.connect(ac.destination);src.start();lfo.start();amb={wave,music}}
+function tone(f,at,len,vol,type:OscillatorType='sine',out:AudioNode=amb.music){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(vol,at+len*.3);g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g).connect(out);o.start(at);o.stop(at+len+.05)}
+const CHORDS=[[196,246.9,293.7],[164.8,196,246.9],[130.8,164.8,196],[146.8,185,220]],SCALE=[392,440,493.9,587.3,659.3,784];
+function hush(){if(amb){amb.wave.gain.value=0;amb.music.gain.value=0}}
+function stepAudio(){if(!ac)return;startAudio();const t=ac.currentTime,on=S.set.sound&&!document.hidden;
+ amb.wave.gain.setTargetAtTime(on?.05+.1*Math.max(0,Math.min(1,(C.tz-W.hd*.2)/(W.hd+1))):0,t,.5);
+ amb.music.gain.setTargetAtTime(on&&S.set.music!==false?.8:0,t,.4);
+ if(on&&S.set.music!==false&&t>=nextNote){nextNote=t+1;if(beat%4===0)for(const f of CHORDS[(beat/4|0)%4])tone(f,t,4.4,.018);if(Math.random()<.55)tone(SCALE[Math.random()*SCALE.length|0],t+.5*(Math.random()<.5?1:0),1.2,.022,'triangle');beat++}
+ /* a horn when a ship comes alongside while you are looking at the port */
+ const docked=W.sh.filter(s=>s.tag&&!s.tag.hidden&&/Unloading/.test(s.html||'')).length;
+ if(on&&docked>wasIn&&C.td<300){tone(98,t,1.6,.09,'sawtooth',ac.destination);tone(123.5,t,1.6,.06,'sawtooth',ac.destination)}wasIn=docked}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+
+/* ---------- a scaffold and dust while something is being built or upgraded ---------- */
+let sites:{o:Group3;t:number;w:object;h:number}[]=[];
+function scaffold(id){const p=PLOT[id];if(!p||p.map!==S.map||!W.plots[id])return;const s=p.size===2?31:15,h=Math.min(20,Math.max(5,W.plots[id].top*.8)),g=new Geo;
+ for(const x of[-s/2,0,s/2])for(const z of[-s/2,s/2])g.box(x,0,z,.35,h,.35,'#c78a2c').box(z,0,x,.35,h,.35,'#c78a2c');
+ for(let y=h/3;y<=h;y+=h/3)for(const q of[-s/2,s/2])g.box(0,y,q,s,.22,.5,'#e0a94a').box(q,y,0,.5,.22,s,'#e0a94a');
+ for(let i=0;i<14;i++){const a=i*2.4;g.box(Math.cos(a)*s*.56,.1,Math.sin(a)*s*.56,1+i%3*.5,.7+i%2*.5,1+i%3*.5,'#d8cdb4')}
+ const m=g.mesh(false,false),o=new THREE.Group;o.add(m);o.position.set(p.x,.25,p.z);o.scale.y=.05;W.g.add(o);sites.push({o,t:0,w:W,h})}
+function stepSites(dt){for(const s of sites){s.t+=dt;s.o.scale.y=Math.max(.05,Math.min(1,s.t*3,(2.4-s.t)*2.5));if(s.t>=2.4&&s.w===W)free(s.o)}sites=sites.filter(s=>s.t<2.4&&s.w===W)}
+for(const key of['buy','up']){const act=ACT[key];ACT[key]=(id,k)=>{const before=S.b[id]?S.b[id].l:0;act(id,k);if(S.b[id]&&S.b[id].l>before)scaffold(id)}}
+
+/* ---------- weather: a spell of sea fog now and then ---------- */
+let fogAmt=0,fogBase:number[]=null;
+function stepWeather(dt){const f:any=scene.fog;if(!fogBase)fogBase=[f.near,f.far];const want=S.set.weather!==false&&(S.t+120)%320>272?1:0;fogAmt+=(want-fogAmt)*Math.min(1,dt*.35);
+ /* the fog starts just short of what the camera is looking at, so the city fades but never vanishes */
+ f.near=fogBase[0]+(C.d*.55-fogBase[0])*fogAmt;f.far=fogBase[1]+(C.d*2.4-fogBase[1])*fogAmt}
+HOOKS.push(dt=>{stepAudio();stepSites(dt);stepWeather(dt)});
