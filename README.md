@@ -1,5 +1,7 @@
 # Empire Tycoon: Global Business
 
+**▶ Main sekarang:** https://sepihatiku44-collab.github.io/empire-tycoon/
+
 ## Susunan
 
 | Bahagian | Tugas | Fail |
@@ -17,7 +19,7 @@ Perlu Python 3 dengan NumPy, serta Node.js.
 
 ```sh
 npm install
-./build.sh          # hasil: dist/index.html (satu fail, berdiri sendiri)
+./build.sh          # hasil: docs/index.html (satu fail, berdiri sendiri)
 ```
 
 `index.html` memuatkan Three.js 0.160.0 dan fon daripada CDN, jadi perlu sambungan internet semasa dimainkan.

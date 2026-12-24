@@ -6,5 +6,5 @@ python3 tools/gen_models.py gen/meshes.js
 npx tsc
 { cat src/page.html
   for f in gen/meshes.js build/economy.js build/materials.js build/models.js build/world.js build/game.js; do echo '<script>'; cat $f; echo '</script>'; done
-  echo '</body></html>'; } > dist/index.html
-ls -l dist/index.html
+  echo '</body></html>'; } > docs/index.html
+ls -l docs/index.html
