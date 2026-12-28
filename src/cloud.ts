@@ -17,6 +17,29 @@ const CLOUD = (() => {
   const local = () => playing ? S : readSave(null);
   const parse = (c: any) => { try { const d = JSON.parse(c.data); return d && d.v === 1 && isFinite(d.cash) ? d : null } catch { return null } };
 
+  /* Cloud-first sync policy. Preserve a recovery copy before replacing a divergent local save. */
+  const equivalent = (a: any, b: any) => !!a && !!b && a.saved === b.saved
+    && a.name === b.name && a.cash === b.cash && a.earned === b.earned;
+  const backupLocal = (mine: any): boolean => {
+    if (!mine || !mine.started || !user) return true;
+    try {
+      const key = 'empire-tycoon-recovery-' + user.id;
+      const old = localStorage.getItem(key);
+      // Keep the latest recoverable local progress, never replace a newer backup with older data.
+      const prior = old ? JSON.parse(old) : null;
+      if (!prior || !(Number(prior.saved) >= Number(mine.saved))) localStorage.setItem(key, JSON.stringify(mine));
+      return true;
+    } catch { return false }
+  };
+  const useCloud = (c: any, mine: any): boolean => {
+    const remote = parse(c);
+    if (!remote) return false;
+    if (equivalent(mine, remote)) { setMark(c.saved); ready = true; say('Cloud save selected'); return true }
+    if (!backupLocal(mine)) { clash = c; say('Cloud found, but device backup failed. Choose a save.'); ask(); return true }
+    apply(c); return true;
+  };
+
+
   function show() {
     const b = document.getElementById('csb');
     if (b) b.hidden = !sb || !!user;
@@ -54,10 +77,16 @@ const CLOUD = (() => {
       if (user !== who) return;
       const mine = local(), has = !!(mine && mine.started);
       if (c && parse(c)) {
-        const m = mark();
-        if (!has) return apply(c);
-        if (!(m && m.saved === c.saved) && mine.saved !== c.saved) { clash = c; return ask() }
-        setMark(c.saved);
+        const m = mark(), remote = parse(c);
+        // An unchanged cloud baseline may safely accept fresh progress made on this device.
+        if (has && m && m.saved === c.saved) {
+          ready = true; say('Cloud save active');
+          if (mine.saved > remote.saved) write();
+          return;
+        }
+        // On a different device or cloud revision, the valid cloud is authoritative.
+        // A divergent local copy is saved for recovery before any overwrite.
+        if (useCloud(c, mine)) return;
       }
       ready = true; say('Signed in');
       if (has) write(!c);
@@ -75,7 +104,7 @@ const CLOUD = (() => {
       const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
       if (error) throw error;
       if (r.refused) refused(r);
-      else if (r.clash) { clash = r; ready = false; ask() }
+      else if (r.clash) { ready = false; useCloud(r, d) }
       else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
@@ -183,7 +212,7 @@ const CLOUD = (() => {
     use(which: string) {
       if (!clash) return;
       const c = clash; clash = null; closeAsk();
-      if (which === 'cloud') return apply(c);
+      if (which === 'cloud') return useCloud(c, local());
       ready = true; write(true);
     },
     /* called after every local save; writes at most once a minute unless asked to now */
