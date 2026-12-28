@@ -129,8 +129,9 @@ const CLOUD = (() => {
     }catch(e){return{ok:false,reason:'Network or server error'}}
   }
   function warnUnsaved(reason:string){
-    blocked=true;ready=false;wasPlaying=playing;playing=false;
+    blocked=true;ready=false;
     if(document.getElementById('cloud-unsaved'))return;
+    wasPlaying=playing;playing=false;
     const box=document.createElement('div');box.id='cloud-unsaved';document.body.append(box);
     box.style.cssText='position:fixed;inset:0;z-index:27;display:grid;place-items:center;background:#0f262cdd;padding:16px;overflow:auto';
     box.innerHTML='<div role="alertdialog" aria-modal="true" aria-label="Cloud save unsuccessful" style="width:min(410px,100%);padding:20px;border-radius:16px;background:var(--paper);display:grid;gap:12px">'
@@ -162,6 +163,7 @@ const CLOUD = (() => {
       busy=false;
       if(!res.ok){warnUnsaved('Cloud rejected save: '+res.reason);return false}
       blocked=false;say('Cloud save confirmed at '+new Date().toLocaleTimeString());
+      if(urgent)toast('Cloud save confirmed','good');
       if(dirty||S.saved!==d.saved)setTimeout(()=>{if(ready&&!blocked)void write(false)},1000);
       return true;
     })();
