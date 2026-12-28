@@ -7,7 +7,7 @@ type MatKey = 'solid' | 'glass' | 'light' | 'metal' | 'skin';
 
 interface Kind { n: string; cat: Cat; zone: Zone; size: number; price: number; inc: number; work: number; hq?: number; d: string; out?: string; in?: Record<string, number>; rate?: number; maps?: number[]; dig?: number }
 interface Biz { k: string; l: number; v: number; done?: number; dur?: number; p?: number; prest?: number; wear?: number; dep?: { left: number; total: number; g: number }; sv?: number; sg?: number; fresh?: number; mgr?: number; promo?: number; cool?: number }
-interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number }
+interface RivalShop { r: string; k: string; l: number; war?: number; weak?: number; reactType?: 'upgrade' | 'discount' | 'delivery'; reactUntil?: number; reactCool?: number }
 interface Plot { id: string; map: number; d: string; x: number; z: number; size: number; zone: Zone; r: number; c: number; no: number }
 interface Haul { n: string; cost: number; load: number; t: number }
 interface Unit { key: string; mode: Mode; k: string; i: number; def: Haul; t: number }
