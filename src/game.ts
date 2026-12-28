@@ -54,13 +54,26 @@ const haulsOf=(m:Mode):[string,Haul,number,string][]=>m==='truck'?Object.keys(VE
 const haulOf=(m:Mode,k:string)=>haulsOf(m).find(h=>h[0]===k);
 /* how many "Fill slots" would buy: as far as free slots and cash go */
 const fillCount=(m:Mode,k:string)=>{const h=haulOf(m,k);if(!h)return 0;let n=Math.min(allSlots(m)-usedSlots(m),Math.floor(S.cash/h[1].cost));if(!h[1].load)n=Math.min(n,10-h[2]);if(m==='ship')n=Math.min(n,SHIP_MAX-h[2]);return Math.max(0,n)};
+function trainEvolutionCard(){
+ const lvl=trainEvolutionLevel(),current=trainEvolution();
+ return `<section class="train-evolution" aria-label="Train evolution">
+   <div class="train-evo-head"><strong>🚄 Train Evolution</strong><span>Level ${lvl} / 10</span></div>
+   <p class="note">Current design: <b>${current.name}</b> · ${current.kmh} km/h concept speed</p>
+   <div class="train-evo-steps">${TRAIN_EVOLUTION.map((d,i)=>`<div class="train-evo-step ${i+1===lvl?'current':i<lvl?'done':'locked'}">
+      <span class="num">${i+1}</span><span><b>${d.name}</b><small>${d.kmh} km/h · ${d.track}</small></span>
+      <span aria-label="${i+1<=lvl?'Unlocked':'Locked'}">${i+1<lvl?'✓':i+1===lvl?'ACTIVE':'🔒'}</span>
+   </div>`).join('')}</div>
+   <p class="note">Earn higher visual tiers by building and upgrading Train Terminals (total terminal levels). Visual railway motion becomes faster, capped for city curves. Cargo rate, company income and Cloud Save remain unchanged. Advanced track types are visual concepts only.</p>
+   <button class="b alt" data-a="open|biz">Manage Train Terminals</button>
+ </section>`;
+}
 function modeCard(m:Mode){const F=FLEET[m],on=fleetOpen===m,used=usedSlots(m),max=allSlots(m),locked=m==='ship'&&S.hq<2,rate=haulsOf(m).reduce((a,h)=>a+perSec(h[1],m)*h[2],0);
  const head=`<button class="modehead" data-a="fleet|${m}" aria-expanded="${on}"><span><b>${F.n}</b><small>${locked?'Needs Corporate HQ':max?`${used} of ${max} ${F.slot} · ${CARGO[S.cargo[m]].n}`:'No '+KINDS[F.home].n.toLowerCase()+' yet'}</small></span><b class="num">${fmt(rate)}/s</b><i aria-hidden="true">${on?'▲':'▼'}</i></button>`;
  if(!on)return`<div class="mode">${head}</div>`;
  if(locked)return`<div class="mode">${head}<p class="note">Cargo ships need a Corporate HQ, the Port district and a port facility.</p>${btn('open|hq','Go to HQ')}</div>`;
  const cargo=`<div class="cargoline"><span>Carrying <b>${CARGO[S.cargo[m]].n}</b> · <span class="num">${fmt(CARGO[S.cargo[m]].v*trade())}</span> a container</span><button class="b alt" data-a="cargopick">${cargoPick?'Close':'Change'}</button></div>`+(cargoPick?`<div class="chips">${Object.keys(CARGO).map(k=>`<button class="${cargoOpen(k)?'':'lk'}" data-a="${cargoOpen(k)?`cargo|${m}|${k}`:`say|Needs ${CARGO[k].need} warehouse level${CARGO[k].need>1?'s':''} in total`}" aria-pressed="${S.cargo[m]===k}">${CARGO[k].n}<small class="num">${cargoOpen(k)?fmt(CARGO[k].v*trade())+' a container':CARGO[k].need+' warehouse level'+(CARGO[k].need>1?'s':'')}</small></button>`).join('')}</div>`:'');
  const rows=haulsOf(m).map(([k,d,n,a])=>{const top=m==='ship'&&n>=SHIP_MAX,full=used>=max||top||(!d.load&&n>=10),fill=fillCount(m,k);return`<div class="veh"><img alt="" src="${THUMB[k]}"><div><h4>${d.n} <span class="num">×${n}${m==='ship'?` of ${SHIP_MAX}`:''}</span></h4><p>${d.load?`<b class="num">${fmt(perSec(d,m))}/s</b> each<br>${d.load<1?'¼':d.load} cont. every ${d.t}s`:'<b>+2% income</b> each<br>up to 10 cars'}</p></div><div class="vbuy">${full?`<span class="note">${top?'Limit reached':'Full'}</span>`:btn(a,'Buy',d.cost)+(fill>1?`<button class="b alt" data-a="fill|${m}|${k}">Fill ×${fill} <span class="num">${fmt(fill*d.cost)}</span></button>`:'')}</div></div>`}).join('');
- return`<div class="mode on">${head}${m==='ship'?dockCard():''}${max?cargo+rows+(m==='ship'&&max>=SHIP_MAX*3?`<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>`:used>=max?`<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>`:''):btn('place|'+F.home,'Build a '+KINDS[F.home].n.toLowerCase())}</div>`}
+ return`<div class="mode on">${head}${m==='ship'?dockCard():''}${m==='train'?trainEvolutionCard():''}${max?cargo+rows+(m==='ship'&&max>=SHIP_MAX*3?`<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>`:used>=max?`<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>`:''):btn('place|'+F.home,'Build a '+KINDS[F.home].n.toLowerCase())}</div>`}
 const dockCard=()=>{const l=S.dock,d=DOCKS[l-1],n=DOCKS[l],pc=(v:number)=>'+'+Math.round((v-1)*100)+'%';return`<div class="box"><div class="top"><h3>Dock: ${d.n}</h3><b>Level ${l} of 5</b></div><div class="pips" aria-label="Level ${l} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=l?'f':''}"></i>`).join('')}</div><p style="margin:6px 0">${l>1?`Ships earn <b>${pc(dockPay())}</b> a trip and sail <b>${pc(dockFast())}</b> faster, on every island.`:'Better docks pay more for each trip and send ships back sooner, on every island.'}</p>${n?`<p class="note" style="margin:0 0 8px">Next: <b>${n.n}</b>. ${n.d} Pay ${pc(dockPay(l+1))}, speed ${pc(dockFast(l+1))}.</p>${S.hq<n.hq?`<button class="b off" data-a="say|Needs ${HQS[n.hq].n}">${fmt(n.cost)}<small>Needs ${HQS[n.hq].n}</small></button>`:btn('dockup','Upgrade dock',n.cost)}`:'<p class="note" style="margin:0">The best port in the world.</p>'}</div>`};
 /* Read-only district audience forecast: no save, tax or income modifications. */
 /* Phase D: visible, bounded demand forecast. Not part of server-checked income yet. */

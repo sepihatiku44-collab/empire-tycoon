@@ -70,5 +70,5 @@ interface World { dock?: any; yard?: any[];
   id: number; g: Group3; hw: number; hd: number; A: number; B: number; RN: number; CN: number; view: any;
   plots: Record<string, PlotView>; unit: Mover[]; cars: any[]; anim: Anim[];
   quay?: { x0: number; x1: number; z: number; cx: number }; spurX?: number; ferry?: { x: number; z: number };
-  isles?: { m: number; box: Box3D }[]; curtain?: Record<string, any>; pool?: any; tr?: any; sh?: any[]; cr?: any[]; trS?: number; people?: any;
+  isles?: { m: number; box: Box3D }[]; curtain?: Record<string, any>; pool?: any; tr?: any; sh?: any[]; cr?: any[]; trS?: number; trainVisualLevel?: number; people?: any;
 }
