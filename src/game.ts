@@ -93,9 +93,11 @@ function rivalIntel(id:string){
  else if(ongoing)advice='Your price war is running. Check back after the timer; do not start another costly action yet.';
  else if(promotions.length)advice='Your local promotion is active. Keep the boost; a price war or buyout is optional.';
  else advice='Protect your market share: start a free building promotion or assess a price war. Both have trade-offs.';
- const status=weak?'Vulnerable':ongoing?'Fighting back':promotions.length?'Under promotional pressure':'Established';
+ const active=(r.reactUntil||0)>S.t;
+ const response=active?(r.reactType==='upgrade'?'Expanded its rival branch':r.reactType==='delivery'?'Advertising free local delivery':'Advertising a competing discount'):'';
+ const status=weak?'Vulnerable':ongoing?'Fighting back':active?'Counter-campaign active':promotions.length?'Under promotional pressure':'Established';
  return `<div class="rival-intel" role="note"><div class="district-head"><span>🧠 Competitor intelligence</span><strong>${status}</strong></div>
- <p>${esc(advice)}</p><div class="rival-intel-facts"><span>Your nearby properties<b>${relevant.length}</b></span><span>Active promotions<b>${promotions.length}</b></span><span>Price war cost<b>${fmt(priceWar)}</b></span><span>Buyout price<b>${fmt(buyout)}</b></span></div><p><small>${markup}. Current game AI already expands and upgrades rival branches; this is a decision aid, not a new income penalty.</small></p>
+ <p>${esc(advice)}</p>${active?`<p><b>AI reaction:</b> ${esc(response)} · ${Math.ceil(r.reactUntil-S.t)}s remaining. ${r.reactType==='upgrade'?'Branch level increased; this may increase the acquisition cost.':'Marketing only; no additional income penalty.'}</p>`:'' }<div class="rival-intel-facts"><span>Your nearby properties<b>${relevant.length}</b></span><span>Active promotions<b>${promotions.length}</b></span><span>Price war cost<b>${fmt(priceWar)}</b></span><span>Buyout price<b>${fmt(buyout)}</b></span></div><p><small>${markup}. Current game AI already expands and upgrades rival branches; this is a decision aid, not a new income penalty.</small></p>
  ${!promotions.length&&relevant.length?btn('open|man|'+relevant[0],'Manage nearby property',null,'alt'):''}</div>`;
 }
 const V={
