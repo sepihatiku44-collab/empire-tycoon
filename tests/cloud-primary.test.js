@@ -16,7 +16,7 @@ test('cloud-only session requires authenticated ready state before gameplay',()=
 });
 test('new company creation awaits server acknowledgement',()=>{
  assert.match(game,/const ok=await CLOUD\.saveNow\(\)/);
- assert.match(game,/if\(!ok\)\{S\.started=false;showStart\(\);return\}/);
+ assert.match(game,/if\(!ok\)\{showStart\(\);return\}/);
  assert.match(cloud,/if\(!r\?\.ok\)/);
  assert.match(cloud,/baseline=d\.saved;cloudRecord=/);
 });
@@ -38,4 +38,14 @@ test('legacy migration is explicit and requires server validation',()=>{
  assert.match(cloud,/confirm\('Import older device company to Cloud/);
  assert.match(cloud,/await upload\(d,true,baseline\)/);
  assert.match(cloud,/Original Cloud company kept/);
+});
+
+test('failed first save remains retryable without losing in-memory company',()=>{
+ assert.doesNotMatch(game,/if\(!ok\)\{S\.started=false/);
+ assert.match(cloud,/data-cloud-unsaved="retry"/);
+ assert.match(cloud,/if\(ok\)\{playing=wasPlaying;box\.remove\(\)/);
+});
+test('PWA has a distinct cache name for Cloud-only application',()=>{
+ const sw=fs.readFileSync('docs/sw.js','utf8');
+ assert.match(sw,/empire-v2-cloud-only/);
 });
