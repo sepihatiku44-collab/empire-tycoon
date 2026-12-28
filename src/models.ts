@@ -116,8 +116,61 @@ const VM={
  cont:g=>{VM.cab(g,'#d8432e')},
  exec:g=>{g.add('sedan')},
  hover:g=>{g.box(0,.2,0,1.8,.5,4,'#f7f7f3',{t:.7}).box(0,.7,-.1,1.2,.5,2,'#7cc7e0',{t:.6,m:'glass'}).box(0,0,0,1.5,.2,3.4,'#7fe3ff',{m:'light',bot:1})},
- loco:g=>{g.add('engine')},
- wagon:g=>{g.box(0,.75,0,2.2,.3,6.6,'#46555c');P.wheels(g,.9,[-2.4,2.4],.42)},
+ loco:(g,l=trainEvolutionLevel())=>{
+  if(l===1){g.add('engine');return}
+  const d=TRAIN_EVOLUTION[l-1],modern=l>=5,maglev=l>=8;
+  const body=d.color,trim=d.stripe;
+  // Lightweight procedural silhouettes; each tier progressively streamlines.
+  if(!maglev)P.wheels(g,.9,[-2.55,2.55],.43);
+  g.box(0,.85,0,2.45,1.5,6.5,body);
+  g.box(0,1.82,-.5,2.28,.65,modern?4.6:4.1,body);
+  g.box(0,2.15,-.8,2.06,.15,3.8,modern?'#e3edf1':'#3b515a');
+  g.box(0,1.2,-2.8,2.48,.21,.35,trim);
+  for(const side of[-1,1]){
+   g.box(side*1.238,1.02,0,.05,.2,5.8,trim);
+   g.box(side*1.15,1.74,-1.25,.05,.35,1.55,'#24495e',{m:'glass'});
+   if(l>=3)g.box(side*1.235,.45,0,.045,.13,5.9,trim);
+   if(maglev)g.box(side*1.18,.3,0,.2,.17,6.6,'#4fe5ef',{m:'light'});
+  }
+  if(modern){
+   // Three tapering segments form the distinctive bullet-train front.
+   g.box(0,.92,2.92,2.05,1.12,1.28,body);
+   g.box(0,.74,3.72,1.45,.78,.85,body);
+   g.box(0,.59,4.25,.84,.46,.52,body);
+   g.box(0,1.54,2.95,1.72,.35,.09,'#276685',{m:'glass'});
+   g.box(0,.8,4.52,.58,.11,.07,trim,{m:'light'});
+   if(l>=7)g.box(0,2.3,-1.2,1.25,.12,3.5,trim);
+  }else{
+   g.box(0,1.45,3.18,2.28,.74,.23,'#334f60',{m:'glass'});
+   g.box(0,1,3.45,1.7,.22,.15,trim);
+   g.box(0,1.92,-2.5,1.65,.35,.7,'#253948');
+  }
+  if(l>=3&&l<=7){
+   // Pantograph-like lightweight outline for electrified stock.
+   for(const x of[-.5,.5])g.box(x,2.3,-1.2,.12,.43,.12,'#586974');
+   g.box(0,2.57,-1.2,1.55,.08,.15,'#46535c');
+  }
+  if(maglev){
+   g.box(0,.22,0,2.65,.17,6.9,'#31485e');
+   g.box(0,.32,0,2.12,.07,6.4,trim,{m:'light'});
+   if(l>=9)g.box(0,2.37,-1.1,1.6,.12,3.8,trim);
+   if(l>=10){g.box(0,2.53,-1.1,1.1,.12,3.3,'#bce7ef');g.box(0,.35,-3.1,2.38,.1,.4,'#50e7ff',{m:'light'})}
+  }
+ },
+ wagon:(g,l=trainEvolutionLevel(),cargoColor='#d3e5ec')=>{
+  if(l<5){g.box(0,.75,0,2.2,.3,6.6,'#46555c');P.wheels(g,.9,[-2.4,2.4],.42);return}
+  const d=TRAIN_EVOLUTION[l-1],maglev=l>=8;
+  if(!maglev)P.wheels(g,.9,[-2.4,2.4],.38);
+  g.box(0,.82,0,2.26,1.4,6.55,d.color);
+  g.box(0,1.6,0,2.1,.23,6.25,'#eff3f2');
+  g.box(0,.94,-2.9,2.31,.14,.3,d.stripe);
+  for(const side of[-1,1]){
+   g.box(side*1.14,.88,0,.06,.2,5.9,d.stripe);
+   g.box(side*1.15,1.28,0,.07,.35,3.4,cargoColor);
+   if(maglev)g.box(side*1.12,.28,0,.1,.12,6.2,'#4fe5ef',{m:'light'});
+  }
+  if(maglev)g.box(0,.2,0,2.5,.14,6.7,'#374d60');
+ },
  sail:g=>{g.ext([[-.9,.6],[-.5,-.2],[.5,-.2],[.9,.6]],0,4,'#fff').cyl(0,.6,.3,.08,.05,6,'#8a5a3a',{n:4});g.tri([0,6.2,.2],[0,1,.2],[0,1,-2.4],'#fff').tri([0,6.2,.2],[0,1,-2.4],[0,1,.2],'#fff').tri([0,5.4,.5],[0,1,2.2],[0,1,.5],'#e2542c').tri([0,5.4,.5],[0,1,.5],[0,1,2.2],'#e2542c')},
 };
 
