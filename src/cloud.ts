@@ -6,6 +6,7 @@ const SUPA_KEY = 'sb_publishable_KdsQrcrQdlEHDBTOc00YeA_uYN11_Mc';
 const CLOUD = (() => {
   let sb:any=null,user:any=null,ready=false,clash:any=null,busy=false,last=0,status='',baseline=0;
   let inflight:Promise<boolean>|null=null,legacy:any=null,cloudRecord:any=null,blocked=false,wasPlaying=false;
+  let saveTimer:any=null,dirty=false;
   const table=()=>sb.from('saves');
   const must=(r:any)=>{if(r.error)throw r.error;return r.data};
   const parse=(c:any)=>{try{const d=JSON.parse(c.data);return d&&d.v===1&&d.started&&Number.isFinite(d.cash)&&Number.isFinite(d.saved)?d:null}catch{return null}};
@@ -150,6 +151,8 @@ const CLOUD = (() => {
   async function write(urgent=false):Promise<boolean>{
     if(!user||!ready||clash||!S.started)return false;
     if(inflight)return inflight;
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null}
+    dirty=false;
     const d=JSON.parse(JSON.stringify(S));
     d.saved=Math.max(Date.now(),baseline+1,d.saved||0);
     S.saved=d.saved;
@@ -158,7 +161,9 @@ const CLOUD = (() => {
       const res=await upload(d,false,baseline);
       busy=false;
       if(!res.ok){warnUnsaved('Cloud rejected save: '+res.reason);return false}
-      blocked=false;say('Cloud save confirmed at '+new Date().toLocaleTimeString());return true;
+      blocked=false;say('Cloud save confirmed at '+new Date().toLocaleTimeString());
+      if(dirty||S.saved!==d.saved)setTimeout(()=>{if(ready&&!blocked)void write(false)},1000);
+      return true;
     })();
     try{return await inflight}finally{inflight=null}
   }
@@ -230,7 +235,9 @@ const CLOUD = (() => {
       if(event==='PASSWORD_RECOVERY')setTimeout(newPassword,0);
       const u=session?session.user:null;
       if((u&&u.id)===(user&&user.id))return show();
+      const oldUser=user;
       user=u;ready=false;clash=null;baseline=0;cloudRecord=null;blocked=false;closeAsk();
+      if(oldUser&&oldUser.id!==u?.id)cloudAccountChanged();
       if(u)setTimeout(sync,0);
       else say('Sign in required: Cloud-only save.');
       show();setTimeout(()=>SHOP.signedChange(),0);
@@ -246,7 +253,10 @@ const CLOUD = (() => {
     publish:async()=>{if(!user||!playing)return;if(!S.set.share){must(await sb.from('players').delete().eq('user_id',user.id));return}save();await write(true)},
     signOut(){if(playing&&!confirm('Sign out? Only the last Cloud-confirmed save survives a reload.'))return;void sb?.auth.signOut()},
     async use(which:string){if(!clash)return;if(which==='local')return importLegacy();const c=clash;clash=null;legacy=null;closeAsk();const d=parse(c);if(d&&loadRemote(d)){baseline=c.saved;cloudRecord=c;ready=true;say('Cloud company selected.')}else say('Cloud company could not be loaded.')},
-    push(urgent?:boolean){if(blocked||!ready||!user)return;if(urgent||Date.now()-last>20000)void write(!!urgent)},
+    push(urgent?:boolean){if(blocked||!ready||!user)return;dirty=true;
+      if(urgent){if(saveTimer){clearTimeout(saveTimer);saveTimer=null}void write(true);return}
+      if(!saveTimer)saveTimer=setTimeout(()=>{saveTimer=null;void write(false)},1000);
+    },
     async wipe(){if(!user||!ready||busy)return false;try{
       must(await sb.from('players').delete().eq('user_id',user.id));must(await table().delete().eq('user_id',user.id));
       baseline=0;cloudRecord=null;return true;
