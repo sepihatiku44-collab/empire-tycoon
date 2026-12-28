@@ -38,6 +38,8 @@ jobs:
         run: npm test
       - name: Build generated game
         run: ./build.sh
+      - name: Verify economy release safety gate
+        run: node tools/economy-release-preflight.js
       - name: Verify published bundle has new features
         run: |
           test -s docs/index.html
