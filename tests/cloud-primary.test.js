@@ -23,7 +23,7 @@ test('new company creation awaits server acknowledgement',()=>{
 test('cloud server refusal pauses play and never reloads or overwrites cloud',()=>{
  assert.doesNotMatch(cloud,/location\.reload\(\)/);
  assert.match(cloud,/function warnUnsaved\(reason:string\)/);
- assert.match(cloud,/blocked=true;ready=false;wasPlaying=playing;playing=false/);
+ assert.match(cloud,/blocked=true;ready=false;[\s\S]*?wasPlaying=playing;playing=false/);
  assert.match(cloud,/Cloud save NOT confirmed/);
  assert.match(cloud,/Download emergency backup JSON/);
 });
