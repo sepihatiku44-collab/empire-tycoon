@@ -61,8 +61,9 @@ const CLOUD = (() => {
       legacy=null;clash=null;ready=loadRemote(d);
       say(ready?'Legacy company imported and saved to Cloud.':'Cloud accepted import but failed to display it.');
     }else{
-      if(cloudRecord){ready=loadRemote(parse(cloudRecord));baseline=cloudRecord.saved}
-      else ready=true;
+      if(cloudRecord&&!playing){ready=loadRemote(parse(cloudRecord));baseline=cloudRecord.saved}
+      else if(!cloudRecord)ready=true;
+      // Never discard an active in-memory company after failed import.
       say('Import was not accepted. Original Cloud company kept. '+res.reason);
     }
   }
@@ -218,7 +219,7 @@ const CLOUD = (() => {
 
   const script=(src:string)=>new Promise<void>((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=no;document.head.append(s)});
   async function start(){
-    if(!/(\\.github\\.io|^localhost)$/.test(location.hostname))return;
+    if(!/(\.github\.io|^localhost)$/.test(location.hostname))return;
     try{
       await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
       sb=(window as any).supabase.createClient(SUPA_URL,SUPA_KEY);
@@ -247,7 +248,7 @@ const CLOUD = (() => {
     async use(which:string){if(!clash)return;if(which==='local')return importLegacy();const c=clash;clash=null;legacy=null;closeAsk();const d=parse(c);if(d&&loadRemote(d)){baseline=c.saved;cloudRecord=c;ready=true;say('Cloud company selected.')}else say('Cloud company could not be loaded.')},
     push(urgent?:boolean){if(blocked||!ready||!user)return;if(urgent||Date.now()-last>20000)void write(!!urgent)},
     async wipe(){if(!user||!ready||busy)return false;try{
-      must(await table().delete().eq('user_id',user.id));must(await sb.from('players').delete().eq('user_id',user.id));
+      must(await sb.from('players').delete().eq('user_id',user.id));must(await table().delete().eq('user_id',user.id));
       baseline=0;cloudRecord=null;return true;
     }catch(e){fail(e);return false}},
     panel(){if(!sb)return '<p class="note">Cloud unavailable. Sign in when connection returns.</p>';
