@@ -16,7 +16,7 @@ function loadGuards(root=ROOT){
  const context={Math,Date,JSON,console};
  const a=vm.createContext({...context}),b=vm.createContext({...context});
  vm.runInContext(browser+'\nthis._source={guard:GUARD,fresh,PLOTS,fits};',a,{timeout:4000});
- vm.runInContext(server+'\nthis._source={guard:rules(),PLOTS,fits};',b,{timeout:4000});
+ vm.runInContext(server+'\nthis._source={guard:rules()};',b,{timeout:4000});
  return {browser:a._source,edge:b._source};
 }
 function testCases(env){
