@@ -81,8 +81,8 @@ function marketSignals(p:Plot){
  return {rivalSites,campaigns,ownPromos,sitePenalty,campaignPenalty,promotionBonus};
 }
 function districtAudience(p:Plot){
- const labels={A:'Residents & commuters',B:'Office workers & shoppers',C:'Professionals & tourists',D:'Industrial staff',E:'Port workers & travelers',F:'Factory workers',G:'Energy sector workers'};
- const base={A:62,B:82,C:94,D:49,E:72,F:52,G:48};
+ const labels:Record<string,string>={A:'Residents & commuters',B:'Office workers & shoppers',C:'Professionals & tourists',D:'Industrial staff',E:'Port workers & travelers',F:'Factory workers',G:'Energy sector workers'};
+ const base:Record<string,number>={A:62,B:82,C:94,D:49,E:72,F:52,G:48};
  const district=p.map===1?p.d:'X';
  const neighbors=Object.keys(S.b).reduce((n,id)=>{const q=PLOT[id];return n+(q&&q.map===p.map&&Math.hypot(q.x-p.x,q.z-p.z)<45?1:0)},0);
  const competition=Object.keys(S.b).reduce((n,id)=>{const q=PLOT[id],b=S.b[id];return n+(q&&q.map===p.map&&Math.hypot(q.x-p.x,q.z-p.z)<35&&KINDS[b.k]?.cat==='Commercial'?1:0)},0);
