@@ -1,75 +1,40 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const fs = require('node:fs');
-const source = fs.readFileSync('src/cloud.ts','utf8');
-const start = source.indexOf('  async function sync() {');
-const end = source.indexOf('\n  /* Nothing is written straight to the database',start);
-assert.ok(start >= 0 && end > start,'cloud sync function found');
-const syncSource=source.slice(start,end);
-
-const company=(saved,cash=100)=>({v:1,started:true,saved,cash,earned:200,name:'Test Co'});
-async function caseSync({localSave,cloudSave,markSaved=null,restorePending=false}) {
-  const who={id:'player-1'},calls=[];
-  const keys=new Map(restorePending?[['empire-tycoon-restore-pending',who.id]]:[]);
-  const ctx={
-    user:who,ready:false,clash:null,
-    fetchRow:async()=>cloudSave?{saved:cloudSave.saved,data:JSON.stringify(cloudSave)}:null,
-    local:()=>localSave,
-    parse:r=>JSON.parse(r.data),
-    mark:()=>markSaved===null?null:{saved:markSaved},
-    equivalent:(a,b)=>a?.saved===b?.saved&&a?.cash===b?.cash&&a?.name===b?.name&&a?.earned===b?.earned,
-    setMark:n=>calls.push('mark:'+n),
-    useCloud:()=>{calls.push('useCloud');return true},
-    write:()=>calls.push('write'),
-    ask:()=>calls.push('ask'),
-    say:msg=>calls.push('say:'+msg),
-    fail:e=>{throw e},
-    sessionStorage:{getItem:k=>keys.get(k)||null,removeItem:k=>keys.delete(k)},
-    setTimeout:()=>{},playing:false
-  };
-  vm.createContext(ctx);
-  vm.runInContext(syncSource+'\nthis.runSync=sync;',ctx);
-  await ctx.runSync();
-  return {calls,ready:ctx.ready,clash:ctx.clash,keys};
-}
-test('same cloud baseline and newer local progress uploads, without overwriting',async()=>{
-  const r=await caseSync({localSave:company(200),cloudSave:company(100),markSaved:100});
-  assert.equal(r.ready,true);
-  assert.ok(r.calls.includes('write'));
-  assert.ok(!r.calls.includes('useCloud'));
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('src/cloud.ts','utf8');
+const game=fs.readFileSync('src/game.ts','utf8');
+test('older save is read only, never automatically deleted after cloud migration',()=>{
+ assert.match(source,/for\(const key of \[KEY,'empire-tycoon-recovery-'/);
+ assert.match(source,/localStorage\.getItem\(key\)/);
+ assert.doesNotMatch(source,/localStorage\.(setItem|removeItem|clear)\(/);
 });
-test('outdated device state uses newer cloud even with matching mark',async()=>{
-  const r=await caseSync({localSave:company(90),cloudSave:company(100),markSaved:100});
-  assert.ok(r.calls.includes('useCloud'));
-  assert.ok(!r.calls.includes('write'));
+test('cloud import requires explicit choice and server approval before loading',()=>{
+ assert.match(source,/if\(!confirm\('Import older device company to Cloud/);
+ assert.match(source,/const res=await upload\(d,true,baseline\)/);
+ assert.match(source,/if\(res\.ok\)\{/);
+ assert.match(source,/Legacy company imported and saved to Cloud/);
 });
-test('unrelated newer local save requires explicit choice before replacement',async()=>{
-  const r=await caseSync({localSave:company(200),cloudSave:company(100)});
-  assert.ok(r.calls.includes('ask'));
-  assert.ok(!r.calls.includes('useCloud'));
-  assert.ok(!r.calls.includes('write'));
+test('new cloud account offers one-time legacy migration but never imports silently',()=>{
+ assert.match(source,/if\(legacy\)\{/);
+ assert.match(source,/data-migrate="yes"/);
+ assert.match(source,/data-migrate="no"/);
+ assert.doesNotMatch(source,/await upload\(legacy/);
 });
-test('older local device copy prefers cloud automatically',async()=>{
-  const r=await caseSync({localSave:company(80),cloudSave:company(100)});
-  assert.ok(r.calls.includes('useCloud'));
-  assert.ok(!r.calls.includes('ask'));
+test('newer legacy and cloud versions explicitly prompt user',()=>{
+ assert.match(source,/if\(legacy&&legacy\.saved>remote\.saved&&!equivalent\(legacy,remote\)\)/);
+ assert.match(source,/clash=c;ask\(\)/);
+ assert.match(source,/data-cloud-choice="cloud"/);
+ assert.match(source,/data-cloud-choice="legacy"/);
 });
-test('explicit recovery restore requires choice before overwriting cloud',async()=>{
-  const r=await caseSync({localSave:company(200),cloudSave:company(100),markSaved:100,restorePending:true});
-  assert.ok(r.calls.includes('ask'));
-  assert.ok(!r.calls.includes('write'));
-  assert.equal(r.keys.has('empire-tycoon-restore-pending'),false);
+test('Cloud import failure never deletes existing remote save',()=>{
+ assert.match(source,/if\(cloudRecord&&!playing\)/);
+ assert.match(source,/Original Cloud company kept/);
+ assert.match(source,/if\(r\?\.clash&&parse\(r\)\)/);
 });
-test('recovery UI is wired to settings and requires confirmation',()=>{
-  const game=fs.readFileSync('src/game.ts','utf8');
-  assert.match(source,/recoveryPanel,\s*available:/);
-  assert.match(source,/data-a="crecovery"/);
-  assert.match(source,/Download backup JSON/);
-  assert.match(source,/confirm\('Restore this backup/);
-  assert.match(game,/crecovery:\(\)=>CLOUD\.recoveryPanel\(\)/);
-});
-test('rejected save is backed up before applying cloud',()=>{
-  const refused=source.slice(source.indexOf('  function refused('),source.indexOf('\n  /* the public leaderboard',source.indexOf('  function refused(')));
-  assert.ok(refused.indexOf('backupLocal(local())')<refused.indexOf('apply(r)'));
+test('emergency backup is an explicitly downloaded JSON file, not browser storage',()=>{
+ assert.match(source,/new Blob\(\[JSON\.stringify\(S\)\]/);
+ assert.match(source,/empire-tycoon-emergency\.json/);
+ assert.match(source,/data-legacy="export"/);
+ assert.match(game,/crecovery:\(\)=>CLOUD\.recoveryPanel\(\)/);
 });

@@ -1,190 +1,174 @@
-/* ---------- CLOUD SAVE: email sign-in and Supabase, only on the hosted web version ---------- */
-/* The publishable key is meant to be public. Row level security (supabase/saves.sql) protects the data. */
+
+/* Cloud-only save system. Never write game progress into browser storage.
+   Legacy browser copies may be READ on demand for a one-time verified Cloud import. */
 const SUPA_URL = 'https://iiyzjmcytjpfivcppmle.supabase.co';
 const SUPA_KEY = 'sb_publishable_KdsQrcrQdlEHDBTOc00YeA_uYN11_Mc';
-
 const CLOUD = (() => {
-  const MARK = 'empire-tycoon-cloud';
-  let sb: any = null, user: any = null;
-  let ready = false, clash: any = null, busy = false, last = 0, status = '';
-
-  const mark = () => { try { const m = JSON.parse(localStorage.getItem(MARK)); return m && user && m.uid === user.id ? m : null } catch { return null } };
-  const setMark = (saved: number) => { try { localStorage.setItem(MARK, JSON.stringify({ uid: user.id, saved })) } catch {} };
-  const clearMark = () => { try { localStorage.removeItem(MARK) } catch {} };
-  const table = () => sb.from('saves');
-  const must = (r: any) => { if (r.error) throw r.error; return r.data };
-  const fetchRow = async (): Promise<any> => must(await table().select('saved,data').eq('user_id', user.id).maybeSingle());
-  const local = () => playing ? S : readSave(null);
-  const parse = (c: any) => { try { const d = JSON.parse(c.data); return d && d.v === 1 && isFinite(d.cash) ? d : null } catch { return null } };
-
-  /* Cloud-first sync policy. Preserve a recovery copy before replacing a divergent local save. */
-  const equivalent = (a: any, b: any) => !!a && !!b && a.saved === b.saved
-    && a.name === b.name && a.cash === b.cash && a.earned === b.earned;
-  const backupLocal = (mine: any): boolean => {
-    if (!mine || !mine.started || !user) return true;
-    try {
-      const key = 'empire-tycoon-recovery-' + user.id;
-      const old = localStorage.getItem(key);
-      // Keep the latest recoverable local progress, never replace a newer backup with older data.
-      const prior = old ? JSON.parse(old) : null;
-      if (!prior || !(Number(prior.saved) >= Number(mine.saved))) localStorage.setItem(key, JSON.stringify(mine));
-      return true;
-    } catch { return false }
-  };
-  const useCloud = (c: any, mine: any): boolean => {
-    const remote = parse(c);
-    if (!remote) return false;
-    if (equivalent(mine, remote)) { setMark(c.saved); ready = true; say('Cloud save selected'); return true }
-    if (!backupLocal(mine)) { clash = c; say('Cloud found, but device backup failed. Choose a save.'); ask(); return true }
-    apply(c); return true;
-  };
-
-
-  function show() {
-    const b = document.getElementById('csb');
-    if (b) b.hidden = !sb || !!user;
-    if (ui && ui.v === 'set') redraw();
-  }
-  const say = (s: string) => { status = s; show() };
-  const fail = (e: any) => say(e && (e.code === '42501' || e.code === '42P01' || e.code === 'PGRST205') ? 'The cloud refused. Check the saves table and its policy.' : 'Not synced yet. It will try again.');
-
-  function ask() {
-    let el = document.getElementById('cloudask');
-    if (!el) {
-      el = document.createElement('div'); el.id = 'cloudask'; document.body.append(el);
-      el.style.cssText = 'position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#0f262ccc';
+  let sb:any=null,user:any=null,ready=false,clash:any=null,busy=false,last=0,status='',baseline=0;
+  let inflight:Promise<boolean>|null=null,legacy:any=null,cloudRecord:any=null,blocked=false,wasPlaying=false;
+  let saveTimer:any=null,dirty=false;
+  const table=()=>sb.from('saves');
+  const must=(r:any)=>{if(r.error)throw r.error;return r.data};
+  const parse=(c:any)=>{try{const d=JSON.parse(c.data);return d&&d.v===1&&d.started&&Number.isFinite(d.cash)&&Number.isFinite(d.saved)?d:null}catch{return null}};
+  const equivalent=(a:any,b:any)=>!!a&&!!b&&a.saved===b.saved&&a.name===b.name&&a.cash===b.cash&&a.earned===b.earned;
+  const readLegacy=()=>{
+    if(!user)return null;
+    let latest:any=null;
+    for(const key of [KEY,'empire-tycoon-recovery-'+user.id,'empire-tycoon-before-restore-'+user.id]){
+      try{const raw=localStorage.getItem(key),d=raw?JSON.parse(raw):null;
+      if(d?.v===1&&d.started&&Number.isFinite(d.cash)&&Number.isFinite(d.saved)&&(!latest||d.saved>latest.saved))latest=d}
+      catch{}
     }
-    const row = (title: string, d: any) => `<p><b>${title}</b><br>${esc(d.name)} · cash ${fmt(d.cash)} · earned ${fmt(d.earned)}<br>${new Date(d.saved).toLocaleString()}</p>`;
-    el.innerHTML = `<div style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(380px,100%);display:grid;gap:12px">
-      <h3>Which save do you want to keep?</h3>${row('Cloud', parse(clash))}${row('This device', local())}
-      <p class="note" style="margin:0">The other one will be replaced.</p>
-      <button type="button" class="b" data-a="cuse|cloud">Use cloud save</button>
-      <button type="button" class="b alt" data-a="cuse|local">Keep this device</button></div>`;
-  }
-  const closeAsk = () => document.getElementById('cloudask')?.remove();
-
-  const recoveryKey = () => 'empire-tycoon-recovery-' + user.id;
-  const readRecovery = (): any => {
-    if (!user) return null;
-    try {
-      const raw = localStorage.getItem(recoveryKey());
-      if (!raw) return null;
-      const d = JSON.parse(raw);
-      return d && d.v === 1 && d.started && Number.isFinite(d.cash) && Number.isFinite(d.saved) ? d : null;
-    } catch { return null }
+    return latest;
   };
-  const closeRecovery = () => document.getElementById('cloudrecovery')?.remove();
-  function recoveryPanel() {
-    if (!user) return;
-    const d = readRecovery();
-    if (!d) { toast('No recovery backup on this device', 'bad'); return }
-    closeRecovery();
-    const box = document.createElement('div');
-    box.id = 'cloudrecovery';
-    box.style.cssText = 'position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:#0f262cdd';
-    box.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Recovery backup" style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(410px,100%);display:grid;gap:12px">
-      <h3>Recovery backup</h3><p>${esc(d.name)} · ${fmt(d.cash)} cash · saved ${new Date(d.saved).toLocaleString()}</p>
-      <p class="note">This is an old copy kept on this device. Export it before restoring. Restoring will replace the current device copy; replacing the Cloud copy requires your confirmation and is checked by the server.</p>
-      <button type="button" class="b alt" data-recovery="export">Download backup JSON</button>
-      <button type="button" class="b" data-recovery="restore">Restore to this device</button>
-      <button type="button" class="b alt" data-recovery="cancel">Cancel</button></div>`;
-    document.body.append(box);
-    box.querySelector<HTMLElement>('[data-recovery="cancel"]').onclick = closeRecovery;
-    box.querySelector<HTMLElement>('[data-recovery="export"]').onclick = () => {
-      const blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = 'empire-tycoon-recovery.json'; document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const setStart=()=>{if(typeof showStart==='function')showStart()};
+  function show(){
+    const b=document.getElementById('csb');if(b)b.hidden=!sb||!!user;
+    if(!playing&&!blocked)setStart(); // Never reopen the title screen during active play or a paused unsaved session.
+    if(typeof ui!=='undefined'&&ui&&ui.v==='set')redraw();
+  }
+  const say=(s:string)=>{status=s;show()};
+  const fail=(_:any)=>say('Cloud unavailable. Any new progress is NOT saved. Please retry.');
+  const loadRemote=(d:any)=>!!d&&acceptCloudState(d);
+  const fetchRow=async()=>must(await table().select('saved,data').eq('user_id',user.id).maybeSingle());
+  const closeAsk=()=>document.getElementById('cloudask')?.remove();
+  function ask(){
+    if(!user||!clash)return;
+    closeAsk();
+    const cloud=parse(clash),mine=legacy;
+    if(!cloud||!mine){say('Cloud conflict detected; game not overwritten.');return}
+    const el=document.createElement('div');el.id='cloudask';document.body.append(el);
+    el.style.cssText='position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:16px;background:#0f262cdd;overflow:auto';
+    el.innerHTML='<div role="dialog" aria-modal="true" aria-label="Choose cloud or device save" style="width:min(420px,100%);padding:20px;border-radius:16px;background:var(--paper);color:var(--ink);display:grid;gap:12px">'
+      +'<h3>Two versions of your company</h3><p>Cloud: '+esc(cloud.name)+' · '+fmt(cloud.cash)+'</p>'
+      +'<p>Previous device copy: '+esc(mine.name)+' · '+fmt(mine.cash)+'</p>'
+      +'<p class="note">Your older device copy will not be deleted. Cloud import requires server validation.</p>'
+      +'<button type="button" class="b" data-cloud-choice="cloud">Use Cloud version</button>'
+      +'<button type="button" class="b alt" data-cloud-choice="legacy">Import device version to Cloud</button></div>';
+    el.querySelector<HTMLElement>('[data-cloud-choice="cloud"]').onclick=()=>{
+      const c=clash;clash=null;legacy=null;closeAsk();
+      if(loadRemote(parse(c))){baseline=c.saved;cloudRecord=c;ready=true;say('Cloud company loaded.')}
+      else say('Cloud company could not be loaded.');
     };
-    box.querySelector<HTMLElement>('[data-recovery="restore"]').onclick = () => {
-      if (!confirm('Restore this backup on this device? You will then choose whether to keep the Cloud save or upload the restored copy.')) return;
-      try {
-        const current = local();
-        if (current && current.started) localStorage.setItem('empire-tycoon-before-restore-' + user.id, JSON.stringify(current));
-        localStorage.setItem(KEY, JSON.stringify(d));
-        sessionStorage.setItem('empire-tycoon-restore-pending', user.id);
-        playing = false; location.reload();
-      } catch { toast('Restore could not be saved. No change made to the cloud.', 'bad') }
+    el.querySelector<HTMLElement>('[data-cloud-choice="legacy"]').onclick=()=>{closeAsk();void importLegacy()};
+  }
+  async function importLegacy(){
+    const d=legacy||readLegacy();
+    if(!user||!d)return;
+    if(!confirm('Import older device company to Cloud? The server validates it first. Your old device copy will remain untouched.'))return;
+    ready=false;say('Validating import with Cloud…');
+    const res=await upload(d,true,baseline);
+    if(res.ok){
+      legacy=null;clash=null;ready=loadRemote(d);
+      say(ready?'Legacy company imported and saved to Cloud.':'Cloud accepted import but failed to display it.');
+    }else{
+      if(cloudRecord&&!playing){ready=loadRemote(parse(cloudRecord));baseline=cloudRecord.saved}
+      else if(!cloudRecord)ready=true;
+      // Never discard an active in-memory company after failed import.
+      say('Import was not accepted. Original Cloud company kept. '+res.reason);
+    }
+  }
+  function recoveryPanel(){
+    legacy=legacy||readLegacy();
+    if(!legacy){toast('No older browser save was found. Progress uses Cloud only.','bad');return}
+    document.getElementById('cloudlegacy')?.remove();
+    const box=document.createElement('div');box.id='cloudlegacy';document.body.append(box);
+    box.style.cssText='position:fixed;inset:0;z-index:25;display:grid;place-items:center;padding:16px;background:#0f262cdd';
+    box.innerHTML='<div role="dialog" aria-modal="true" aria-label="Legacy company" style="width:min(420px,100%);padding:18px;border-radius:14px;background:var(--paper);display:grid;gap:12px">'
+      +'<h3>Older device company</h3><p>'+esc(legacy.name)+' · '+fmt(legacy.cash)+'</p>'
+      +'<p class="note">Read-only legacy copy. No new game data is saved in browser storage.</p>'
+      +'<button type="button" class="b" data-legacy="import">Import to Cloud</button>'
+      +'<button type="button" class="b alt" data-legacy="export">Download backup JSON</button>'
+      +'<button type="button" class="b alt" data-legacy="close">Close</button></div>';
+    box.querySelector<HTMLElement>('[data-legacy="close"]').onclick=()=>box.remove();
+    box.querySelector<HTMLElement>('[data-legacy="import"]').onclick=()=>{box.remove();void importLegacy()};
+    box.querySelector<HTMLElement>('[data-legacy="export"]').onclick=()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(legacy)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='empire-tycoon-legacy-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     };
   }
-
-
-  /* put the cloud save on this device and start again from it */
-  function apply(c: any) {
-    try { localStorage.setItem(KEY, c.data) } catch { return say('This browser is blocking saves.') }
-    setMark(c.saved); playing = false; location.reload();
-  }
-
-  /* first look after signing in: never replace a company without asking */
-  async function sync() {
-    const who = user;
-    try {
-      const c = await fetchRow();
-      if (user !== who) return;
-      const mine = local(), has = !!(mine && mine.started);
-      if (c && parse(c)) {
-        const m = mark(), remote = parse(c);
-        // An unchanged cloud baseline may safely accept fresh progress made on this device.
-        // A player explicitly restoring a backup must approve replacing the cloud.
-        try {
-          if (sessionStorage.getItem('empire-tycoon-restore-pending') === who.id) {
-            sessionStorage.removeItem('empire-tycoon-restore-pending');
-            clash = c; return ask();
-          }
-        } catch {}
-        if (has && m && m.saved === c.saved) {
-          if (mine.saved < remote.saved || (mine.saved === remote.saved && !equivalent(mine, remote)))
-            return useCloud(c, mine);
-          ready = true; say('Cloud save active');
-          if (mine.saved > remote.saved) write();
-          return;
+  async function sync(){
+    const who=user;if(!who)return;
+    ready=false;blocked=false;say('Loading verified Cloud company…');
+    try{
+      const c=await fetchRow();if(who!==user)return;
+      cloudRecord=c;baseline=c?.saved||0;legacy=readLegacy();
+      const remote=c?parse(c):null;
+      if(c&&!remote){say('Cloud company is invalid. Contact support; server data unchanged.');return}
+      if(remote){
+        if(legacy&&legacy.saved>remote.saved&&!equivalent(legacy,remote)){
+          clash=c;ask();say('Choose Cloud or newer device copy.');return;
         }
-        // A genuinely newer local save without a shared baseline requires a decision:
-        // silently replacing it with an older cloud copy could lose progress.
-        if (has && mine.saved > remote.saved && !equivalent(mine, remote)) {
-          clash = c; return ask();
-        }
-        // Otherwise prefer a valid cloud snapshot without repeated prompts.
-        if (useCloud(c, mine)) return;
+        if(!loadRemote(remote)){say('Cloud company failed to load.');return}
+        ready=true;say('Cloud company loaded and ready.');return;
       }
-      try { sessionStorage.removeItem('empire-tycoon-restore-pending') } catch {}
-      ready = true; say('Signed in');
-      if (has) write(!c);
-    } catch (e) { fail(e); setTimeout(() => { if (user === who && !ready && !clash) sync() }, 30000) }
+      if(legacy){
+        say('Older device company found; choose import or new Cloud company.');
+        document.getElementById('cloudask')?.remove();
+        const el=document.createElement('div');el.id='cloudask';document.body.append(el);
+        el.style.cssText='position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:16px;background:#0f262cdd';
+        el.innerHTML='<div role="dialog" aria-modal="true" style="background:var(--paper);padding:20px;border-radius:14px;display:grid;gap:12px"><h3>Older company found</h3><p>Import existing company to Cloud before playing?</p><button type="button" class="b" data-migrate="yes">Import to Cloud</button><button type="button" class="b alt" data-migrate="no">Start new Cloud company</button></div>';
+        el.querySelector<HTMLElement>('[data-migrate="yes"]').onclick=()=>{el.remove();void importLegacy()};
+        el.querySelector<HTMLElement>('[data-migrate="no"]').onclick=()=>{el.remove();legacy=null;ready=true;say('Ready for a new Cloud company.');};
+        return;
+      }
+      ready=true;say('Signed in. New company will be saved to Cloud.');
+    }catch(e){if(who===user)fail(e)}
   }
-
-  /* Nothing is written straight to the database. The server checks every save against the last one with the game's own
-     rules (src/guard.ts) and keeps it only if the company could really have grown that much. */
-  async function write(force = false) {
-    const d = local();
-    if (!user || !ready || clash || busy || !d || !d.started) return;
-    busy = true; last = Date.now();
-    const m = mark();
-    try {
-      const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
-      if (error) throw error;
-      if (r.refused) refused(r);
-      else if (r.clash) { ready = false; if (!useCloud(r, d)) say('Cloud conflict response was invalid. Local save kept.') }
-      else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
-    } catch (e) { fail(e) }
-    busy = false;
+  async function upload(d:any,force=false,base=baseline):Promise<{ok:boolean;reason:string}>{
+    if(!user||!sb)return{ok:false,reason:'Please sign in'};
+    try{
+      const {data:r,error}=await sb.functions.invoke('save',{body:{saved:d.saved,base,force,data:JSON.stringify(d)}});
+      if(error)throw error;
+      if(!r?.ok){
+        if(r?.clash&&parse(r)){cloudRecord=r;baseline=r.saved;ready=false;clash=r;legacy=d;ask();return{ok:false,reason:'Cloud conflict; choose version'}}
+        return{ok:false,reason:String(r?.refused||r?.error||'Server did not confirm save')};
+      }
+      baseline=d.saved;cloudRecord={saved:d.saved,data:JSON.stringify(d)};
+      return{ok:true,reason:''};
+    }catch(e){return{ok:false,reason:'Network or server error'}}
   }
-  /* the server did not believe this save: go back to the last one it accepted */
-  function refused(r: any) {
-    if (!r.data || !parse(r)) { ready = false; return say('The server could not accept this company.') }
-    try { sessionStorage.setItem('empire-tycoon-refused', r.refused) } catch {}
-    // Keep a recoverable copy even when the server rejects unexpected progress.
-    if (!backupLocal(local())) { ready = false; clash = r; say('Could not back up the rejected device save. Choose a save.'); ask(); return }
-    apply(r);
+  function warnUnsaved(reason:string){
+    blocked=true;ready=false;
+    if(document.getElementById('cloud-unsaved'))return;
+    wasPlaying=playing;playing=false;
+    const box=document.createElement('div');box.id='cloud-unsaved';document.body.append(box);
+    box.style.cssText='position:fixed;inset:0;z-index:27;display:grid;place-items:center;background:#0f262cdd;padding:16px;overflow:auto';
+    box.innerHTML='<div role="alertdialog" aria-modal="true" aria-label="Cloud save unsuccessful" style="width:min(410px,100%);padding:20px;border-radius:16px;background:var(--paper);display:grid;gap:12px">'
+      +'<h3>Cloud save NOT confirmed</h3><p>'+esc(reason)+'. Recent progress is only in memory. Do not close or reload this tab.</p>'
+      +'<button type="button" class="b" data-cloud-unsaved="retry">Retry Cloud Save</button>'
+      +'<button type="button" class="b alt" data-cloud-unsaved="export">Download emergency backup JSON</button></div>';
+    box.querySelector<HTMLElement>('[data-cloud-unsaved="retry"]').onclick=async()=>{
+      if(busy)return;ready=true;blocked=false;
+      const ok=await write(true);
+      if(ok){playing=wasPlaying;if(playing){document.getElementById('start').hidden=true;document.getElementById('play').hidden=false}box.remove();toast('Cloud save confirmed','good')}
+      else{ready=false;blocked=true;say('Cloud still unavailable. Retry or export emergency copy.')}
+    };
+    box.querySelector<HTMLElement>('[data-cloud-unsaved="export"]').onclick=()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='empire-tycoon-emergency.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    };
   }
-
-  /* the public leaderboard row exists only while the player has switched it on; the server writes it from the checked save */
-  async function publish() {
-    if (!user || !playing) return;
-    if (!S.set.share) { must(await sb.from('players').delete().eq('user_id', user.id)); return }
-    save(); await write();
+  async function write(urgent=false):Promise<boolean>{
+    if(!user||!ready||clash||!S.started)return false;
+    if(inflight)return inflight;
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null}
+    dirty=false;
+    const d=JSON.parse(JSON.stringify(S));
+    d.saved=Math.max(Date.now(),baseline+1,d.saved||0);
+    S.saved=d.saved;
+    inflight=(async()=>{
+      busy=true;last=Date.now();
+      const res=await upload(d,false,baseline);
+      busy=false;
+      if(!res.ok){warnUnsaved('Cloud rejected save: '+res.reason);return false}
+      blocked=false;say('Cloud save confirmed at '+new Date().toLocaleTimeString());
+      if(urgent)toast('Cloud save confirmed','good');
+      if(dirty||S.saved!==d.saved)setTimeout(()=>{if(ready&&!blocked)void write(false)},1000);
+      return true;
+    })();
+    try{return await inflight}finally{inflight=null}
   }
-
   function newPassword() {
     if (document.getElementById('cloudpw')) return;
     const el = document.createElement('div'); el.id = 'cloudpw';
@@ -239,54 +223,52 @@ const CLOUD = (() => {
     };
   }
 
-  const script = (src: string) => new Promise<void>((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(); s.onerror = no; document.head.append(s) });
-  async function start() {
-    if (!/(\.github\.io|^localhost)$/.test(location.hostname)) return;
-    try {
-      await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
-      sb = (window as any).supabase.createClient(SUPA_URL, SUPA_KEY);
-    } catch (e) { sb = null; return }
-    const b = document.createElement('button');
-    b.type = 'button'; b.id = 'csb'; b.className = 'b alt'; b.dataset.a = 'csign'; b.textContent = 'Sign in (cloud save)';
-    document.getElementById('sf').append(b);
-    sb.auth.onAuthStateChange((event: string, session: any) => {
-      if (event === 'PASSWORD_RECOVERY') setTimeout(newPassword, 0);
-      const u = session ? session.user : null;
-      if ((u && u.id) === (user && user.id)) return show();
-      user = u; ready = false; clash = null; status = u ? 'Checking the cloud…' : ''; closeAsk(); show();
-      /* Supabase must not be called from inside its own auth callback */
-      if (u) setTimeout(sync, 0);
-      setTimeout(() => SHOP.signedChange(), 0);
-    });
-  }
-  start();
-  try { const why = sessionStorage.getItem('empire-tycoon-refused'); if (why) { sessionStorage.removeItem('empire-tycoon-refused'); setTimeout(() => toast(`Save not accepted (${why}). Back to your last checked save`, 'bad'), 2500) } } catch {}
 
-  return {
-    signIn,
-    recoveryPanel,
-    available: () => !!sb,
-    userId: () => user ? user.id as string : '',
-    /* the signed-in client, or nothing */
-    db: (): any => user ? sb : null,
-    async players(): Promise<any[]> { return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth', { ascending: false }).limit(50)) },
-    publish: () => publish(),
-    signOut() { clearMark(); sb && sb.auth.signOut() },
-    use(which: string) {
-      if (!clash) return;
-      const c = clash; clash = null; closeAsk();
-      if (which === 'cloud') return useCloud(c, local());
-      ready = true; write(true);
+  const script=(src:string)=>new Promise<void>((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=no;document.head.append(s)});
+  async function start(){
+    if(!/(\.github\.io|^localhost)$/.test(location.hostname))return;
+    try{
+      await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
+      sb=(window as any).supabase.createClient(SUPA_URL,SUPA_KEY);
+    }catch{sb=null;setStart();return}
+    const b=document.createElement('button');b.type='button';b.id='csb';b.className='b alt';b.dataset.a='csign';b.textContent='Sign in to Cloud';
+    document.getElementById('sf').append(b);
+    sb.auth.onAuthStateChange((event:string,session:any)=>{
+      if(event==='PASSWORD_RECOVERY')setTimeout(newPassword,0);
+      const u=session?session.user:null;
+      if((u&&u.id)===(user&&user.id))return show();
+      const oldUser=user;
+      user=u;ready=false;clash=null;baseline=0;cloudRecord=null;blocked=false;closeAsk();
+      if(oldUser&&oldUser.id!==u?.id)cloudAccountChanged();
+      if(u)setTimeout(sync,0);
+      else say('Sign in required: Cloud-only save.');
+      show();setTimeout(()=>SHOP.signedChange(),0);
+    });
+    show();
+  }
+  void start();
+  return{
+    signIn,recoveryPanel,available:()=>!!sb,userId:()=>user?.id||'',db:():any=>user?sb:null,
+    signedIn:()=>!!user&&ready&&!clash,canPlay:()=>!!user&&ready&&!clash&&!blocked,
+    async saveNow(){return write(true)},
+    async players():Promise<any[]>{if(!user)throw Error('Sign in first');return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth',{ascending:false}).limit(50))},
+    publish:async()=>{if(!user||!playing)return;if(!S.set.share){must(await sb.from('players').delete().eq('user_id',user.id));return}save();await write(true)},
+    signOut(){if(playing&&!confirm('Sign out? Only the last Cloud-confirmed save survives a reload.'))return;void sb?.auth.signOut()},
+    async use(which:string){if(!clash)return;if(which==='local')return importLegacy();const c=clash;clash=null;legacy=null;closeAsk();const d=parse(c);if(d&&loadRemote(d)){baseline=c.saved;cloudRecord=c;ready=true;say('Cloud company selected.')}else say('Cloud company could not be loaded.')},
+    push(urgent?:boolean){if(blocked||!ready||!user)return;dirty=true;
+      if(urgent){if(saveTimer){clearTimeout(saveTimer);saveTimer=null}void write(true);return}
+      if(!saveTimer)saveTimer=setTimeout(()=>{saveTimer=null;void write(false)},1000);
     },
-    /* called after every local save; writes at most once a minute unless asked to now */
-    push(now?: boolean) { if (clash) return; if (now || Date.now() - last > 60000) write() },
-    wipe() { if (user && ready) { table().delete().eq('user_id', user.id).then(must).catch(fail); sb.from('players').delete().eq('user_id', user.id).then(must).catch(fail); clearMark() } },
-    signedIn: () => !!user && ready,
-    panel() {
-      if (!sb) return '';
-      return `<h3 class="sec">Cloud save</h3>` + (user
-        ? `<p class="note">${esc(user.email || 'Signed in')}<br>${esc(status)}</p>${readRecovery()?'<button type="button" class="b alt" data-a="crecovery">Recovery backup</button>':''}<button type="button" class="b alt" data-a="csignout">Sign out</button>`
-        : `<p class="note">Sign in to keep your company on any device.</p><button type="button" class="b alt" data-a="csign">Sign in with email</button>`);
+    async wipe(){if(!user||!ready||busy)return false;try{
+      must(await sb.from('players').delete().eq('user_id',user.id));must(await table().delete().eq('user_id',user.id));
+      baseline=0;cloudRecord=null;return true;
+    }catch(e){fail(e);return false}},
+    panel(){if(!sb)return '<p class="note">Cloud unavailable. Sign in when connection returns.</p>';
+      return '<h3 class="sec">Cloud-only save</h3>'+(user
+      ?'<p class="note">'+esc(user.email||'Signed in')+' — '+esc(status)+'. No game progress is stored on this browser.</p>'
+        +(readLegacy()?'<button type="button" class="b alt" data-a="crecovery">Older device save (import/export)</button>':'')
+        +'<button type="button" class="b alt" data-a="csignout">Sign out</button>'
+      :'<p class="note">Sign in to play. Progress is saved only after Cloud confirms it.</p><button type="button" class="b alt" data-a="csign">Sign in with email</button>');
     }
   };
 })();

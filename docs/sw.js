@@ -1,5 +1,5 @@
 /* Offline play: fetch fresh when online, fall back to the last copy. Account and cloud requests are never touched. */
-const CACHE = 'empire-v1';
+const CACHE = 'empire-v2-cloud-only';
 const CORE = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
