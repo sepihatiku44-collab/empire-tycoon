@@ -136,6 +136,30 @@ const rvValue=id=>{const r=S.rv[id],p=priceOf(r.k,PLOT[id].map);let v=p;for(let 
 const rvPrice=id=>rvValue(id)*(S.rv[id].weak>S.t?1.1:1.6), warCost=id=>rvValue(id)*.15;
 const branches=n=>Object.keys(S.rv).filter(i=>S.rv[i].r===n);
 const coWorth=n=>rivalWorth(RIVALS.find(r=>r[0]===n),S.t), coPrice=n=>coWorth(n)*1.25;
+
+/* AI response to local promotions. A single response per 5-minute rival cooldown.
+   Economy-safe: no new income multiplier, new cash costs or paid goods.
+   Mature rivals can accelerate a normal branch upgrade; beginners cannot be targeted. */
+function rivalRespondToPromotion(playerId:string){
+ const b=S.b[playerId],p=PLOT[playerId];
+ if(!b||!p||KINDS[b.k].cat!=='Commercial'||nBiz()<4)return null;
+ const matches=Object.keys(S.rv).filter(id=>{
+   const q=PLOT[id],r=S.rv[id];
+   return q&&q.map===p.map&&blockOf(q)===blockOf(p)&&r&&!r.war
+      &&(r.reactCool||0)<=S.t;
+ }).sort();
+ if(!matches.length)return null;
+ const id=matches[0],r=S.rv[id];
+ // Price response is non-economic until the server guard is upgraded and deployed.
+ // An occasional genuine level-up uses the already supported rival upgrade rules.
+ const upgrade=r.l<5&&nBiz()>=8&&((Math.floor(S.t/150)+id.length)%4===0);
+ if(upgrade){r.l++;S.rvV++}
+ r.reactType=upgrade?'upgrade':((Math.floor(S.t/30)+id.length)%2?'discount':'delivery');
+ r.reactUntil=S.t+45;
+ r.reactCool=S.t+300;
+ return {id,type:r.reactType};
+}
+
 /* rivals open or grow a branch every minute or two; returns news lines [text, plot, tone] */
 function stepRivals(avoid){const news=[];for(const id in S.rv){const r=S.rv[id];if(r.war&&r.war<=S.t){delete r.war;if(r.l<5&&Math.random()<.3){r.l++;news.push([`${r.r} fought back and upgraded to level ${r.l}`,id,'bad'])}else{r.weak=S.t+180;news.push([`${r.r} is losing money. Buy it out cheaply for the next 3 minutes`,id,'good'])}}}
  if(!S.rvT)S.rvT=S.t+45;if(S.t<S.rvT||nBiz()<4)return news;S.rvT=S.t+70+Math.random()*50;
@@ -316,7 +340,7 @@ const A={ // every way the player can change the company
   for(const m in S.cargo)if(!cargoOpen(S.cargo[m]))S.cargo[m]='food';
   S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;return true},
  mgr(id){const b=S.b[id],c=mgrCost(id);if(b.mgr||!pay(c))return false;b.mgr=1;b.v+=c;return true},
- promo(id){const b=S.b[id];if((b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;return true},
+ promo(id){const b=S.b[id];if(!b||(b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;rivalRespondToPromotion(id);return true},
  veh(k){if(vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
  train(){if(S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
  ship(k){if(shipCount()>=slots.ship()||S.ships[k]>=SHIP_MAX||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},

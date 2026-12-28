@@ -20,6 +20,26 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 [hidden]{display:none!important}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Mobile commerce forecast and gentle high-contrast visual polish. */
+.district-preview{background:linear-gradient(145deg,#e5f4ee,#f5f9f1);border:1px solid #bbd9ce;border-radius:15px;padding:12px 14px;margin:12px 0;color:#1b4341;box-shadow:0 2px 8px #1a54430a}
+.district-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:800}
+.district-head strong{color:#0d774b;font-size:13px}
+.district-preview p{font-size:13px;line-height:1.45;margin:5px 0}
+.district-preview small{display:block;color:#4c6964;font-size:12px;line-height:1.4}
+.district-meter{height:8px;border-radius:99px;background:#c7dfd5;overflow:hidden;margin:9px 0}
+.district-meter i{height:100%;display:block;background:linear-gradient(90deg,#63b7ac,#128354);border-radius:99px}
+#panel{border:1px solid #ffffffaa}
+#cash{box-shadow:0 2px 11px #081f2522}
+@media(max-width:760px){#top{border:1px solid #e4fffa32}#nav{bottom:calc(8px + env(safe-area-inset-bottom))}#panel{box-shadow:0 -10px 35px #081d2840}#foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}#et-weekly{bottom:calc(96px + env(safe-area-inset-bottom))}}
+
+.rival-intel{margin:12px 0;padding:13px;border-radius:15px;background:linear-gradient(145deg,#eff4ff,#e8f5f1);border:1px solid #c9dcd6;color:#183d48}
+.rival-intel p{font-size:13px;line-height:1.5;margin:9px 0}
+.rival-intel small{font-size:12px;line-height:1.45;color:#47626b}
+.rival-intel-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+.rival-intel-facts span{padding:8px;border-radius:9px;background:#ffffffb5;color:#47636e;font-size:12px}
+.rival-intel-facts b{display:block;color:#16343c;font-size:16px;word-break:break-word}
+.rival-intel .b{width:100%;margin-top:8px;white-space:normal}
 </style></head>
 <body>
 <style>
