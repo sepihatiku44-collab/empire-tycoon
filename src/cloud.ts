@@ -133,8 +133,10 @@ const CLOUD = (() => {
           }
         } catch {}
         if (has && m && m.saved === c.saved) {
-          if (mine.saved < remote.saved || (mine.saved === remote.saved && !equivalent(mine, remote)))
+          if (mine.saved < remote.saved || (mine.saved === remote.saved && !equivalent(mine, remote))) {
+            if (playing) { clash = c; return ask(); }
             return useCloud(c, mine);
+          }
           ready = true; say('Cloud save active');
           if (mine.saved > remote.saved) write();
           return;
@@ -145,6 +147,7 @@ const CLOUD = (() => {
           clash = c; return ask();
         }
         // Otherwise prefer a valid cloud snapshot without repeated prompts.
+        if (playing && !equivalent(mine, remote)) { clash = c; return ask(); }
         if (useCloud(c, mine)) return;
       }
       try { sessionStorage.removeItem('empire-tycoon-restore-pending') } catch {}
@@ -164,18 +167,45 @@ const CLOUD = (() => {
       const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
       if (error) throw error;
       if (r.refused) refused(r);
-      else if (r.clash) { ready = false; if (!useCloud(r, d)) say('Cloud conflict response was invalid. Local save kept.') }
+      else if (r.clash) {
+        // Never reload a running game on an asynchronous Cloud conflict.
+        ready = false;
+        if (parse(r)) { clash = r; ask(); say('Cloud conflict. Choose which save to keep.'); }
+        else say('Cloud conflict response was invalid. Local save kept.');
+      }
       else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
   }
-  /* the server did not believe this save: go back to the last one it accepted */
+  /* A rejected Cloud Save must NEVER force navigation or replace live progress. */
   function refused(r: any) {
-    if (!r.data || !parse(r)) { ready = false; return say('The server could not accept this company.') }
-    try { sessionStorage.setItem('empire-tycoon-refused', r.refused) } catch {}
-    // Keep a recoverable copy even when the server rejects unexpected progress.
-    if (!backupLocal(local())) { ready = false; clash = r; say('Could not back up the rejected device save. Choose a save.'); ask(); return }
-    apply(r);
+    ready = false;
+    const mine = local();
+    if (!r.data || !parse(r)) return say('Cloud save rejected. Your device progress is kept; cloud sync is paused.');
+    const backedUp = backupLocal(mine);
+    const prior = document.getElementById('cloudrefused');
+    prior?.remove();
+    const box = document.createElement('div');
+    box.id = 'cloudrefused';
+    box.style.cssText = 'position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:16px;background:#0f262cdd;overflow:auto';
+    box.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Cloud save not accepted" style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(420px,100%);display:grid;gap:12px">
+      <h3>Cloud save could not be accepted</h3>
+      <p class="note">Reason: ${esc(String(r.refused||'validation error'))}. The game has NOT reset your company. Cloud sync is paused to protect your progress.</p>
+      <p class="note">${backedUp?'A recovery backup was saved on this device.':'Automatic recovery backup was unavailable. Keep this tab and export your company before restoring anything.'}</p>
+      <button type="button" class="b" data-cloud-decision="offline">Keep playing on this device</button>
+      <button type="button" class="b alt" data-cloud-decision="restore" ${backedUp?'':'disabled'}>Restore last verified Cloud save (restarts game)</button></div>`;
+    document.body.append(box);
+    box.querySelector<HTMLElement>('[data-cloud-decision="offline"]').onclick = () => {
+      box.remove(); clash = null;
+      say('Playing on this device. Cloud sync paused: '+String(r.refused||'validation error'));
+      toast('Device progress kept. Cloud sync is paused.', 'bad');
+    };
+    box.querySelector<HTMLElement>('[data-cloud-decision="restore"]').onclick = () => {
+      if (!backedUp || !confirm('Restore the last checked Cloud save? This restarts the game. Your device recovery backup is kept.')) return;
+      box.remove();
+      apply(r);
+    };
+    say('Cloud save rejected. No automatic restart; choose how to continue.');
   }
 
   /* the public leaderboard row exists only while the player has switched it on; the server writes it from the checked save */
