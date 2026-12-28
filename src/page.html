@@ -111,6 +111,42 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 .row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px}.row:nth-child(odd){background:var(--tint)}.row span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis}.row .n{width:34px;font-weight:800}.row{width:100%;text-align:left;font-weight:400}button.row{background:none}button.row:nth-child(odd){background:var(--tint)}button.row:hover{background:#d5e8e4}.row.me{background:var(--gold);font-weight:800}
 .ladder{display:grid;gap:2px}label.f{display:block;font-weight:600;margin-top:6px}input[type=text]{width:100%;height:48px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:#fff;margin-top:6px;-webkit-user-select:text;user-select:text}
 #place{position:fixed;z-index:4;left:50%;bottom:86px;transform:translateX(-50%);background:var(--go);color:#fff;border-radius:14px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 16px);font-weight:600;line-height:1.25}#place button{background:#fff;color:var(--ink);padding:0 14px}
+/* Phase B: keep mobile controls inside dynamic viewport and safe areas. */
+#panel header{flex:0 0 auto;min-width:0}
+#panel header>div{min-width:0}
+#panel header p{overflow-wrap:anywhere}
+#foot{flex:0 0 auto;min-width:0;flex-wrap:wrap}
+#foot button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#body{-webkit-overflow-scrolling:touch;overflow-wrap:break-word}
+#body img,#body video,#body canvas{max-width:100%;height:auto}
+#body .tabs,#body .cities,#body .gantt{overscroll-behavior-x:contain}
+@media(max-width:760px){
+ #nav{bottom:calc(8px + env(safe-area-inset-bottom))}
+ #panel,#panel.short{bottom:calc(82px + env(safe-area-inset-bottom));height:min(58dvh,calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));min-height:0}
+ #panel.short{max-height:min(58dvh,calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));height:auto}
+ #panel.full,#panel.short.full{height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:none}
+ #body{min-height:0;touch-action:pan-y}
+ #foot{padding:10px 12px calc(10px + env(safe-area-inset-bottom)*.15)}
+ #panel header{touch-action:pan-x}
+ #place,#stack,#tut{bottom:calc(86px + env(safe-area-inset-bottom))}
+ #toast{top:calc(94px + env(safe-area-inset-top))}
+ body.paneled #et-weekly,body:has(#start:not([hidden])) #et-weekly{display:none}
+}
+@media(max-width:370px){
+ #top{gap:5px;padding:5px}
+ #lvl{width:39px;height:42px;font-size:17px}
+ #cash{padding:4px 6px}
+ #cash b{font-size:17px}
+ #cash span{font-size:10px}
+ #tools button{width:42px;height:44px}
+ #nav button{font-size:11px}
+ #panel header h2{font-size:19px}
+}
+@media(max-height:520px) and (min-width:600px){
+ #panel,#panel.short{bottom:8px;height:auto;max-height:none}
+ #panel.full,#panel.short.full{height:auto}
+ #body{touch-action:pan-y}
+}
 </style>
 <div id="place" hidden><span id="pt"></span><button data-a="unplace">Cancel</button></div>
 <section id="panel" hidden role="dialog" aria-labelledby="ph"><header><i id="grab" aria-hidden="true"></i><div style="flex:1"><h2 id="ph"></h2><p id="ps"></p></div><button data-a="close" aria-label="Close"><svg class="i"><use href="#x"/></svg></button></header><div id="body"></div><div id="foot"></div></section>
