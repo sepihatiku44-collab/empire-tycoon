@@ -43,7 +43,7 @@ test('legacy migration is explicit and requires server validation',()=>{
 test('failed first save remains retryable without losing in-memory company',()=>{
  assert.doesNotMatch(game,/if\(!ok\)\{S\.started=false/);
  assert.match(cloud,/data-cloud-unsaved="retry"/);
- assert.match(cloud,/if\(ok\)\{playing=wasPlaying;box\.remove\(\)/);
+ assert.match(cloud,/if\(ok\)\{playing=wasPlaying;if\(playing\)/);
 });
 test('PWA has a distinct cache name for Cloud-only application',()=>{
  const sw=fs.readFileSync('docs/sw.js','utf8');
@@ -51,7 +51,12 @@ test('PWA has a distinct cache name for Cloud-only application',()=>{
 });
 
 test('Cloud save acknowledgement does not reopen menu while already playing',()=>{
- assert.match(cloud,/if\(!playing\)setStart\(\)/);
+ assert.match(cloud,/if\(!playing&&!blocked\)setStart\(\)/);
  assert.match(cloud,/const say=\(s:string\)=>\{status=s;show\(\)\}/);
  assert.match(game,/\$\('start'\)\.hidden=true;\$\('play'\)\.hidden=false;playing=true/);
+});
+
+test('after cloud retry the active game is visible, not the title',()=>{
+ assert.match(cloud,/document\.getElementById\('start'\)\.hidden=true/);
+ assert.match(cloud,/document\.getElementById\('play'\)\.hidden=false/);
 });
