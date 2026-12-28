@@ -32,7 +32,7 @@ function testCases(env){
  added('implausible income',n=>{n.cash+=100000000});
  added('corrupt building level',n=>{n.b[lots[0].id].l=50});
  added('corrupt currency',n=>{n.cash=-1});
- added('too fast time',n=>{},100000);
+ added('too fast time',n=>{n.t+=100000},60);
  return cases;
 }
 function comparable(r){
