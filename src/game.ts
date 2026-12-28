@@ -240,7 +240,7 @@ const ACT={
  buyg:(m,g,f)=>{const q=buyGoods(+m,g,+f||1);if(q){sfx.tap();toast(`Bought ${num(q)} ${GOODS[g].n.toLowerCase()}`,'good');save()}else{toast(have(g)>=stockCap()?'Storage is full':'Not enough cash','bad');sfx.no()}render()},
  asell:g=>{sfx.tap();S.autoSell[g]=!S.autoSell[g];save();render()},abuy:g=>{sfx.tap();S.autoBuy[g]=!S.autoBuy[g];save();render()},
  set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi'||k==='saver'||k==='autoq'){applyQuality();resize()}save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
- csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),
+ csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),crecovery:()=>CLOUD.recoveryPanel(),
  reset:()=>{CLOUD.wipe();const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a]');if(!b||(!ui&&b.closest('#panel')))return;/* a sheet that is sliding away takes no more taps */const[f,...a]=b.dataset.a.split('|');ACT[f](...a)});
 document.addEventListener('change',e=>{const t=e.target as HTMLInputElement;if(t.id==='cn'){S.name=t.value.trim()||'My Company';save();hud();if(S.map===1)buildPlot(PLOTS[1].find(p=>p.zone==='H').id,false)}});

@@ -57,6 +57,6 @@ test('previous newer recovery backup is preserved',()=>{
 });
 test('remote cloud mismatch is handled by cloud-first sync and server clash',()=>{
   assert.match(source,/if \(useCloud\(c, mine\)\) return/);
-  assert.match(source,/else if \(r\.clash\) \{ ready = false; useCloud\(r, d\) \}/);
+  assert.match(source,/else if \(r\.clash\) \{ ready = false; if \(!useCloud\(r, d\)\)/);
   assert.match(source,/m\.saved === c\.saved/);
 });

@@ -63,6 +63,52 @@ const CLOUD = (() => {
   }
   const closeAsk = () => document.getElementById('cloudask')?.remove();
 
+  const recoveryKey = () => 'empire-tycoon-recovery-' + user.id;
+  const readRecovery = (): any => {
+    if (!user) return null;
+    try {
+      const raw = localStorage.getItem(recoveryKey());
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      return d && d.v === 1 && d.started && Number.isFinite(d.cash) && Number.isFinite(d.saved) ? d : null;
+    } catch { return null }
+  };
+  const closeRecovery = () => document.getElementById('cloudrecovery')?.remove();
+  function recoveryPanel() {
+    if (!user) return;
+    const d = readRecovery();
+    if (!d) { toast('No recovery backup on this device', 'bad'); return }
+    closeRecovery();
+    const box = document.createElement('div');
+    box.id = 'cloudrecovery';
+    box.style.cssText = 'position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:#0f262cdd';
+    box.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Recovery backup" style="background:var(--paper);color:var(--ink);border-radius:18px;padding:18px;width:min(410px,100%);display:grid;gap:12px">
+      <h3>Recovery backup</h3><p>${esc(d.name)} · ${fmt(d.cash)} cash · saved ${new Date(d.saved).toLocaleString()}</p>
+      <p class="note">This is an old copy kept on this device. Export it before restoring. Restoring will replace the current device copy; replacing the Cloud copy requires your confirmation and is checked by the server.</p>
+      <button type="button" class="b alt" data-recovery="export">Download backup JSON</button>
+      <button type="button" class="b" data-recovery="restore">Restore to this device</button>
+      <button type="button" class="b alt" data-recovery="cancel">Cancel</button></div>`;
+    document.body.append(box);
+    box.querySelector<HTMLElement>('[data-recovery="cancel"]').onclick = closeRecovery;
+    box.querySelector<HTMLElement>('[data-recovery="export"]').onclick = () => {
+      const blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'empire-tycoon-recovery.json'; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    box.querySelector<HTMLElement>('[data-recovery="restore"]').onclick = () => {
+      if (!confirm('Restore this backup on this device? You will then choose whether to keep the Cloud save or upload the restored copy.')) return;
+      try {
+        const current = local();
+        if (current && current.started) localStorage.setItem('empire-tycoon-before-restore-' + user.id, JSON.stringify(current));
+        localStorage.setItem(KEY, JSON.stringify(d));
+        sessionStorage.setItem('empire-tycoon-restore-pending', user.id);
+        playing = false; location.reload();
+      } catch { toast('Restore could not be saved. No change made to the cloud.', 'bad') }
+    };
+  }
+
+
   /* put the cloud save on this device and start again from it */
   function apply(c: any) {
     try { localStorage.setItem(KEY, c.data) } catch { return say('This browser is blocking saves.') }
@@ -79,15 +125,29 @@ const CLOUD = (() => {
       if (c && parse(c)) {
         const m = mark(), remote = parse(c);
         // An unchanged cloud baseline may safely accept fresh progress made on this device.
+        // A player explicitly restoring a backup must approve replacing the cloud.
+        try {
+          if (sessionStorage.getItem('empire-tycoon-restore-pending') === who.id) {
+            sessionStorage.removeItem('empire-tycoon-restore-pending');
+            clash = c; return ask();
+          }
+        } catch {}
         if (has && m && m.saved === c.saved) {
+          if (mine.saved < remote.saved || (mine.saved === remote.saved && !equivalent(mine, remote)))
+            return useCloud(c, mine);
           ready = true; say('Cloud save active');
           if (mine.saved > remote.saved) write();
           return;
         }
-        // On a different device or cloud revision, the valid cloud is authoritative.
-        // A divergent local copy is saved for recovery before any overwrite.
+        // A genuinely newer local save without a shared baseline requires a decision:
+        // silently replacing it with an older cloud copy could lose progress.
+        if (has && mine.saved > remote.saved && !equivalent(mine, remote)) {
+          clash = c; return ask();
+        }
+        // Otherwise prefer a valid cloud snapshot without repeated prompts.
         if (useCloud(c, mine)) return;
       }
+      try { sessionStorage.removeItem('empire-tycoon-restore-pending') } catch {}
       ready = true; say('Signed in');
       if (has) write(!c);
     } catch (e) { fail(e); setTimeout(() => { if (user === who && !ready && !clash) sync() }, 30000) }
@@ -104,7 +164,7 @@ const CLOUD = (() => {
       const { data: r, error } = await sb.functions.invoke('save', { body: { saved: d.saved, base: m ? m.saved : 0, force, data: JSON.stringify(d) } });
       if (error) throw error;
       if (r.refused) refused(r);
-      else if (r.clash) { ready = false; useCloud(r, d) }
+      else if (r.clash) { ready = false; if (!useCloud(r, d)) say('Cloud conflict response was invalid. Local save kept.') }
       else { setMark(d.saved); say('Saved to cloud at ' + new Date().toLocaleTimeString()) }
     } catch (e) { fail(e) }
     busy = false;
@@ -113,6 +173,8 @@ const CLOUD = (() => {
   function refused(r: any) {
     if (!r.data || !parse(r)) { ready = false; return say('The server could not accept this company.') }
     try { sessionStorage.setItem('empire-tycoon-refused', r.refused) } catch {}
+    // Keep a recoverable copy even when the server rejects unexpected progress.
+    if (!backupLocal(local())) { ready = false; clash = r; say('Could not back up the rejected device save. Choose a save.'); ask(); return }
     apply(r);
   }
 
@@ -202,6 +264,7 @@ const CLOUD = (() => {
 
   return {
     signIn,
+    recoveryPanel,
     available: () => !!sb,
     userId: () => user ? user.id as string : '',
     /* the signed-in client, or nothing */
@@ -222,7 +285,7 @@ const CLOUD = (() => {
     panel() {
       if (!sb) return '';
       return `<h3 class="sec">Cloud save</h3>` + (user
-        ? `<p class="note">${esc(user.email || 'Signed in')}<br>${esc(status)}</p><button type="button" class="b alt" data-a="csignout">Sign out</button>`
+        ? `<p class="note">${esc(user.email || 'Signed in')}<br>${esc(status)}</p>${readRecovery()?'<button type="button" class="b alt" data-a="crecovery">Recovery backup</button>':''}<button type="button" class="b alt" data-a="csignout">Sign out</button>`
         : `<p class="note">Sign in to keep your company on any device.</p><button type="button" class="b alt" data-a="csign">Sign in with email</button>`);
     }
   };
