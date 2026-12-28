@@ -380,6 +380,10 @@ function goals(){let g;while((g=GOALS[S.goal])&&g[1]()){S.goal++;S.cash+=g[2];S.
 /* behind the title: a grown city, shown before a new company starts */
 function showcase(){const real=S;S=fresh();S.hq=2;S.dist=Object.keys(DIST);const st=['shop1','shop2','shop3','off1','off2'];PLOTS[1].forEach((p,i)=>{const o=p.size===1&&p.zone==='C'?[st[i*3%5]]:Object.keys(KINDS).filter(k=>fits(k,p));if(o.length)S.b[p.id]={k:o[i%o.length],l:1+i*2%5,v:0}});S.veh={van:2,box:2,semi:2,cont:2,exec:0};S.trains=1;S.ships.freight=1;loadMap(1);S=real}
 let gameBooted=false;
+function cloudAccountChanged(){
+ playing=false;S=fresh();if(!gameBooted)return;
+ close();$('play').hidden=true;showcase();home();showStart();
+}
 function acceptCloudState(d:any){
  const parsed=readSave(d);if(!parsed)return false;
  S=parsed;
