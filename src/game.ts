@@ -78,6 +78,26 @@ function districtCard(p:Plot){
  const d=districtAudience(p);
  return `<div class="district-preview" role="note"><div class="district-head"><span>📍 District audience</span><strong>${d.tier}</strong></div><div class="district-meter" role="img" aria-label="Estimated footfall index ${d.count} of 100"><i style="width:${d.count}%"></i></div><p>${d.group}</p><p>Nearby commercial competition: <b>${d.competition}</b></p><small>Estimated footfall index ${d.count}/100. Planning guide only; does not change earnings.</small></div>`;
 }
+/* Competitor intelligence: reads existing active rival AI; no shadow economy state. */
+function rivalIntel(id:string){
+ const r=S.rv[id],p=PLOT[id];
+ if(!r||!p)return '';
+ const relevant=Object.keys(S.b).filter(k=>{const q=PLOT[k];return q&&q.map===p.map&&blockOf(q)===blockOf(p)&&!isLogi(S.b[k].k)});
+ const promotions=relevant.filter(k=>S.b[k].promo>S.t);
+ const buyout=Math.ceil(rvPrice(id)),priceWar=Math.ceil(warCost(id));
+ const ongoing=!!r.war&&r.war>S.t,weak=!!r.weak&&r.weak>S.t;
+ const markup=weak?'Discounted buyout (10% premium)':ongoing?'Price war in progress':'Standard buyout (60% premium)';
+ let advice='';
+ if(!relevant.length)advice='No nearby property is affected. You can wait, expand elsewhere, or acquire this branch.';
+ else if(weak)advice='The rival is vulnerable: compare the discounted buyout against your cash before the window ends.';
+ else if(ongoing)advice='Your price war is running. Check back after the timer; do not start another costly action yet.';
+ else if(promotions.length)advice='Your local promotion is active. Keep the boost; a price war or buyout is optional.';
+ else advice='Protect your market share: start a free building promotion or assess a price war. Both have trade-offs.';
+ const status=weak?'Vulnerable':ongoing?'Fighting back':promotions.length?'Under promotional pressure':'Established';
+ return `<div class="rival-intel" role="note"><div class="district-head"><span>🧠 Competitor intelligence</span><strong>${status}</strong></div>
+ <p>${esc(advice)}</p><div class="rival-intel-facts"><span>Your nearby properties<b>${relevant.length}</b></span><span>Active promotions<b>${promotions.length}</b></span><span>Price war cost<b>${fmt(priceWar)}</b></span><span>Buyout price<b>${fmt(buyout)}</b></span></div><p><small>${markup}. Current game AI already expands and upgrades rival branches; this is a decision aid, not a new income penalty.</small></p>
+ ${!promotions.length&&relevant.length?btn('open|man|'+relevant[0],'Manage nearby property',null,'alt'):''}</div>`;
+}
 const V={
  plot(id){const p=PLOT[id],ks=Object.keys(KINDS).filter(k=>fits(k,p)),gain=(k,l)=>isFactory(k)?makesText(k,p.map,l):'+'+fmt(incAt(k,p.map,l)*globalMul())+'/s';if(!ui.k||!ks.includes(ui.k))ui.k=ks.filter(k=>!lockWhy(k)&&priceOf(k,p.map)<=S.cash).pop()||ks[0];const K=ui.k,pr=priceOf(K,p.map),w=lockWhy(K);
   return{t:pName(p),s:p.size===2?'Large plot for sale':'Plot for sale',h:ks.map(k=>`<button class="it ${k===K?'on':''} ${lockWhy(k)?'no':''}" data-a="pick|${k}" aria-pressed="${k===K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,p.map))}</b> · <span class="g num">${gain(k,1)}</span></p><p>${lockWhy(k)||KINDS[k].d}${isFactory(k)?' Costs '+costText(k,p.map,1)+' to run.':''}${isFactory(k)&&KINDS[k].in?' Needs '+needText(k)+' for each one.':''}</p></div></button>`).join('')+
@@ -101,6 +121,7 @@ const V={
   return{t:'Fleet',s:'Trucks, trains and ships',h:`<div class="st" style="margin-top:0"><div>Logistics income${live('logi')}</div><div>Trade bonus<b class="num">×${trade().toFixed(2)}</b></div></div>`+Object.keys(FLEET).map(modeCard).join('')}},
  riv(id){const r=S.rv[id],p=PLOT[id],K=KINDS[r.k],w=r.weak>S.t,near=PLOTS[p.map].filter(q=>S.b[q.id]&&!isLogi(S.b[q.id].k)&&blockOf(q)===blockOf(p)).length;return{t:esc(r.r),s:`${K.n} · ${pName(p)}`,h:`<img class="hero" alt="" src="${THUMB[r.k]}"><div class="st"><div>Level<b>${r.l} of 5</b></div><div>Would earn you<b class="num">${fmt(incAt(r.k,p.map,r.l)*globalMul())}/s</b></div><div>Building value<b class="num">${fmt(rvValue(id))}</b></div><div>Status${live('rst',id)}</div></div>
    <p>${near?`It takes 8% off the income of your ${near} building${near>1?'s':''} on this block.`:'You have no shops or offices on this block, so it costs you nothing yet.'}</p>
+   ${rivalIntel(id)}
    ${r.war?'':w?'<p class="note">The price war worked. The buyout premium is down from 60% to 10%.</p>':`<h3 class="sec">Price war</h3><p class="note">Undercut them for 45 seconds. 7 times in 10 the buyout premium drops from 60% to 10%. Otherwise they fight back with an upgrade.</p><p style="margin-top:8px">${btn('war|'+id,'Start price war',warCost(id),'alt')}</p>`}`,
    f:(r.war?'<button class="b off" data-a="say|Wait for the price war to end">Price war running</button>':btn('buyout|'+id,'Buy out',rvPrice(id)))+`<button class="b alt" data-a="open|co|${r.r}">Company</button>`}},
  co(n){const a=S.acq[n],br=branches(n);return{t:esc(n),s:a?'Owned by '+esc(S.name):'Rival company',h:a?`<div class="st"><div>Pays you<b class="num">${fmt(a.v/700*globalMul())}/s</b></div><div>Value<b class="num">${fmt(a.v)}</b></div></div>`:`<div class="st"><div>Worth<b class="num">${fmt(coWorth(n))}</b></div><div>Branches near you<b>${br.length}</b></div><div>Would pay you<b class="num">${fmt(coWorth(n)/700*globalMul())}/s</b></div><div>Global rank<b>#${table().findIndex(r=>r.n===n)+1}</b></div></div><p>Buying the whole company costs its worth plus 25%. It leaves the leaderboard, pays you for good, and its branches on your islands become yours.</p>${br.length?`<h3 class="sec">Branches</h3>`+br.map(id=>`<div class="it"><img alt="" src="${THUMB[S.rv[id].k]}"><div><h3>${KINDS[S.rv[id].k].n}</h3><p>Level ${S.rv[id].l} · ${pName(PLOT[id])}</p></div><div class="act"><button class="b alt" data-a="visitriv|${id}">Visit</button></div></div>`).join(''):''}`,
