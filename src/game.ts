@@ -15,8 +15,8 @@ function stepPops(dt){for(const p of pops){if(p.t>1.6){p.b.style.opacity=0;conti
 
 /* saving */
 let awayDue=true;/* offline income not yet worked out, because the server time is not in */
-function save(say?:boolean){S.saved=Date.now();if(CLOCK.ready&&!awayDue)S.seen=CLOCK.now();let ok=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{ok=false}CLOUD.push(say);if(say)toast(ok?'Game saved on this device':'This browser is blocking saves',ok?'good':'bad')}
-function readSave(alt){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch{}if(alt&&alt.v===1&&(!d||alt.saved>d.saved))d=alt;if(!d||d.v!==1||!isFinite(d.cash))return null;
+function save(say?:boolean){S.saved=Math.max(Date.now(),S.saved+1);if(CLOCK.ready&&!awayDue)S.seen=CLOCK.now();CLOUD.push(say);if(say)toast('Cloud save requested. Wait for confirmation.','good')}
+function readSave(alt){let d=alt&&alt.v===1?alt:null;if(!d||d.v!==1||!isFinite(d.cash))return null;
  const f=fresh();for(const k of['veh','ships','cargo','set','auto','space'])d[k]={...f[k],...d[k]};d.space.sats={...f.space.sats,...d.space.sats};d={...f,...d};/* drones and electric cars now need aluminium: plants built before that keep running by buying it */if(d.autoBuy.alum===undefined&&Object.values(d.b as Record<string,Biz>).some(b=>b.k==='dronef'||b.k==='evf'))d.autoBuy={...d.autoBuy,alum:true};for(const id in d.b)if(!PLOT[id]||!KINDS[d.b[id].k])delete d.b[id];if(!MAPS[d.map])d.map=1;if(!Array.isArray(d.offers))d.offers=[];for(const id in d.rv)if(!PLOT[id]||d.b[id]||!KINDS[d.rv[id].k]||!BRAND[d.rv[id].r])delete d.rv[id];const cut=trimShips(d);if(cut.n)shipsCut=cut;return d}
 let shipsCut:{n:number;back:number}|null=null;
 HOOKS.push(()=>{if(!shipsCut||!playing)return;const c=shipsCut;shipsCut=null;save();toast(`New limit: 5 ships of each kind. ${c.n} sold back for ${fmt(c.back)}`,'good')});
@@ -345,7 +345,7 @@ const ACT={
  asell:g=>{sfx.tap();S.autoSell[g]=!S.autoSell[g];save();render()},abuy:g=>{sfx.tap();S.autoBuy[g]=!S.autoBuy[g];save();render()},
  set:(k,v)=>{S.set[k]=v==='true'?true:v==='false'?false:v;sfx.tap();if(k==='hi'||k==='saver'||k==='autoq'){applyQuality();resize()}save();render()},save:()=>{sfx.tap();save(true)},askreset:()=>{confirmReset=true;render();$('body').scrollTop=1e5},noreset:()=>{confirmReset=false;render()},
  csign:()=>CLOUD.signIn(),csignout:()=>{CLOUD.signOut();render()},cuse:w=>CLOUD.use(w),crecovery:()=>CLOUD.recoveryPanel(),
- reset:()=>{CLOUD.wipe();const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();try{localStorage.removeItem(KEY)}catch{}showcase();home();playing=false;$('play').hidden=true;showStart()}};
+ reset:async()=>{if(!await CLOUD.wipe()){toast('Cloud reset failed. Company kept.','bad');return}const keep=S.set;S=fresh();S.set=keep;units=[];confirmReset=false;close();showcase();home();playing=false;$('play').hidden=true;showStart()}};
 document.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLElement>('[data-a]');if(!b||(!ui&&b.closest('#panel')))return;/* a sheet that is sliding away takes no more taps */const[f,...a]=b.dataset.a.split('|');ACT[f](...a)});
 document.addEventListener('change',e=>{const t=e.target as HTMLInputElement;if(t.id==='cn'){S.name=t.value.trim()||'My Company';save();hud();if(S.map===1)buildPlot(PLOTS[1].find(p=>p.zone==='H').id,false)}});
 
@@ -379,8 +379,33 @@ function goals(){let g;while((g=GOALS[S.goal])&&g[1]()){S.goal++;S.cash+=g[2];S.
 
 /* behind the title: a grown city, shown before a new company starts */
 function showcase(){const real=S;S=fresh();S.hq=2;S.dist=Object.keys(DIST);const st=['shop1','shop2','shop3','off1','off2'];PLOTS[1].forEach((p,i)=>{const o=p.size===1&&p.zone==='C'?[st[i*3%5]]:Object.keys(KINDS).filter(k=>fits(k,p));if(o.length)S.b[p.id]={k:o[i%o.length],l:1+i*2%5,v:0}});S.veh={van:2,box:2,semi:2,cont:2,exec:0};S.trains=1;S.ships.freight=1;loadMap(1);S=real}
-function showStart(){const back=S.started;$('start').hidden=false;$('sl').hidden=back;$('sb').hidden=false;$('sb').textContent=back?'Continue':'Start company';$('sm').textContent=back?`Welcome back to ${S.name}.`:'You have $25,000, a small office and a street full of empty plots.'}
-$('sf').addEventListener('submit',e=>{e.preventDefault();if($('sb').hidden)return;if(!S.started){S.name=$('sn').value.trim()||'My Company';S.started=true;loadMap(1)}$('sn').blur();$('start').hidden=true;$('play').hidden=false;playing=true;sfx.big();hud();goalUI();home();save();if(report&&report.biz+report.logi>0)open('away')});
+let gameBooted=false;
+function acceptCloudState(d:any){
+ const parsed=readSave(d);if(!parsed)return false;
+ S=parsed;
+ if(gameBooted){if(playing){close();loadMap(S.map);hud();goalUI();}else loadMap(S.map);home();showStart();}
+ return true;
+}
+function showStart(){
+ const back=S.started,ok=CLOUD.canPlay();
+ $('start').hidden=false;$('sl').hidden=back;
+ $('sb').hidden=false;$('sb').disabled=!ok;
+ $('sb').textContent=!ok?'Sign in to Cloud to play':back?'Continue':'Start cloud company';
+ $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?`Welcome back to ${S.name}. Saved only to Supabase Cloud.`:'Create your company. Progress is saved only after Cloud confirms it.';
+}
+$('sf').addEventListener('submit',async e=>{
+ e.preventDefault();if(!CLOUD.canPlay()){CLOUD.signIn();return}
+ if($('sb').disabled)return;
+ $('sb').disabled=true;
+ const freshCompany=!S.started;
+ if(freshCompany){S.name=$('sn').value.trim()||'My Company';S.started=true;loadMap(1)}
+ $('sn').blur();
+ // A brand new company must be acknowledged by Supabase before gameplay starts.
+ if(freshCompany){const ok=await CLOUD.saveNow();if(!ok){S.started=false;showStart();return}}
+ $('start').hidden=true;$('play').hidden=false;playing=true;sfx.big();hud();goalUI();home();
+ if(!freshCompany)save();
+ if(report&&report.biz+report.logi>0)open('away');
+});
 
 /* contracts, events and automatic upgrades, checked five times a second */
 let autoT=0;
@@ -408,5 +433,5 @@ const leave=()=>{if(playing){save();CLOUD.push(true)}};addEventListener('pagehid
 
 async function boot(data){/* every script must have run before the first frame */if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));try{initWorld(cv)}catch(e){console.error(e);$('sm').textContent='This game needs WebGL, and this browser has it turned off or doesn’t support it.';return}
  try{await Promise.race([document.fonts.load('800 40px Lexend'),new Promise(r=>setTimeout(r,1500))])}catch{}
- const d=readSave(data);if(d)S=d;/* saves from before the server clock */if(S.started&&!S.seen)S.seen=S.saved;if(S.started)away();thumbs();applyQuality();S.started?loadMap(S.map):showcase();home();Object.assign(C,{x:C.tx,z:C.tz,d:C.td*1.5});showStart();last=performance.now();requestAnimationFrame(frame)}
+ const d=readSave(data);if(d)S=d;/* saves from before the server clock */if(S.started&&!S.seen)S.seen=S.saved;if(S.started)away();thumbs();applyQuality();S.started?loadMap(S.map):showcase();home();Object.assign(C,{x:C.tx,z:C.tz,d:C.td*1.5});gameBooted=true;showStart();last=performance.now();requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;hot&&hot.snapshot&&hot.snapshot(()=>S);hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
