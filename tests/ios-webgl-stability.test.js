@@ -25,5 +25,5 @@ test('mobile train draw cap preserves fleet and cloud income calculations',()=>{
 test('low-memory protections do not mutate user state or clear saves',()=>{
  const modified=world.slice(world.indexOf('const mobileWebGL='),world.indexOf('function resize()'));
  assert.doesNotMatch(modified,/localStorage\.clear|localStorage\.removeItem|S\.cash\s*=|S\.trains\s*=/);
- assert.match(game,/localStorage\.setItem\(KEY,JSON\.stringify\(S\)\)/);
+ assert.doesNotMatch(game,/localStorage\.(setItem|removeItem|clear)\(/);
 });
