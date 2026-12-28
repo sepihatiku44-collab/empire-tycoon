@@ -24,7 +24,7 @@ const CLOUD = (() => {
   const setStart=()=>{if(typeof showStart==='function')showStart()};
   function show(){
     const b=document.getElementById('csb');if(b)b.hidden=!sb||!!user;
-    if(!playing)setStart(); // Never reopen the title screen after a Cloud save acknowledgement.
+    if(!playing&&!blocked)setStart(); // Never reopen the title screen during active play or a paused unsaved session.
     if(typeof ui!=='undefined'&&ui&&ui.v==='set')redraw();
   }
   const say=(s:string)=>{status=s;show()};
@@ -141,7 +141,7 @@ const CLOUD = (() => {
     box.querySelector<HTMLElement>('[data-cloud-unsaved="retry"]').onclick=async()=>{
       if(busy)return;ready=true;blocked=false;
       const ok=await write(true);
-      if(ok){playing=wasPlaying;box.remove();toast('Cloud save confirmed','good')}
+      if(ok){playing=wasPlaying;if(playing){document.getElementById('start').hidden=true;document.getElementById('play').hidden=false}box.remove();toast('Cloud save confirmed','good')}
       else{ready=false;blocked=true;say('Cloud still unavailable. Retry or export emergency copy.')}
     };
     box.querySelector<HTMLElement>('[data-cloud-unsaved="export"]').onclick=()=>{
