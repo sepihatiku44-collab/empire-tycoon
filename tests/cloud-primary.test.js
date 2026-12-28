@@ -55,8 +55,10 @@ test('previous newer recovery backup is preserved',()=>{
   assert.equal(c.api.backupLocal(company(2000,22)),true);
   assert.equal(JSON.parse(c.saved.get(k)).saved,5000);
 });
-test('remote cloud mismatch is handled by cloud-first sync and server clash',()=>{
+test('remote cloud mismatch offers a choice instead of involuntary reload',()=>{
   assert.match(source,/if \(useCloud\(c, mine\)\) return/);
-  assert.match(source,/else if \(r\.clash\) \{ ready = false; if \(!useCloud\(r, d\)\)/);
+  assert.match(source,/else if \(r\.clash\) \{/);
+  assert.match(source,/if \(parse\(r\)\) \{ clash = r; ask\(\)/);
+  assert.doesNotMatch(source,/else if \(r\.clash\) \{ ready = false; if \(!useCloud\(r, d\)\)/);
   assert.match(source,/m\.saved === c\.saved/);
 });
