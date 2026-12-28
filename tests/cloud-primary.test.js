@@ -49,3 +49,9 @@ test('PWA has a distinct cache name for Cloud-only application',()=>{
  const sw=fs.readFileSync('docs/sw.js','utf8');
  assert.match(sw,/empire-v2-cloud-only/);
 });
+
+test('Cloud save acknowledgement does not reopen menu while already playing',()=>{
+ assert.match(cloud,/if\(!playing\)setStart\(\)/);
+ assert.match(cloud,/const say=\(s:string\)=>\{status=s;show\(\)\}/);
+ assert.match(game,/\$\('start'\)\.hidden=true;\$\('play'\)\.hidden=false;playing=true/);
+});
