@@ -13,10 +13,16 @@ const LEAF={1:'#ffffff',2:'#e6dcae',3:'#dff2e4',4:'#f0f0d8',5:'#d6f5ea',6:'#c8e6
 const HAZE=new THREE.Color('#b9d6e8'),DUSK=new THREE.Color('#eea57d'),NIGHTC=new THREE.Color('#14233f');
 const sky=new THREE.Color;
 
+const mobileWebGL=()=>typeof navigator!=='undefined'&&((navigator.maxTouchPoints||0)>0||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent||''))&&Math.min(innerWidth,innerHeight)<=1024;
+let webglContextLost=false;
 function initWorld(canvas){
- R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+ R=new THREE.WebGLRenderer({canvas,antialias:!mobileWebGL(),powerPreference:mobileWebGL()?'default':'high-performance'});R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
  scene=new THREE.Scene;scene.fog=new THREE.Fog(sky,330,900);scene.environment=makeEnv(R);envLevels(1);
- canvas.addEventListener('webglcontextrestored',()=>setTimeout(()=>{scene.environment.dispose();scene.environment=makeEnv(R);R.shadowMap.needsUpdate=true},0));cam=new THREE.PerspectiveCamera(32,1,4,1500);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();webglContextLost=true;console.warn('WebGL graphics context lost; waiting for recovery')});
+ canvas.addEventListener('webglcontextrestored',()=>setTimeout(()=>{
+  try{if(scene.environment)scene.environment.dispose();scene.environment=makeEnv(R);applyQuality();R.shadowMap.needsUpdate=true;webglContextLost=false}
+  catch(err){console.warn('WebGL recovery failed',err);webglContextLost=true}
+ },0));cam=new THREE.PerspectiveCamera(32,1,4,1500);
  hemi=new THREE.HemisphereLight('#d4e8ff','#a08c68',1.6);scene.add(hemi);
  sun=new THREE.DirectionalLight('#ffe6bd',2.9);sun.position.set(-120,190,95);scene.add(sun,sun.target);sun.castShadow=true;
  sun.shadow.bias=-.0004;sun.shadow.normalBias=.18;
@@ -42,7 +48,11 @@ function initWorld(canvas){
  }`}));water.position.y=-1.5;scene.add(water);
  {const p=[];for(let i=0;i<520;i++){const x=(Math.random()-.5)*240,y=Math.random()*90,z=(Math.random()-.5)*240;for(const o of[0,90])p.push(x,y+o,z,x+.5,y+o+3.2,z)}const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));rain=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#dcebf2',transparent:true,opacity:0,fog:false,depthWrite:false}));rain.frustumCulled=false;rain.visible=false;scene.add(rain)}
  applyQuality()}
-function applyQuality(){const hi=HI();U.rooms.value=S.set.saver||autoQ()&&QL>1?0:1;textureDetail(hi);R.setPixelRatio(Math.min(devicePixelRatio||1,S.set.saver?1:hi?2:1.5,autoQ()?QCAP[QL]:9));const n=autoQ()&&QL>1?1024:hi?4096:2048,sh=sun.shadow;if(sh.mapSize.x!==n){sh.mapSize.set(n,n);if(sh.map){sh.map.dispose();sh.map=null}}R.shadowMap.needsUpdate=true;resize()}
+function applyQuality(){const mobile=mobileWebGL(),hi=HI()&&!mobile;U.rooms.value=S.set.saver||mobile||autoQ()&&QL>1?0:1;textureDetail(hi);
+ // iOS Safari/WebKit can terminate the entire tab on GPU memory pressure.
+ // Limit canvas pixel count and shadow atlas instead of relying on manual saver mode.
+ R.setPixelRatio(Math.min(devicePixelRatio||1,mobile?(S.set.saver?1:1.25):S.set.saver?1:hi?2:1.5,autoQ()?QCAP[QL]:9));
+ const n=mobile?1024:autoQ()&&QL>1?1024:hi?4096:2048,sh=sun.shadow;if(sh.mapSize.x!==n){sh.mapSize.set(n,n);if(sh.map){sh.map.dispose();sh.map=null}}R.shadowMap.needsUpdate=true;resize()}
 function resize(){const w=innerWidth,h=innerHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
 /* text signs */
@@ -179,7 +189,7 @@ function buildUnits(){const was=new Map(W.unit.map(m=>[m.key,m]));W.unit.forEach
  const hi=HI();
  let n=0;const cap=hi?26:16;for(const u of units)if(u.mode==='truck'&&n++<cap){const k=u.k,big=k==='semi'||k==='cont';const m=mover(k,null,big?8:10,big?haulPlan:stopsPlan,{stop:1.2,len:big?11:7,u,key:u.key});if(k==='cont'){const g=new Geo;P.cont(g,0,1.05,-1.4,CARGO[S.cargo.truck].c,0,7.4);m.box=g.mesh(false,true);m.o.add(m.box);m.arrive=m=>{if(m.leg===2)m.box.visible=false;if(m.leg===0)m.box.visible=true}}}
  for(const m of W.unit){const o=was.get(m.key);if(o)for(const k of['at','path','s','wait','x','z','ry','fresh','leg'])if(o[k]!==undefined)m[k]=o[k]}
- W.tr=[];W.trainVisualLevel=trainEvolutionLevel();for(let i=0;i<Math.min(3,S.trains);i++){const t:any=[];for(let j=0;j<8;j++){const g=new Geo;if(j){VM.wagon(g,W.trainVisualLevel,CARGO[S.cargo.train].c);if(W.trainVisualLevel<5)P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2)}else VM.loco(g,W.trainVisualLevel);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
+ W.tr=[];W.trainVisualLevel=trainEvolutionLevel();for(let i=0;i<Math.min(mobileWebGL()?2:3,S.trains);i++){const t:any=[];for(let j=0;j<(mobileWebGL()?5:8);j++){const g=new Geo;if(j){VM.wagon(g,W.trainVisualLevel,CARGO[S.cargo.train].c);if(W.trainVisualLevel<5)P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2)}else VM.loco(g,W.trainVisualLevel);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
  buildShips()}
 function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
