@@ -1,62 +1,41 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-
-const source = fs.readFileSync('src/cloud.ts', 'utf8');
-const start = source.indexOf('  const equivalent = ');
-const end = source.indexOf('\n  function show()', start);
-assert.ok(start >= 0 && end > start, 'cloud-first helper exists');
-const helpers = source.slice(start, end).replaceAll(': any', '').replaceAll(': boolean', '');
-function context(opts = {}) {
-  const saved = new Map();
-  const actions = [];
-  const ctx = {
-    user: { id: 'test-user' }, ready: false, clash: null,
-    localStorage: {
-      getItem: k => saved.get(k) || null,
-      setItem: (k,v) => { if (opts.failBackup) throw Error('no storage'); saved.set(k,v); }
-    },
-    parse: c => JSON.parse(c.data),
-    setMark: v => actions.push(['mark',v]),
-    say: v => actions.push(['status',v]),
-    apply: c => actions.push(['apply',c.saved]),
-    ask: () => actions.push(['ask'])
-  };
-  vm.createContext(ctx);
-  vm.runInContext(helpers+'\nthis.test = {equivalent,backupLocal,useCloud}',ctx);
-  return {ctx,saved,actions,api:ctx.test};
-}
-const company = (saved, money) => ({v:1,started:true,name:'Sterk Enterprise',saved,cash:money,earned:7350000000000});
-const cloud = d => ({saved:d.saved,data:JSON.stringify(d)});
-test('same cloud and device save never asks or reloads',()=>{
-  const c=context(),d=company(1000,3950000000000);
-  assert.equal(c.api.useCloud(cloud(d),d),true);
-  assert.equal(c.ctx.ready,true);
-  assert.equal(c.actions.some(a=>a[0]==='ask'||a[0]==='apply'),false);
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const cloud=fs.readFileSync('src/cloud.ts','utf8');
+const game=fs.readFileSync('src/game.ts','utf8');
+test('no local game progress writes or deletions remain',()=>{
+ assert.doesNotMatch(game,/localStorage\.(setItem|removeItem|clear)\(/);
+ assert.doesNotMatch(cloud,/localStorage\.(setItem|removeItem|clear)\(/);
+ assert.match(game,/let d=alt&&alt\.v===1\?alt:null/);
+ assert.match(cloud,/localStorage\.getItem\(key\)/); // read-only migration
 });
-test('different cloud save takes precedence but keeps device recovery copy',()=>{
-  const c=context(),remote=company(1100,3900000000000),device=company(1200,3950000000000);
-  assert.equal(c.api.useCloud(cloud(remote),device),true);
-  assert.equal(c.actions.some(a=>a[0]==='apply'),true);
-  const backup=JSON.parse(c.saved.get('empire-tycoon-recovery-test-user'));
-  assert.equal(backup.saved,1200);
-  assert.equal(backup.cash,3950000000000);
+test('cloud-only session requires authenticated ready state before gameplay',()=>{
+ assert.match(cloud,/canPlay:\(\)=>!!user&&ready&&!clash&&!blocked/);
+ assert.match(game,/if\(!CLOUD\.canPlay\(\)\)\{CLOUD\.signIn\(\);return\}/);
+ assert.match(game,/\$\('sb'\)\.disabled=!ok/);
 });
-test('failed recovery write never silently overwrites a divergent device save',()=>{
-  const c=context({failBackup:true});
-  c.api.useCloud(cloud(company(1100,5)),company(1200,9));
-  assert.equal(c.actions.some(a=>a[0]==='apply'),false);
-  assert.equal(c.actions.some(a=>a[0]==='ask'),true);
+test('new company creation awaits server acknowledgement',()=>{
+ assert.match(game,/const ok=await CLOUD\.saveNow\(\)/);
+ assert.match(game,/if\(!ok\)\{S\.started=false;showStart\(\);return\}/);
+ assert.match(cloud,/if\(!r\?\.ok\)/);
+ assert.match(cloud,/baseline=d\.saved;cloudRecord=/);
 });
-test('previous newer recovery backup is preserved',()=>{
-  const c=context(),k='empire-tycoon-recovery-test-user';
-  c.saved.set(k,JSON.stringify(company(5000,55)));
-  assert.equal(c.api.backupLocal(company(2000,22)),true);
-  assert.equal(JSON.parse(c.saved.get(k)).saved,5000);
+test('cloud server refusal pauses play and never reloads or overwrites cloud',()=>{
+ assert.doesNotMatch(cloud,/location\.reload\(\)/);
+ assert.match(cloud,/function warnUnsaved\(reason:string\)/);
+ assert.match(cloud,/blocked=true;ready=false;wasPlaying=playing;playing=false/);
+ assert.match(cloud,/Cloud save NOT confirmed/);
+ assert.match(cloud,/Download emergency backup JSON/);
 });
-test('remote cloud mismatch is handled by cloud-first sync and server clash',()=>{
-  assert.match(source,/if \(useCloud\(c, mine\)\) return/);
-  assert.match(source,/else if \(r\.clash\) \{ ready = false; if \(!useCloud\(r, d\)\)/);
-  assert.match(source,/m\.saved === c\.saved/);
+test('cloud sync reads server row before marking account ready',()=>{
+ assert.match(cloud,/const c=await fetchRow\(\)/);
+ assert.match(cloud,/if\(!loadRemote\(remote\)\)/);
+ assert.match(cloud,/ready=true;say\('Cloud company loaded and ready\.'/);
+});
+test('legacy migration is explicit and requires server validation',()=>{
+ assert.match(cloud,/function recoveryPanel\(\)/);
+ assert.match(cloud,/async function importLegacy\(\)/);
+ assert.match(cloud,/confirm\('Import older device company to Cloud/);
+ assert.match(cloud,/await upload\(d,true,baseline\)/);
+ assert.match(cloud,/Original Cloud company kept/);
 });
