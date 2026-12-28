@@ -190,11 +190,30 @@ function arrows(){for(const id in W.plots){const e=W.plots[id];if(e.arrow)e.arro
 let sliding:Animation=null;
 function hidePanel(){const p=$('panel') as HTMLElement;if(p.hidden)return;if(innerWidth>760||matchMedia('(prefers-reduced-motion:reduce)').matches){p.hidden=true;return}
  sliding=p.animate([{transform:p.style.transform||'none'},{transform:'translateY(100%)'}],{duration:170,easing:'ease-in'});sliding.onfinish=()=>{p.style.transform='';if(!ui)p.hidden=true}}
-{const p=$('panel') as HTMLElement,h=p.querySelector('header') as HTMLElement;let y0:number=null,dy=0;
- h.addEventListener('pointerdown',e=>{if(innerWidth>760||(e.target as HTMLElement).closest('button'))return;y0=e.clientY;dy=0;p.classList.add('dragging');try{h.setPointerCapture(e.pointerId)}catch{}});
- h.addEventListener('pointermove',e=>{if(y0===null)return;dy=e.clientY-y0;p.style.transform=`translateY(${dy>0?dy:dy/6}px)`});
- const end=()=>{if(y0===null)return;y0=null;p.classList.remove('dragging');if(dy>70){if(p.classList.contains('full')){p.classList.remove('full');p.style.transform=''}else return close()}else{p.style.transform='';if(dy<-40)p.classList.add('full')}setTimeout(frameInset,240)};
- h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end)}
+{const p=$('panel') as HTMLElement,h=p.querySelector('header') as HTMLElement;let y0:number=null,dy=0,activePointer:number=null;
+ h.addEventListener('pointerdown',e=>{
+   if(innerWidth>760||!e.isPrimary||(e.target as HTMLElement).closest('button, input, a')||activePointer!==null)return;
+   activePointer=e.pointerId;y0=e.clientY;dy=0;p.classList.add('dragging');
+   try{h.setPointerCapture(e.pointerId)}catch{}
+ });
+ h.addEventListener('pointermove',e=>{
+   if(y0===null||e.pointerId!==activePointer)return;
+   dy=e.clientY-y0;p.style.transform=`translateY(${dy>0?Math.min(dy,innerHeight*.45):dy/6}px)`;
+ });
+ const finish=(e:PointerEvent,cancelled:boolean)=>{
+   if(y0===null||e.pointerId!==activePointer)return;
+   y0=null;activePointer=null;p.classList.remove('dragging');
+   p.style.transform='';
+   if(!cancelled){
+     if(dy>85){if(p.classList.contains('full'))p.classList.remove('full');else return close()}
+     else if(dy<-50)p.classList.add('full');
+   }
+   dy=0;setTimeout(frameInset,240);
+ };
+ h.addEventListener('pointerup',e=>finish(e,false));
+ h.addEventListener('pointercancel',e=>finish(e,true));
+ h.addEventListener('lostpointercapture',e=>finish(e,true));
+ }
 function unplace(){placing=null;highlight(null);$('place').hidden=true;goalUI()}
 function startPlace(k){if(lockWhy(k)){toast(lockWhy(k),'bad');return open('hq')}
  const okOn=m=>S.maps.includes(m)&&PLOTS[m].some(p=>vacant(p)&&plotOpen(p)&&fits(k,p));if(!okOn(S.map)){const m=S.maps.find(okOn);if(!m){const d=Object.keys(DIST).find(d=>!S.dist.includes(d)&&PLOTS[1].some(p=>p.d===d&&fits(k,p)));if(d){if(S.map!==1)sail(1);return visitDist(d)}toast('No free plot for this. Unlock the next island.','bad');return open('map')}sail(m)}
