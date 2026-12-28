@@ -405,7 +405,7 @@ $('sf').addEventListener('submit',async e=>{
  if(freshCompany){S.name=$('sn').value.trim()||'My Company';S.started=true;loadMap(1)}
  $('sn').blur();
  // A brand new company must be acknowledged by Supabase before gameplay starts.
- if(freshCompany){const ok=await CLOUD.saveNow();if(!ok){S.started=false;showStart();return}}
+ if(freshCompany){const ok=await CLOUD.saveNow();if(!ok){showStart();return}}
  $('start').hidden=true;$('play').hidden=false;playing=true;sfx.big();hud();goalUI();home();
  if(!freshCompany)save();
  if(report&&report.biz+report.logi>0)open('away');
