@@ -45,3 +45,13 @@ select
 ```
 
 If either returns false, follow the existing reviewed migration `supabase/migrations/20261228_weekly_dispatch_medals.sql`. Do not claim verified Cloud medals are active until both the SQL and authenticated claim/RLS tests have passed.
+
+## D2c staged capability handshake (added 2026-12-29)
+
+- `tools/economy-v2-capability.js` validates **authenticated, server-transport-validated** economy capability responses with a short TTL based on **server time**. Unavailable or mismatched responses disable the new economy.
+- `supabase/functions/economy-capability/index.ts` is a **candidate Edge Function**, not a deployed endpoint. It currently advertises `economy-v1`, while its required guard is `economy-v2-guard-v1`; this intentionally prevents activation even if an environment variable is toggled.
+- To enable later, first deploy and verify the new save Edge Function with matching `economy-v2-guard-v1` rules, and ensure its response derives from authenticated server context rather than browser inputs. Only after this independent verification should the capability endpoint's hard-stop version be updated and deployed.
+- The live client still **does not** import the candidate capability or pricing model. No new save fields are introduced.
+- Do not treat the presence of a Supabase URL/publishable key in browser code as administrative permission; applying SQL migrations and deploying Edge Functions require authorized Supabase access.
+- CI tests must fail if guard versions, capabilities, expiry semantics or production income isolation regress.
+
