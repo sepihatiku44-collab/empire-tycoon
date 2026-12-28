@@ -15,7 +15,7 @@ const overlay=document.createElement("div");overlay.id="et-log-overlay";
 const dialog=document.createElement("section");dialog.id="et-log-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Weekly logistics challenge");
 overlay.appendChild(dialog);document.body.append(button,overlay);
 function close(){active=false;overlay.classList.remove("active");button.focus()}
-function render(){const c=scenario(),cargo=quantities.reduce((a,n,i)=>a+n*transport[i][1],0),cost=quantities.reduce((a,n,i)=>a+n*transport[i][2],0),valid=c.clockOK&&cargo>=c.target&&cost<=c.budget,done=c.clockOK&&verifiedWeek===c.id;
+function render(){const c=scenario(),cargo=quantities.reduce((a,n,i)=>a+n*transport[i][1],0),cost=quantities.reduce((a,n,i)=>a+n*transport[i][2],0),valid=cargo>=c.target&&cost<=c.budget,done=c.clockOK&&verifiedWeek===c.id;
 dialog.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>🚢 SEASONAL DISPATCH</b><button data-do="close" aria-label="Close">✕</button></div><h2>'+(c.clockOK?c.theme:'Offline practice')+'</h2><p class="et-sub">'+(c.clockOK?'Week '+(c.week+1)+' of 52 · Stage '+c.part+'/4 · verified Malaysia time':'Server time unavailable; medals cannot be claimed.')+'</p><p>Choose transport to deliver enough cargo within your budget. This practice puzzle does not spend your company money.</p><div class="et-counters"><span>Needed<b>'+c.target+'</b></span><span>Budget<b>$'+c.budget+'</b></span><span>Deadline<b>4h</b></span></div>'+
 transport.map((t,i)=>'<div class="et-row"><div class="et-info"><b>'+t[0]+'</b><div class="et-sub">'+t[1]+' cargo · $'+t[2]+' · '+t[3]+'h</div></div><button data-do="minus" data-i="'+i+'" aria-label="Remove '+t[0]+'">−</button><b>'+quantities[i]+'</b><button data-do="plus" data-i="'+i+'" aria-label="Add '+t[0]+'">+</button></div>').join("")+
 '<div class="et-counters"><span>Your cargo<b>'+cargo+'</b></span><span>Your cost<b>$'+cost+'</b></span><span>Plan<b>'+(valid?'READY':cost>c.budget?'OVER':'SHORT')+'</b></span></div>'+
@@ -35,7 +35,7 @@ async function refreshMedal(){
 }
 async function claim(){
  const c=scenario(),cargo=quantities.reduce((a,n,j)=>a+n*transport[j][1],0),cost=quantities.reduce((a,n,j)=>a+n*transport[j][2],0);
- if(!c.clockOK){notice='Server clock unavailable. No medal can be claimed.';return render()}
+ if(!c.clockOK){notice='Practice dispatch complete. Server time is unavailable, so no medal was awarded.';return render()}
  if(cargo<c.target||cost>c.budget){notice='Plan does not meet the contract.';return render()}
  const client=db(),user=typeof CLOUD!=="undefined"?CLOUD.userId():null;
  if(!client||!user||!cloudReady){notice='Practice complete. No verified medal: you are signed out or the server feature is unavailable.';return render()}
