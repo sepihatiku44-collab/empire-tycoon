@@ -40,6 +40,8 @@ jobs:
         run: ./build.sh
       - name: Verify economy release safety gate
         run: node tools/economy-release-preflight.js
+      - name: Verify generated Cloud Save guard parity
+        run: node tools/verify-save-parity.js
       - name: Verify published bundle has new features
         run: |
           test -s docs/index.html
