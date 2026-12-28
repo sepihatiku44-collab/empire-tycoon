@@ -392,6 +392,7 @@ function econ(){const cargoWas=JSON.stringify(S.cargo);const had=S.offers.map(o=
 
 let last=0,acc=0,acc1=0,accS=0,accP=0;
 function frame(now){requestAnimationFrame(frame);
+ if(webglContextLost){last=now;return} // Wait for WebGL recovery; never render to a lost GPU context.
  if(S.set.saver&&now-last<1000/30-4)return;
  step(Math.min(3600*24,(now-last)/1e3));last=now}
 function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt));if(real>5){if(launchT>=0)endLaunch();const keep=report,v=awayPay(real);if(real>=60&&v>0){save();open('away')}else report=keep}else{tick(real,(u,v)=>{const at=payAt(u);pop(at,'+'+fmt(v));coinBurst(at)});for(const o of stepOrders(real)){sfx.coin();toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`,'good');save()}}}
