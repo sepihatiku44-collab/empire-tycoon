@@ -179,14 +179,15 @@ function buildUnits(){const was=new Map(W.unit.map(m=>[m.key,m]));W.unit.forEach
  const hi=HI();
  let n=0;const cap=hi?26:16;for(const u of units)if(u.mode==='truck'&&n++<cap){const k=u.k,big=k==='semi'||k==='cont';const m=mover(k,null,big?8:10,big?haulPlan:stopsPlan,{stop:1.2,len:big?11:7,u,key:u.key});if(k==='cont'){const g=new Geo;P.cont(g,0,1.05,-1.4,CARGO[S.cargo.truck].c,0,7.4);m.box=g.mesh(false,true);m.o.add(m.box);m.arrive=m=>{if(m.leg===2)m.box.visible=false;if(m.leg===0)m.box.visible=true}}}
  for(const m of W.unit){const o=was.get(m.key);if(o)for(const k of['at','path','s','wait','x','z','ry','fresh','leg'])if(o[k]!==undefined)m[k]=o[k]}
- W.tr=[];for(let i=0;i<Math.min(3,S.trains);i++){const t:any=[];for(let j=0;j<8;j++){const g=new Geo;if(j)VM.wagon(g),P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2);else VM.loco(g);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
+ W.tr=[];W.trainVisualLevel=trainEvolutionLevel();for(let i=0;i<Math.min(3,S.trains);i++){const t:any=[];for(let j=0;j<8;j++){const g=new Geo;if(j){VM.wagon(g,W.trainVisualLevel,CARGO[S.cargo.train].c);if(W.trainVisualLevel<5)P.cont(g,0,1.05,0,j%3?CARGO[S.cargo.train].c:pick(CCOL,j+i),0,6.2)}else VM.loco(g,W.trainVisualLevel);const o=g.mesh(true,true);o.traverse(c=>c.castShadow=false);o.add(blob(2.5,j?6.6:8));W.g.add(o);t.push(o)}t.i=i;W.tr.push(t)}
  buildShips()}
 function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
 
 function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t;
  stepWind(t);for(const m of W.unit)stepMover(m,dt);
- const L=railLen(W);W.trS=(W.trS||0)+dt*13;for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
+ if(W.trainVisualLevel!==trainEvolutionLevel()&&S.trains>0)buildUnits();
+ const L=railLen(W);W.trS=(W.trS||0)+dt*trainScenePace();for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
  stepShips(t,dt);
  for(const f of W.anim)f(t);
  animPad(t);stepPhysics(dt,t);
