@@ -24,7 +24,7 @@ const CLOUD = (() => {
   const setStart=()=>{if(typeof showStart==='function')showStart()};
   function show(){
     const b=document.getElementById('csb');if(b)b.hidden=!sb||!!user;
-    setStart();
+    if(!playing)setStart(); // Never reopen the title screen after a Cloud save acknowledgement.
     if(typeof ui!=='undefined'&&ui&&ui.v==='set')redraw();
   }
   const say=(s:string)=>{status=s;show()};
