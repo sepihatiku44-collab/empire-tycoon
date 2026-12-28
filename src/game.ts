@@ -122,6 +122,55 @@ function rivalIntel(id:string){
  <p>${esc(advice)}</p>${active?`<p><b>AI reaction:</b> ${esc(response)} · ${Math.ceil(r.reactUntil-S.t)}s remaining. ${r.reactType==='upgrade'?'Branch level increased; this may increase the acquisition cost.':'Marketing only; no additional income penalty.'}</p>`:'' }<div class="rival-intel-facts"><span>Your nearby properties<b>${relevant.length}</b></span><span>Active promotions<b>${promotions.length}</b></span><span>Price war cost<b>${fmt(priceWar)}</b></span><span>Buyout price<b>${fmt(buyout)}</b></span></div><p><small>${markup}. Current game AI already expands and upgrades rival branches; this is a decision aid, not a new income penalty.</small></p>
  ${!promotions.length&&relevant.length?btn('open|man|'+relevant[0],'Manage nearby property',null,'alt'):''}</div>`;
 }
+
+/* Phase D2 preview only: no changes to S, incOf, server-guarded income or purchases. */
+const pricingLab:Record<string,'value'|'standard'|'premium'>={};
+function marketShareEstimate(p:Plot){
+ const block=blockOf(p);
+ let player=0,rival=0;
+ for(const id in S.b){
+  const q=PLOT[id],b=S.b[id];
+  if(q&&q.map===p.map&&blockOf(q)===block&&KINDS[b.k]?.cat==='Commercial')
+   player+=Math.max(1,b.l)*(b.promo>S.t?1.15:1);
+ }
+ for(const id in S.rv){
+  const q=PLOT[id],r=S.rv[id];
+  if(q&&q.map===p.map&&blockOf(q)===block&&KINDS[r.k]?.cat==='Commercial')
+   rival+=Math.max(1,r.l)*(r.reactUntil>S.t&&r.reactType!=='upgrade'?1.1:1);
+ }
+ const total=player+rival;
+ return {player,rival,share:total?Math.round(player/total*100):0};
+}
+function pricingEstimate(id:string,mode:'value'|'standard'|'premium'){
+ const p=PLOT[id],base=Math.max(0,incOf(id)),d=districtAudience(p);
+ const price=mode==='value'?.90:mode==='premium'?1.15:1;
+ const volume=mode==='value'?1.17:mode==='premium'?.85:1;
+ // Forecast demand is a relative planning indicator, not the actual player revenue multiplier.
+ const demand=Math.max(.84,Math.min(1,.86+.14*d.count/100));
+ const optimistic=Math.max(0,base*price*volume*demand);
+ return {base,price,volume,projected:optimistic,stress:optimistic*.92,share:marketShareEstimate(p).share};
+}
+function pricingLabCard(id:string){
+ const b=S.b[id],p=PLOT[id];
+ if(!b||!p||KINDS[b.k]?.cat!=='Commercial')return '';
+ const mode=pricingLab[id]||'standard',n=pricingEstimate(id,mode);
+ const variants:[string,string][]=[['value','Value −10%'],['standard','Standard'],['premium','Premium +15%']];
+ return `<section class="pricing-lab" aria-label="Pricing strategy simulation">
+  <h3>Pricing Lab <small>Simulation only</small></h3>
+  <p>Compare potential pricing strategies without spending company cash or changing the current selling price.</p>
+  <div class="pricing-options">${variants.map(([key,title])=>`<button type="button" data-a="pricelab|${id}|${key}" aria-pressed="${mode===key}">${title}</button>`).join('')}</div>
+  <div class="pricing-stats">
+    <div>Modelled price index<b>${Math.round(n.price*100)}%</b></div>
+    <div>Modelled customer volume<b>${Math.round(n.volume*100)}%</b></div>
+    <div>Estimated block market share<b>${n.share}%</b></div>
+    <div>Illustrative sales / sec<b>${fmt(n.projected)}</b></div>
+    <div>Stress-test sales / sec<b>${fmt(n.stress)}</b></div>
+    <div>Current real income / sec<b>${fmt(n.base)}</b></div>
+  </div>
+  <p class="pricing-warning">Not a live price change. Values are hypothetical and exclude detailed operating costs. Actual game income and Cloud Save are unchanged until the Supabase economy validator is updated and deployed.</p>
+ </section>`;
+}
+
 const V={
  plot(id){const p=PLOT[id],ks=Object.keys(KINDS).filter(k=>fits(k,p)),gain=(k,l)=>isFactory(k)?makesText(k,p.map,l):'+'+fmt(incAt(k,p.map,l)*globalMul())+'/s';if(!ui.k||!ks.includes(ui.k))ui.k=ks.filter(k=>!lockWhy(k)&&priceOf(k,p.map)<=S.cash).pop()||ks[0];const K=ui.k,pr=priceOf(K,p.map),w=lockWhy(K);
   return{t:pName(p),s:p.size===2?'Large plot for sale':'Plot for sale',h:ks.map(k=>`<button class="it ${k===K?'on':''} ${lockWhy(k)?'no':''}" data-a="pick|${k}" aria-pressed="${k===K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,p.map))}</b> · <span class="g num">${gain(k,1)}</span></p><p>${lockWhy(k)||KINDS[k].d}${isFactory(k)?' Costs '+costText(k,p.map,1)+' to run.':''}${isFactory(k)&&KINDS[k].in?' Needs '+needText(k)+' for each one.':''}</p></div></button>`).join('')+
@@ -134,6 +183,7 @@ const V={
  man(id){const b=S.b[id],K=KINDS[b.k],l={garage:'Buy vehicles',term:'Buy trains',port:'Buy ships',ware:'Choose cargo',yard:'Choose cargo'}[b.k];return{t:'Manage',s:K.n+' · '+pName(PLOT[id]),h:`<div class="st"><div>Income${live('inc',id)}</div><div>Workers<b class="num">${Math.round(K.work*(1+(b.l-1)*.7))}</b></div></div>
    <h3 class="sec">Manager</h3><p class="note">${b.mgr?'Hired. This building earns 25% more for good.':'A manager raises this building’s income by 25% for good.'}</p>${b.mgr?'':'<p style="margin-top:8px">'+btn('mgr|'+id,'Hire',mgrCost(id))+'</p>'}
    <h3 class="sec">Promotion</h3><p class="note">Free. Doubles this building’s income for 30 seconds, then rests for 2 minutes.</p><p style="margin:8px 0">${btn('promo|'+id,'Start promotion')}</p>${live('promo',id)}
+   ${pricingLabCard(id)}
    ${l?`<h3 class="sec">Logistics</h3><p style="margin-top:8px">${btn('open|logi',l,null,'alt')}</p>`:''}`,f:`<button class="b alt" data-a="open|bld|${id}">Back</button>`}},
  build(){const c=ui.k||(ui.k='Commercial'),cats=['Commercial','Office','Logistics','Industry','Special'];const free=k=>PLOTS[S.map].filter(p=>vacant(p)&&plotOpen(p)&&fits(k,p)).length;
   return{t:'Build',s:MAPS[S.map].n,h:`<div class="tabs">${cats.map(x=>`<button data-a="pick|${x}" aria-pressed="${x===c}">${x}</button>`).join('')}</div>`+(c==='Special'?`<div class="it"><img alt="" src="${THUMB.space}"><div><h3>ASTRA launch site</h3><p><b class="num">${fmt(45e8)}</b> in three parts</p><p>Your own space agency. Needs the Rocket HQ.</p></div><div class="act">${btn('gospace','Open ASTRA',null,'alt')}</div></div><div class="it"><img alt="" src="${THUMB.hq4}"><div><h3>Rocket HQ</h3><p><b class="num">${fmt(HQS[4].cost)}</b></p><p>The final headquarters. +25% income to all businesses.</p></div><div class="act">${btn('open|hq','See the HQ ladder',null,'alt')}</div></div>`:
@@ -260,7 +310,7 @@ const ACT={
  up:id=>{const c=upCost(id);spend(A.up(id),c,()=>{sfx.up();if(PLOT[id].map===S.map)celebrate(id,'Upgrading');toast(`Upgrade started: ready in ${dur(buildTime(c))}`,'good')})},
  asksell:id=>{if(!A.canSell(id)){toast('Its vehicles, trains or ships still need this building','bad');return sfx.no()}confirmSell=id;sfx.tap();render()},
  sell:id=>{const v=A.sellPrice(id);if(A.sell(id)){sfx.coin();collapse(id);toast('Sold for '+fmt(v),'good');buildPlot(id,false);cranes();save();close()}},
- mgr:id=>{const c=mgrCost(id);spend(A.mgr(id),c,()=>{sfx.up();toast('Manager hired','good')})},promo:id=>{if(A.promo(id)){sfx.up();toast('Promotion running: double income','good')}else{toast('The next promotion isn’t ready yet','bad');sfx.no()}render()},
+ mgr:id=>{const c=mgrCost(id);spend(A.mgr(id),c,()=>{sfx.up();toast('Manager hired','good')})},pricelab:(id,mode)=>{if(!S.b[id]||KINDS[S.b[id].k]?.cat!=='Commercial'||!['value','standard','premium'].includes(mode))return;pricingLab[id]=mode;render()},promo:id=>{if(A.promo(id)){sfx.up();toast('Promotion running: double income','good')}else{toast('The next promotion isn’t ready yet','bad');sfx.no()}render()},
  bulk:()=>{const p=[...new Set(A.bulk())];if(!p.length){toast('No upgrade fits your cash right now','bad');return sfx.no()}sfx.up();rebuilt(p);toast(`${p.length} upgrade${p.length>1?'s':''} started`,'good');save();render()},hireall:()=>{const n=A.hireAll();if(!n){toast('No manager to hire right now','bad');return sfx.no()}sfx.up();toast(`${n} manager${n>1?'s':''} hired`,'good');save();render()},
  auto:v=>{S.auto.on=v==='true';sfx.tap();if(S.auto.on&&!managed().length)toast('Hire at least one manager for this to work','bad');save();render()},keep:v=>{S.auto.keep=+v;sfx.tap();save();render()},
  con:()=>{sfx.tap();open('logi',undefined,'Contracts')},take:(id,sw)=>{if(!A.take(id)){sfx.no();return render()}sfx.coin();if(sw)setFleet(S.con.c);toast('Contract signed. The clock is running.','good');save();render(false)},allcargo:c=>{sfx.tap();setFleet(c);toast('Whole fleet switched to '+CARGO[c].n.toLowerCase(),'good');save();render()},dropcon:()=>{const c=S.con;S.con=null;cargoBack(c);buildUnits();sfx.tap();save();render(false)},
