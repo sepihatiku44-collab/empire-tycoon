@@ -15,7 +15,7 @@ function stepPops(dt){for(const p of pops){if(p.t>1.6){p.b.style.opacity=0;conti
 
 /* saving */
 let awayDue=true;/* offline income not yet worked out, because the server time is not in */
-function save(say?:boolean){S.saved=Math.max(Date.now(),S.saved+1);if(CLOCK.ready&&!awayDue)S.seen=CLOCK.now();CLOUD.push(say);if(say)toast('Cloud save requested. Wait for confirmation.','good')}
+function save(say?:boolean){S.saved=Math.max(Date.now(),S.saved+1);if(CLOCK.ready&&!awayDue)S.seen=CLOCK.now();CLOUD.push(say);if(say)toast('Cloud save requested. Wait for server confirmation.')}
 function readSave(alt){let d=alt&&alt.v===1?alt:null;if(!d||d.v!==1||!isFinite(d.cash))return null;
  const f=fresh();for(const k of['veh','ships','cargo','set','auto','space'])d[k]={...f[k],...d[k]};d.space.sats={...f.space.sats,...d.space.sats};d={...f,...d};/* drones and electric cars now need aluminium: plants built before that keep running by buying it */if(d.autoBuy.alum===undefined&&Object.values(d.b as Record<string,Biz>).some(b=>b.k==='dronef'||b.k==='evf'))d.autoBuy={...d.autoBuy,alum:true};for(const id in d.b)if(!PLOT[id]||!KINDS[d.b[id].k])delete d.b[id];if(!MAPS[d.map])d.map=1;if(!Array.isArray(d.offers))d.offers=[];for(const id in d.rv)if(!PLOT[id]||d.b[id]||!KINDS[d.rv[id].k]||!BRAND[d.rv[id].r])delete d.rv[id];const cut=trimShips(d);if(cut.n)shipsCut=cut;return d}
 let shipsCut:{n:number;back:number}|null=null;
