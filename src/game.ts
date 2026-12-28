@@ -63,20 +63,42 @@ function modeCard(m:Mode){const F=FLEET[m],on=fleetOpen===m,used=usedSlots(m),ma
  return`<div class="mode on">${head}${m==='ship'?dockCard():''}${max?cargo+rows+(m==='ship'&&max>=SHIP_MAX*3?`<p class="note">You can own ${SHIP_MAX} ships of each kind.</p>`:used>=max?`<p class="note">All ${F.slot} are used. Build or upgrade a ${KINDS[F.home].n.toLowerCase()}.</p>`:''):btn('place|'+F.home,'Build a '+KINDS[F.home].n.toLowerCase())}</div>`}
 const dockCard=()=>{const l=S.dock,d=DOCKS[l-1],n=DOCKS[l],pc=(v:number)=>'+'+Math.round((v-1)*100)+'%';return`<div class="box"><div class="top"><h3>Dock: ${d.n}</h3><b>Level ${l} of 5</b></div><div class="pips" aria-label="Level ${l} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=l?'f':''}"></i>`).join('')}</div><p style="margin:6px 0">${l>1?`Ships earn <b>${pc(dockPay())}</b> a trip and sail <b>${pc(dockFast())}</b> faster, on every island.`:'Better docks pay more for each trip and send ships back sooner, on every island.'}</p>${n?`<p class="note" style="margin:0 0 8px">Next: <b>${n.n}</b>. ${n.d} Pay ${pc(dockPay(l+1))}, speed ${pc(dockFast(l+1))}.</p>${S.hq<n.hq?`<button class="b off" data-a="say|Needs ${HQS[n.hq].n}">${fmt(n.cost)}<small>Needs ${HQS[n.hq].n}</small></button>`:btn('dockup','Upgrade dock',n.cost)}`:'<p class="note" style="margin:0">The best port in the world.</p>'}</div>`};
 /* Read-only district audience forecast: no save, tax or income modifications. */
+/* Phase D: visible, bounded demand forecast. Not part of server-checked income yet. */
+function marketSignals(p:Plot){
+ let rivalSites=0,campaigns=0,ownPromos=0;
+ const block=blockOf(p);
+ for(const id in S.rv){
+  const q=PLOT[id],r=S.rv[id];
+  if(!q||q.map!==p.map||blockOf(q)!==block)continue;
+  rivalSites++;
+  if(r.reactUntil>S.t&&(r.reactType==='discount'||r.reactType==='delivery'))campaigns++;
+ }
+ for(const id in S.b){
+  const q=PLOT[id],b=S.b[id];
+  if(q&&q.map===p.map&&blockOf(q)===block&&KINDS[b.k]?.cat==='Commercial'&&b.promo>S.t)ownPromos++;
+ }
+ const sitePenalty=Math.min(12,rivalSites*3),campaignPenalty=Math.min(8,campaigns*4),promotionBonus=Math.min(8,ownPromos*4);
+ return {rivalSites,campaigns,ownPromos,sitePenalty,campaignPenalty,promotionBonus};
+}
 function districtAudience(p:Plot){
  const labels:Record<string,string>={A:'Residents & commuters',B:'Office workers & shoppers',C:'Professionals & tourists',D:'Industrial staff',E:'Port workers & travelers',F:'Factory workers',G:'Energy sector workers'};
  const base:Record<string,number>={A:62,B:82,C:94,D:49,E:72,F:52,G:48};
  const district=p.map===1?p.d:'X';
  const neighbors=Object.keys(S.b).reduce((n,id)=>{const q=PLOT[id];return n+(q&&q.map===p.map&&Math.hypot(q.x-p.x,q.z-p.z)<45?1:0)},0);
  const competition=Object.keys(S.b).reduce((n,id)=>{const q=PLOT[id],b=S.b[id];return n+(q&&q.map===p.map&&Math.hypot(q.x-p.x,q.z-p.z)<35&&KINDS[b.k]?.cat==='Commercial'?1:0)},0);
- const count=Math.max(12,Math.min(100,(base[district]||60)+Math.min(12,neighbors*3)-competition*5));
+ const signals=marketSignals(p);
+ const count=Math.max(12,Math.min(100,(base[district]||60)+Math.min(12,neighbors*3)-competition*5-signals.sitePenalty-signals.campaignPenalty+signals.promotionBonus));
  const tier=count>=85?'Very busy':count>=65?'Busy':count>=45?'Moderate':'Quiet';
  const group=labels[district]||(p.zone==='P'?'Port employees & exporters':p.zone==='I'?'Workers & suppliers':'Local residents & visitors');
- return {count,tier,group,competition};
+ return {count,tier,group,competition,...signals};
 }
 function districtCard(p:Plot){
  const d=districtAudience(p);
- return `<div class="district-preview" role="note"><div class="district-head"><span>📍 District audience</span><strong>${d.tier}</strong></div><div class="district-meter" role="img" aria-label="Estimated footfall index ${d.count} of 100"><i style="width:${d.count}%"></i></div><p>${d.group}</p><p>Nearby commercial competition: <b>${d.competition}</b></p><small>Estimated footfall index ${d.count}/100. Planning guide only; does not change earnings.</small></div>`;
+ const shift=d.promotionBonus-d.campaignPenalty;
+ const direction=shift>0?'Positive':shift<0?'Competitive pressure':'Neutral';
+ return `<div class="district-preview" role="note"><div class="district-head"><span>📍 District audience forecast</span><strong>${d.tier}</strong></div><div class="district-meter" role="img" aria-label="Estimated demand index ${d.count} out of 100"><i style="width:${d.count}%"></i></div>
+ <p>${d.group}</p><div class="market-signals"><span>Nearby rival branches <b>${d.rivalSites}</b></span><span>Rival campaigns <b>${d.campaigns}</b></span><span>Your live promotions <b>${d.ownPromos}</b></span><span>Market movement <b>${direction}</b></span></div>
+ <small>Demand forecast ${d.count}/100. Rival promotions apply up to −8 forecast points; your promotions add up to +8. This is a planning indicator, not a change to real earnings or market share.</small></div>`;
 }
 /* Competitor intelligence: reads existing active rival AI; no shadow economy state. */
 function rivalIntel(id:string){
