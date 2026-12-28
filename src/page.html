@@ -62,6 +62,20 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #body>.good>.top>h3{min-width:0;overflow-wrap:anywhere}
 #body>.good>.top>.num{max-width:100%}
 @media(max-width:760px){#body{padding-inline:12px}#body .good{width:100%}}
+/* Train Evolution: compact, scroll-friendly upgrade path on mobile. */
+.train-evolution{background:#f0f6f4;border:1px solid #b8d2d0;border-radius:14px;padding:12px;margin:12px 0;color:#173f43}
+.train-evo-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.train-evo-head strong{font-size:16px}.train-evo-head span{font-size:12px;font-weight:800;color:#146b67}
+.train-evo-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+.train-evo-step{display:flex;align-items:center;gap:7px;padding:8px;border-radius:9px;border:1px solid #d9e2df;font-size:11px;min-width:0;background:#fff}
+.train-evo-step>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.train-evo-step small{display:block;color:#607c7b;font-size:10px;margin-top:3px}
+.train-evo-step .num{font-weight:900;font-size:14px;color:#276c7b}
+.train-evo-step.locked{opacity:.64}
+.train-evo-step.current{background:#d6efdf;border-color:#248e67}
+.train-evo-step.done{background:#e4f1ef}
+.train-evolution .note{overflow-wrap:anywhere;margin:9px 0}
+@media(max-width:370px){.train-evo-steps{grid-template-columns:1fr}}
 </style></head>
 <body>
 <style>
