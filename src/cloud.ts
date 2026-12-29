@@ -250,6 +250,8 @@ const CLOUD = (() => {
   return{
     signIn,recoveryPanel,available:()=>!!sb,userId:()=>user?.id||'',db:():any=>user?sb:null,
     signedIn:()=>!!user&&ready&&!clash,canPlay:()=>!!user&&ready&&!clash&&!blocked,
+    statusText:()=>status,
+    retryLoad:()=>{if(!user||playing||blocked||busy||clash)return false;void sync();return true},
     async saveNow(){return write(true)},
     async players():Promise<any[]>{if(!user)throw Error('Sign in first');return must(await sb.from('players').select('user_id,name,worth,score,city,taxpayer').order('worth',{ascending:false}).limit(50))},
     publish:async()=>{if(!user||!playing)return;if(!S.set.share){must(await sb.from('players').delete().eq('user_id',user.id));return}save();await write(true)},
