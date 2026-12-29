@@ -32,6 +32,8 @@ function testCases(env){
  added('implausible income',n=>{n.cash+=100000000});
  added('corrupt building level',n=>{n.b[lots[0].id].l=50});
  added('corrupt currency',n=>{n.cash=-1});
+ added('mixed ten-unit fleet change',n=>{n.veh.van=9;n.veh.box=1;n.trains=10;n.ships.feeder=6;n.ships.freight=4});
+ added('over-cap mixed fleet tampering',n=>{n.veh.van=11;n.trains=11;n.ships.feeder=7;n.ships.freight=4});
  added('too fast time',n=>{n.t+=100000},60);
  return cases;
 }

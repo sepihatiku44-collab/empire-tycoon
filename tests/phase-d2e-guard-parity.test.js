@@ -24,3 +24,8 @@ test('parity harness never asserts production Supabase deployment is known',()=>
  assert.match(source,/remoteSupabaseVerified:false/);
  assert.doesNotMatch(source,/fetch\(|supabase\.co|SUPABASE_SERVICE_ROLE_KEY/);
 });
+
+test('generated client/Edge parity includes mixed fleet and over-cap probes',()=>{
+ assert.match(source,/mixed ten-unit fleet change/);
+ assert.match(source,/over-cap mixed fleet tampering/);
+});
