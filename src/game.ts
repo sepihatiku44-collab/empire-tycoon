@@ -48,7 +48,7 @@ const hqWhy=n=>S.hq<n?`Needs ${HQS[n].n}`:'';
 const FLEET:Record<Mode,{n:string;home:string;slot:string;thumb:string}>={truck:{n:'Trucks',home:'garage',slot:'spaces',thumb:'van'},train:{n:'Trains',home:'term',slot:'slots',thumb:'train'},ship:{n:'Ships',home:'port',slot:'berths',thumb:''}};
 let fleetOpen='truck',cargoPick=false;const seenOffers=new Set<string>();
 const newOffers=()=>!S.con&&fleetRate()>0&&S.offers.some(o=>o&&!o.taken&&!seenOffers.has(o.id));
-const usedSlots=(m:Mode)=>m==='truck'?vehCount():m==='train'?S.trains:shipCount(), allSlots=(m:Mode)=>m==='truck'?slots.veh():m==='train'?slots.train():Math.min(slots.ship(),SHIP_MAX*Object.keys(SHIPS).length);
+const usedSlots=(m:Mode)=>m==='truck'?vehCount():m==='train'?S.trains:shipCount(), allSlots=(m:Mode)=>Math.min(FLEET_CATEGORY_MAX,m==='truck'?slots.veh():m==='train'?slots.train():Math.min(slots.ship(),SHIP_MAX*Object.keys(SHIPS).length));
 const perSec=(d:Haul,m:Mode)=>d.load?payOf(d,m)/d.t*speedOf(m):0;
 const haulsOf=(m:Mode):[string,Haul,number,string][]=>m==='truck'?Object.keys(VEH).map(k=>[k,VEH[k],S.veh[k],'veh|'+k]):m==='train'?[['train',TRAIN,S.trains,'train']]:Object.keys(SHIPS).map(k=>[k,SHIPS[k],S.ships[k],'ship|'+k]);
 const haulOf=(m:Mode,k:string)=>haulsOf(m).find(h=>h[0]===k);

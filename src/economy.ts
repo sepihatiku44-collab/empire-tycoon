@@ -316,6 +316,8 @@ const speedOf=mode=>evOn('storm')&&mode==='ship'?.35*dockFast():mode==='ship'?do
 const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
 /* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
 const SHIP_MAX=5;
+/* Fleet purchases are capped per category; existing cloud-owned units are never deleted. */
+const FLEET_CATEGORY_MAX=10;
 function trimShips(d:any){let n=0,back=0;for(const k in SHIPS){const x=(d.ships[k]||0)-SHIP_MAX;if(x>0){d.ships[k]=SHIP_MAX;n+=x;back+=x*SHIPS[k].cost}}d.cash+=back;return{n,back}}
 const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
 function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],'truck')/VEH[k].t;
@@ -344,9 +346,9 @@ const A={ // every way the player can change the company
   S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;return true},
  mgr(id){const b=S.b[id],c=mgrCost(id);if(b.mgr||!pay(c))return false;b.mgr=1;b.v+=c;return true},
  promo(id){const b=S.b[id];if(!b||(b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;rivalRespondToPromotion(id);return true},
- veh(k){if(vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
- train(){if(S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
- ship(k){if(shipCount()>=slots.ship()||S.ships[k]>=SHIP_MAX||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
+ veh(k){if(vehCount()>=FLEET_CATEGORY_MAX||vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
+ train(){if(S.trains>=FLEET_CATEGORY_MAX||S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
+ ship(k){if(shipCount()>=FLEET_CATEGORY_MAX||shipCount()>=slots.ship()||S.ships[k]>=SHIP_MAX||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
  hqReady:()=>S.hq<4&&(!HQS[S.hq+1].map||S.maps.includes(HQS[S.hq+1].map)),
  hq(){if(!A.hqReady()||!pay(HQS[S.hq+1].cost))return false;S.hq++;return true},
  dist(d){if(S.dist.includes(d)||S.hq<DIST[d].hq||!pay(DIST[d].cost))return false;S.dist.push(d);return true},
