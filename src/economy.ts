@@ -11,7 +11,7 @@ const KINDS:Record<string,Kind>={
  ware:{n:'Warehouse',cat:'Logistics',zone:'I',size:1,price:12e4,inc:900,work:20,hq:1,d:'+4% cargo value per level. Unlocks better cargo.'},
  yard:{n:'Container yard',cat:'Logistics',zone:'I',size:2,price:6e5,inc:4200,work:35,hq:1,d:'+8% cargo value per level.'},
  term:{n:'Train terminal',cat:'Logistics',zone:'I',size:2,price:9e5,inc:3500,work:60,hq:1,d:'Runs 1 cargo train per level.'},
- port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:6e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level, up to 5 of each kind.'},
+ port:{n:'Port facility',cat:'Logistics',zone:'P',size:2,price:6e5,inc:6000,work:140,hq:2,d:'Cranes on the quay. Runs 1 cargo ship per level, up to 10 ships total across all types.'},
  farm:{n:'Grain farm',cat:'Industry',zone:'F',size:1,price:8e3,inc:0,work:8,out:'grain',rate:.8,maps:[1,6],d:'Fields, a barn and a silo.'},
  timber:{n:'Timber camp',cat:'Industry',zone:'F',size:1,price:1e4,inc:0,work:10,out:'wood',rate:.8,maps:[1,6],d:'Fells and stacks logs.'},
  quarry:{n:'Sand quarry',cat:'Industry',zone:'F',size:1,price:9e3,inc:0,work:9,out:'sand',rate:.9,maps:[1,7,8],d:'Digs and sorts sand for glass.'},
