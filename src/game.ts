@@ -184,6 +184,28 @@ function pricingLabCard(id:string){
  </section>`;
 }
 
+/* EV-01: read-only redevelopment guidance; no save-schema or economy changes. */
+const cityEvolutionStatus=(map:number)=>{
+ const possible=PLOTS[map].filter(p=>plotOpen(p)&&Object.keys(KINDS).some(k=>fits(k,p)&&(KINDS[k].hq||0)<=S.hq));
+ const available=possible.filter(vacant);
+ const owned=possible.filter(p=>!!S.b[p.id]);
+ const upgradable=owned.filter(p=>S.b[p.id].l<5&&!S.b[p.id].done);
+ return {total:possible.length,occupied:possible.length-available.length,free:available.length,
+  full:possible.length>0&&available.length===0,upgradable:upgradable.length};
+};
+const cityEvolutionCard=(map:number)=>{
+ const st=cityEvolutionStatus(map);
+ if(!st.full)return '';
+ return `<section class="box" aria-label="City redevelopment options">
+ <h3>City full — grow upwards</h3>
+ <p>All ${st.total} currently eligible plots are occupied. Existing buildings can still be improved without buying more land.</p>
+ <p class="note">${st.upgradable} owned building${st.upgradable===1?'':'s'} can be upgraded now. City Evolution building designs are planned for a later release; they are not yet purchasable.</p>
+ <div class="act">
+ <button class="b" data-a="open|biz">Manage &amp; upgrade buildings</button>
+ <button class="b alt" data-a="open|hq">Check HQ upgrades</button>
+ </div></section>`;
+};
+
 const V={
  plot(id){const p=PLOT[id],ks=Object.keys(KINDS).filter(k=>fits(k,p)),gain=(k,l)=>isFactory(k)?makesText(k,p.map,l):'+'+fmt(incAt(k,p.map,l)*globalMul())+'/s';if(!ui.k||!ks.includes(ui.k))ui.k=ks.filter(k=>!lockWhy(k)&&priceOf(k,p.map)<=S.cash).pop()||ks[0];const K=ui.k,pr=priceOf(K,p.map),w=lockWhy(K);
   return{t:pName(p),s:p.size===2?'Large plot for sale':'Plot for sale',h:ks.map(k=>`<button class="it ${k===K?'on':''} ${lockWhy(k)?'no':''}" data-a="pick|${k}" aria-pressed="${k===K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,p.map))}</b> · <span class="g num">${gain(k,1)}</span></p><p>${lockWhy(k)||KINDS[k].d}${isFactory(k)?' Costs '+costText(k,p.map,1)+' to run.':''}${isFactory(k)&&KINDS[k].in?' Needs '+needText(k)+' for each one.':''}</p></div></button>`).join('')+
@@ -199,7 +221,7 @@ const V={
    ${pricingLabCard(id)}
    ${l?`<h3 class="sec">Logistics</h3><p style="margin-top:8px">${btn('open|logi',l,null,'alt')}</p>`:''}`,f:`<button class="b alt" data-a="open|bld|${id}">Back</button>`}},
  build(){const c=ui.k||(ui.k='Commercial'),cats=['Commercial','Office','Logistics','Industry','Special'];const free=k=>PLOTS[S.map].filter(p=>vacant(p)&&plotOpen(p)&&fits(k,p)).length;
-  return{t:'Build',s:MAPS[S.map].n,h:`<div class="tabs">${cats.map(x=>`<button data-a="pick|${x}" aria-pressed="${x===c}">${x}</button>`).join('')}</div>`+(c==='Special'?`<div class="it"><img alt="" src="${THUMB.space}"><div><h3>ASTRA launch site</h3><p><b class="num">${fmt(45e8)}</b> in three parts</p><p>Your own space agency. Needs the Rocket HQ.</p></div><div class="act">${btn('gospace','Open ASTRA',null,'alt')}</div></div><div class="it"><img alt="" src="${THUMB.hq4}"><div><h3>Rocket HQ</h3><p><b class="num">${fmt(HQS[4].cost)}</b></p><p>The final headquarters. +25% income to all businesses.</p></div><div class="act">${btn('open|hq','See the HQ ladder',null,'alt')}</div></div>`:
+  return{t:'Build',s:MAPS[S.map].n,h:`<div class="tabs">${cats.map(x=>`<button data-a="pick|${x}" aria-pressed="${x===c}">${x}</button>`).join('')}</div>`+cityEvolutionCard(S.map)+(c==='Special'?`<div class="it"><img alt="" src="${THUMB.space}"><div><h3>ASTRA launch site</h3><p><b class="num">${fmt(45e8)}</b> in three parts</p><p>Your own space agency. Needs the Rocket HQ.</p></div><div class="act">${btn('gospace','Open ASTRA',null,'alt')}</div></div><div class="it"><img alt="" src="${THUMB.hq4}"><div><h3>Rocket HQ</h3><p><b class="num">${fmt(HQS[4].cost)}</b></p><p>The final headquarters. +25% income to all businesses.</p></div><div class="act">${btn('open|hq','See the HQ ladder',null,'alt')}</div></div>`:
    Object.keys(KINDS).filter(k=>KINDS[k].cat===c).map(k=>{const w=lockWhy(k),n=free(k);return`<button class="it ${w||!n?'no':''}" data-a="${w?'say|'+w:n?'place|'+k:'noplot|'+k}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,S.map))}</b> · <span class="g num">${isFactory(k)?makesText(k,S.map,1):'+'+fmt(incAt(k,S.map,1)*globalMul())+'/s'}</span></p><p>${w||(KINDS[k].maps&&!KINDS[k].maps.includes(S.map)?'Only in '+KINDS[k].maps.map(m=>MAPS[m].n).join(', '):n?`${n} plot${n>1?'s':''} free here`:'No free plot here')}</p></div></button>`}).join('')+(c==='Office'?`<p class="note">These are buildings you rent out. Your own headquarters grows from the HQ button.</p>`:''))}},
  biz(){const ids=Object.keys(S.b).sort((a,b)=>incOf(b)-incOf(a));return{t:'Business',s:`${ids.length} building${ids.length===1?'':'s'} owned`,h:`<div class="st"><div>Business income${live('biz')}</div><div>Property value<b class="num">${fmt(bizValue()+logiAssets())}</b></div></div>`+(ids.length?`<p style="margin:0 0 10px"><button class="b" data-a="go|upg">Upgrade list</button></p><div class="box"><h3>Upgrade in bulk</h3><p>Best payback first, across every island.</p><div class="act" style="flex-direction:column"><button class="b" data-a="bulk"><span class="num" data-l="bulk|" style="white-space:normal"></span></button><button class="b alt" data-a="hireall"><span class="num" data-l="hire|" style="white-space:normal"></span></button></div><h3 style="margin-top:14px">Managers upgrade by themselves</h3><p>${managed().length} of ${ids.length} buildings have a manager.</p><div class="tabs" style="margin:8px 0 0;background:#fff">${[[true,'On'],[false,'Off']].map(([v,l])=>`<button data-a="auto|${v}" aria-pressed="${S.auto.on===v}">${l}</button>`).join('')}</div><h3 style="margin-top:14px">Cash to keep</h3><div class="tabs" style="margin:8px 0 0;background:#fff">${[0,.25,.5,.75].map(v=>`<button data-a="keep|${v}" aria-pressed="${S.auto.keep===v}">${v?v*100+'%':'None'}</button>`).join('')}</div></div>`+ids.map(id=>{const b=S.b[id];return`<div class="it"><img alt="" src="${THUMB[b.k]}"><div><h3>${KINDS[b.k].n}</h3><p>Level ${b.l} · <span class="g num">${isFactory(b.k)?makesText(b.k,PLOT[id].map,b.l):fmt(incOf(id))+'/s'}</span></p><p>${pName(PLOT[id])}</p></div><div class="act">${b.l<5?btn('up|'+id,'Upgrade',upCost(id)):'<button class="b off" data-a="say|This building is at its top level">Top level</button>'}<button class="b alt" data-a="visit|${id}">Visit</button></div></div>`}).join(''):`<p style="margin:8px 0 12px">You own no buildings yet. A small shop costs ${fmt(5e3)} and earns ${fmt(50)} a second.</p>${btn('place|shop1','Choose a plot')}`)}},
  logi(){const c=ui.k==='Contracts'||(!ui.k&&S.con)?'Contracts':'Fleet';ui.k=c;
