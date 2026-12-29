@@ -200,6 +200,7 @@ const cityEvolutionCard=(map:number)=>{
  <h3>City full — grow upwards</h3>
  <p>All ${st.total} currently eligible plots are occupied. Existing buildings can still be improved without buying more land.</p>
  <p class="note">${st.upgradable} owned building${st.upgradable===1?'':'s'} can be upgraded now. City Evolution building designs are planned for a later release; they are not yet purchasable.</p>
+ ${cityEvolutionCandidates(map)}
  <div class="act">
  <button class="b" data-a="open|biz">Manage &amp; upgrade buildings</button>
  <button class="b alt" data-a="open|hq">Check HQ upgrades</button>
@@ -212,6 +213,13 @@ const EVOLUTION_PREVIEW:Record<string,string>={
  off1:'Modern Business Centre',off2:'Executive Office Tower',off3:'Corporate Skyscraper',
  garage:'Smart Vehicle Depot',ware:'Vertical Logistics Hub',yard:'Automated Cargo Yard',
  term:'Hyper Rail Terminal',port:'Mega Smart Port'
+};
+/* EV-03: player-owned candidate links only. No purchase or new save fields. */
+const cityEvolutionCandidates=(map:number)=>{
+ const ids=PLOTS[map].filter(p=>!!S.b[p.id]&&S.b[p.id].l>=5&&!S.b[p.id].done&&!S.b[p.id].fresh&&!!EVOLUTION_PREVIEW[S.b[p.id].k]).map(p=>p.id);
+ if(!ids.length)return '<p class="note">No completed Level 5 evolution candidates here yet.</p>';
+ return `<h3>Evolution candidates (${ids.length})</h3>
+ <div class="box">${ids.map(id=>`<button class="it" data-a="open|bld|${id}"><img alt="" src="${THUMB[S.b[id].k]}"><div><h3>${KINDS[S.b[id].k].n}</h3><p>Level 5 · Concept: ${EVOLUTION_PREVIEW[S.b[id].k]}</p><p>View building details — preview only</p></div></button>`).join('')}</div>`;
 };
 const evolutionPreview=(id:string)=>{
  const b=S.b[id],target=b&&EVOLUTION_PREVIEW[b.k];
