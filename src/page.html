@@ -192,8 +192,52 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
 @media(max-width:760px){body.globe #panel:not(.full){height:46%}}#nav .alarm{position:relative}#nav .alarm::after{content:'';position:absolute;top:6px;right:calc(50% - 22px);width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.25}}
 </style>
-<div id="start"><div><h2>Empire Tycoon</h2><p>Global business</p></div>
-<form id="sf"><p id="sm">Loading the city…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Start company</button></form></div>
+<style>
+/* Premium Dark & Gold homepage: CSS-only skyline avoids a second WebGL renderer on iPhone. */
+#start{background:linear-gradient(160deg,#080e19 0%,#101b2d 58%,#080e19 100%);color:#f5f2ea;overflow-y:auto;overscroll-behavior:contain;display:block;text-align:left;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+#start .home-shell{width:min(440px,100%);min-height:100%;margin:auto;display:flex;flex-direction:column;gap:14px;justify-content:center}
+#start .home-brand{text-align:center;padding-top:8px}
+#start .home-kicker{display:block;color:#d4af62;font-size:11px;font-weight:800;letter-spacing:.2em}
+#start h2{font-size:clamp(30px,8vw,48px);color:#f5f2ea;line-height:1.08;letter-spacing:-.04em;margin:7px 0 4px}
+#start h2 span{color:#d4af62}
+#start .home-brand p{font-size:13px;color:#b8c4d3;font-weight:400;margin:0}
+#start .home-skyline{height:clamp(110px,23vh,185px);position:relative;overflow:hidden;border-radius:18px;border:1px solid #d4af623c;background:radial-gradient(ellipse at 65% 18%,#d4af6255,transparent 38%),linear-gradient(180deg,#233651,#0b1424 78%);flex-shrink:0}
+#start .home-sun{position:absolute;top:13%;right:21%;height:48px;width:48px;border-radius:50%;background:#d4af6260;filter:blur(8px)}
+#start .home-towers{position:absolute;inset:16px 10px 0;display:flex;align-items:end;justify-content:space-between;gap:7px}
+#start .home-towers i{flex:1;height:70%;background:repeating-linear-gradient(90deg,transparent 0 8px,#d4af6230 8px 10px),linear-gradient(#27374b,#111a2b);border:1px solid #d4af6230;box-shadow:0 0 12px #0005}
+#start .home-towers i:nth-child(2){height:48%}#start .home-towers i:nth-child(3){height:86%}#start .home-towers i:nth-child(4){height:62%}#start .home-towers i:nth-child(5){height:100%;clip-path:polygon(0 15%,45% 15%,50% 0,55% 15%,100% 15%,100% 100%,0 100%)}#start .home-towers i:nth-child(6){height:55%}#start .home-towers i:nth-child(7){height:80%}#start .home-towers i:nth-child(8){height:43%}
+#start .home-skyline-caption{position:absolute;left:14px;bottom:10px;font-size:10px;letter-spacing:.14em;font-weight:800;color:#f5e4c1;text-shadow:0 2px 6px #000}
+#start .home-company{background:#172338;border:1px solid #d4af6238;border-radius:17px;padding:15px;box-shadow:0 8px 24px #0003}
+#start .home-company-top{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;font-weight:800;letter-spacing:.08em;color:#d4af62}
+#start .home-cloud{font-size:10px;letter-spacing:0;color:#c4d1dc;text-align:right}
+#start .home-cloud.ready{color:#82ddb1}#start .home-cloud.waiting{color:#e6c680}
+#start .home-company h3{font-size:clamp(17px,5vw,23px);margin:12px 0;overflow-wrap:anywhere;color:#fff}
+#start .home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#start .home-stats>div{border-right:1px solid #ffffff20;min-width:0}#start .home-stats>div:last-child{border:0}
+#start .home-stats small{display:block;color:#aab6c8;font-size:10px;letter-spacing:.08em}#start .home-stats strong{display:block;color:#fff;font-size:clamp(15px,4.5vw,21px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#start form.home-form{background:transparent;padding:0;width:100%;border-radius:0;gap:10px}
+#start #sm{color:#b8c4d3;text-align:center;font-size:12px;line-height:1.5}
+#start #sl{color:#f5f2ea;font-size:13px}
+#start #sn{background:#172338;color:#fff;border:1px solid #d4af6260}
+#start #sb{background:linear-gradient(135deg,#e6c77c,#c69a43);color:#111a27;box-shadow:0 5px 18px #0005;font-size:17px;height:54px}
+#start #sb:disabled{opacity:.65;cursor:not-allowed}
+#start .home-footer{display:flex;justify-content:space-between;color:#8393aa;font-size:9px;letter-spacing:.08em;gap:8px;padding-bottom:4px}
+@media(max-height:700px){#start .home-shell{justify-content:flex-start;gap:10px}#start .home-skyline{height:105px}#start .home-company{padding:11px}#start .home-company h3{margin:7px 0}}
+@media(max-height:520px) and (min-width:600px){#start{display:block;padding:12px}#start .home-shell{max-width:600px;gap:8px}#start .home-skyline{display:none}#start .home-brand{padding:0}#start h2{font-size:30px}#start .home-company h3{margin:5px 0}#start .home-company{padding:10px}#start form.home-form{width:100%;padding:0}}
+</style>
+<div id="start" role="region" aria-label="Empire Tycoon home">
+  <div class="home-shell">
+    <header class="home-brand"><span class="home-kicker">GLOBAL BUSINESS SIMULATOR</span><h2>EMPIRE <span>TYCOON</span></h2><p>Build your legacy. Lead the world.</p></header>
+    <div class="home-skyline" aria-hidden="true"><div class="home-sun"></div><div class="home-towers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="home-skyline-caption">YOUR BUSINESS EMPIRE</span></div>
+    <section class="home-company" aria-label="Cloud company overview">
+      <div class="home-company-top"><span>COMPANY OVERVIEW</span><span id="home-cloud" class="home-cloud" role="status" aria-live="polite">Checking Cloud…</span></div>
+      <h3 id="home-name">Your next empire</h3>
+      <div class="home-stats"><div><small>LEVEL</small><strong id="home-level">—</strong></div><div><small>NET WORTH</small><strong id="home-worth">—</strong></div><div><small>BUILDERS</small><strong id="home-builders">—</strong></div></div>
+    </section>
+    <form id="sf" class="home-form"><p id="sm" role="status" aria-live="polite">Loading the city…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Start company</button></form>
+    <footer class="home-footer"><span>SECURE CLOUD PROGRESS</span><span>EMPIRE TYCOON</span></footer>
+  </div>
+</div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C5 16 2 12 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 4-3 8-10 13z"/></symbol><symbol id="crane" viewBox="0 0 24 24"><path d="M7 21V4M4 21h7M3 7h18M7 4l9 3M18 7v5M16 12h4v4h-4z"/></symbol><symbol id="shop" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></symbol>
 <symbol id="truck" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="trade" viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></symbol><symbol id="gift" viewBox="0 0 24 24"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C8 7 7 3 9.500 3S12 7 12 7s0-4 2.500-4S16 7 12 7"/></symbol><symbol id="map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
