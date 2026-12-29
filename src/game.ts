@@ -398,6 +398,8 @@ function showStart(){
  $('sb').textContent=!ok?'SIGN IN TO CLOUD':back?'CONTINUE EMPIRE':'START CLOUD COMPANY';
  const sync=$('home-sync');
  if(sync){sync.textContent=ok?'CLOUD VERIFIED':CLOUD.userId()?'CLOUD UNAVAILABLE':'SIGN IN REQUIRED';sync.dataset.state=ok?'synced':'error'}
+ const retry=$('home-retry');
+ if(retry)retry.hidden=ok||!CLOUD.userId()||!CLOUD.statusText()||!/unavailable|failed|invalid|could not/i.test(CLOUD.statusText());
  // Never expose a local or showcase company as a verified Cloud Save.
  setHome('home-name',ok&&back?S.name:ok?'New Company':'Awaiting verified Cloud Save');
  setHome('home-level',ok&&back?String(level()):'—');
@@ -405,6 +407,11 @@ function showStart(){
  setHome('home-builders',ok&&back?String(WALLET?.builderSlots||1)+'/5':'—');
  $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?'Your verified company is ready. Progress is saved to Supabase Cloud.':'Create your company. Play starts only after Cloud confirms the first save.';
 }
+$('home-retry').addEventListener('click',()=>{
+ if(!CLOUD.retryLoad())return;
+ $('home-retry').hidden=true;
+ $('sm').textContent='Retrying verified Cloud company load…';
+});
 $('sf').addEventListener('submit',async e=>{
  e.preventDefault();if(!CLOUD.canPlay()){CLOUD.signIn();return}
  if($('sb').disabled)return;
