@@ -15,7 +15,7 @@ function evaluate(occupied,unlocked=true){
  if(occupied>=1)state.b.a={k:'shop1',l:5};
  if(occupied>=2)state.rv.b={k:'shop1',l:1};
  const context=vm.createContext({
-  PLOTS:{1:plots},KINDS:{shop1:{zone:'C',size:1,hq:0}},
+  PLOTS:{1:plots},KINDS:{shop1:{n:'Small shop',zone:'C',size:1,hq:0}},THUMB:{shop1:'shop.png'},
   S:state,Math,
   fits:(kind,p)=>kind==='shop1'&&p.zone==='C',
   vacant:p=>!state.b[p.id]&&!state.rv[p.id],
