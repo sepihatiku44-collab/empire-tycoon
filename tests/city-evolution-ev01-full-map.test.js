@@ -6,8 +6,8 @@ const path=require('node:path');
 
 function evaluate(occupied,unlocked=true){
  const compiled=fs.readFileSync(path.resolve(__dirname,'../build/game.js'),'utf8');
- const start=compiled.indexOf('const cityEvolutionStatus=');
- const end=compiled.indexOf('const V=',start);
+ const start=compiled.search(/const cityEvolutionStatus\s*=/);
+ const end=compiled.search(/const V\s*=/);
  assert.ok(start>=0&&end>start,'EV-01 compiled helper must exist');
  const source=compiled.slice(start,end);
  const plots=[{id:'a',map:1,zone:'C',size:1},{id:'b',map:1,zone:'C',size:1},{id:'hq',map:1,zone:'H',size:1}];
