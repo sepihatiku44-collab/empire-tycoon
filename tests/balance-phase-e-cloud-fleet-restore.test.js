@@ -12,19 +12,19 @@ test('serialized cloud company restores ten mixed trucks, ten trains, and ten mi
  assert.ok(start>=0&&end>start,'compiled readSave must be located');
  const readSaveSource=game.slice(start,end);
  const ctx=vm.createContext({Date,Math,console:{log(){},warn(){},error(){}}});
- const result=JSON.parse(JSON.stringify(vm.runInContext(economy+'\n'+readSaveSource+\`
+ const result=JSON.parse(JSON.stringify(vm.runInContext(economy+'\n'+readSaveSource+`
   ;(()=>{const saved=fresh();saved.started=true;saved.saved=Date.now();
     saved.veh.van=9;saved.veh.box=1;saved.trains=10;
     saved.ships.feeder=6;saved.ships.freight=4;
     const cloudText=JSON.stringify(saved);
     const restored=readSave(JSON.parse(cloudText));
     if(!restored)throw Error('Failed to restore save');
-    return {trucks:vehCount.call(null),vehicles:restored.veh,
+    return {vehicles:restored.veh,
       trains:restored.trains,ships:restored.ships,
       truckTotal:Object.values(restored.veh).reduce((a,b)=>a+b,0),
       shipTotal:Object.values(restored.ships).reduce((a,b)=>a+b,0),
       started:restored.started,version:restored.v};
-  })()\`,ctx,{timeout:5000})));
+  })()`,ctx,{timeout:5000})));
  assert.equal(result.started,true);
  assert.equal(result.version,1);
  assert.equal(result.vehicles.van,9);
