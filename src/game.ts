@@ -206,13 +206,30 @@ const cityEvolutionCard=(map:number)=>{
  </div></section>`;
 };
 
+/* EV-02 preview: descriptive only; no purchase action or persistent tier. */
+const EVOLUTION_PREVIEW:Record<string,string>={
+ shop1:'Modern Retail Pavilion',shop2:'Urban Shopping Centre',shop3:'Grand Commerce Hall',mall:'Mega Shopping Complex',
+ off1:'Modern Business Centre',off2:'Executive Office Tower',off3:'Corporate Skyscraper',
+ garage:'Smart Vehicle Depot',ware:'Vertical Logistics Hub',yard:'Automated Cargo Yard',
+ term:'Hyper Rail Terminal',port:'Mega Smart Port'
+};
+const evolutionPreview=(id:string)=>{
+ const b=S.b[id],target=b&&EVOLUTION_PREVIEW[b.k];
+ if(!b||!target||b.l<5||b.done||b.fresh)return '';
+ return `<section class="box" aria-label="Building evolution preview">
+ <h3>City Evolution — ${target}</h3>
+ <p>This Level 5 building is eligible for future redevelopment. Its existing plot, valuation, and progress will be protected during the planned upgrade system.</p>
+ <p class="note">Preview only. Evolution purchases, construction, costs, and new building models are not available yet.</p>
+ </section>`;
+};
+
 const V={
  plot(id){const p=PLOT[id],ks=Object.keys(KINDS).filter(k=>fits(k,p)),gain=(k,l)=>isFactory(k)?makesText(k,p.map,l):'+'+fmt(incAt(k,p.map,l)*globalMul())+'/s';if(!ui.k||!ks.includes(ui.k))ui.k=ks.filter(k=>!lockWhy(k)&&priceOf(k,p.map)<=S.cash).pop()||ks[0];const K=ui.k,pr=priceOf(K,p.map),w=lockWhy(K);
   return{t:pName(p),s:p.size===2?'Large plot for sale':'Plot for sale',h:ks.map(k=>`<button class="it ${k===K?'on':''} ${lockWhy(k)?'no':''}" data-a="pick|${k}" aria-pressed="${k===K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,p.map))}</b> · <span class="g num">${gain(k,1)}</span></p><p>${lockWhy(k)||KINDS[k].d}${isFactory(k)?' Costs '+costText(k,p.map,1)+' to run.':''}${isFactory(k)&&KINDS[k].in?' Needs '+needText(k)+' for each one.':''}</p></div></button>`).join('')+
    districtCard(p)+`<div class="st"><div>${isFactory(K)?'Makes':'Expected income'}<b class="num">${gain(K,1)}</b></div><div>Upgrade potential<b class="num">${gain(K,5)}</b>at level 5</div></div>`,
    f:(w?`<button class="b off" data-a="say|${w}">${w}</button>`:!freeBuilders()?'<button class="b off" data-a="say|All builders are busy">Builders busy</button>':btn(`buy|${id}|${K}`,'Buy',pr,'',`takes ${dur(buildTime(pr))}`))+`<button class="b alt" data-a="close">Cancel</button>`}},
  bld(id){const b=S.b[id],p=PLOT[id],K=KINDS[b.k],u=upCost(id);return{t:K.n,s:pName(p),h:`<img class="hero" alt="" src="${THUMB[b.k]}"><div class="pips" aria-label="Level ${b.l} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=b.l?'f':''}"></i>`).join('')}</div>
-   ${districtCard(p)}<div class="st"><div>Level<b>${b.p?`${5+b.p} of 10 ${'★'.repeat(b.p)}`:`${b.l} of 5`}</b></div><div>${isFactory(b.k)?'Makes':'Income'}${live('inc',id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work*(1+(b.l-1)*.7))}</b></div></div>${nextCard(id)}${careCard(id)}
+   ${districtCard(p)}${evolutionPreview(id)}<div class="st"><div>Level<b>${b.p?`${5+b.p} of 10 ${'★'.repeat(b.p)}`:`${b.l} of 5`}</b></div><div>${isFactory(b.k)?'Makes':'Income'}${live('inc',id)}</div><div>Value<b class="num">${fmt(b.v)}</b></div><div>Workers<b class="num">${Math.round(K.work*(1+(b.l-1)*.7))}</b></div></div>${nextCard(id)}${careCard(id)}
    ${!isLogi(b.k)&&rivalsNear(id)?`<div class="box bad"><p style="margin:0"><b>${rivalsNear(id)} rival${rivalsNear(id)>1?'s':''} on this block</b> take${rivalsNear(id)>1?'':'s'} ${Math.round((1-rivalCut(id))*100)}% of this building’s income. Tap a rival building to push it out.</p></div>`:''}<p class="note">${isFactory(b.k)?`Costs ${costText(b.k,p.map,b.l)} of your cash to run. ${K.in?'Each one needs '+needText(b.k)+'. ':''}${b.l<5?`Level ${b.l+1} makes ${makesText(b.k,p.map,b.l+1)}.`:'Fully upgraded.'}`:isLogi(b.k)?K.d:b.l<5?`Level ${b.l+1} pays ${fmt(b.fresh?incAt(b.k,p.map,b.l+1)*globalMul():incOf(id)*INC[b.l]/INC[b.l-1])}/s.`:'Fully upgraded.'}</p>${isFactory(b.k)?`<p class="note"><b data-l="fst|${id}"></b></p><p>${btn('open|trade','Go to trade',null,'alt')}</p>${GOODS[K.out].export?exportList(K.out):''}`:''}`,
    f:(b.done&&workLeft(id)<0?`<button class="b off" data-a="say|Connect to the internet to continue">Waiting for server</button>`:b.done?`<button class="b gem" data-a="skipjob|${id}">Finish 💎${live('gemcost',id)}<small>${b.fresh?'Building':'Upgrading'} · ${live('job',id)}</small></button>`:b.l<5&&!freeBuilders()?'<button class="b off" data-a="say|All builders are busy">Builders busy</button>':b.l<5?btn('up|'+id,'Upgrade',u,'',`takes ${dur(buildTime(u))}`):canPrestige(id)?btn('prestige|'+id,`Prestige ★${(b.p||0)+1}`,prestigeCost(id),'',`takes ${dur(buildTime(prestigeCost(id)))}`):'<button class="b off" data-a="say|This building is at its top level">Top level</button>')+`<button class="b alt" data-a="open|man|${id}">Manage</button>`+(confirmSell===id?btn('sell|'+id,'Confirm',null,'red',fmt(A.sellPrice(id))):`<button class="b alt" data-a="asksell|${id}">Sell<small class="num">${fmt(A.sellPrice(id))}</small></button>`)}},
  man(id){const b=S.b[id],K=KINDS[b.k],l={garage:'Buy vehicles',term:'Buy trains',port:'Buy ships',ware:'Choose cargo',yard:'Choose cargo'}[b.k];return{t:'Manage',s:K.n+' · '+pName(PLOT[id]),h:`<div class="st"><div>Income${live('inc',id)}</div><div>Workers<b class="num">${Math.round(K.work*(1+(b.l-1)*.7))}</b></div></div>
