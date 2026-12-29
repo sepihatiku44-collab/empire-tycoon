@@ -5,9 +5,16 @@ function nextGain(id: string) {
   if (b.fresh || b.l >= 5 || isFactory(b.k)) return 0;
   return isLogi(b.k) ? 0 : incOf(id) * (INC[b.l] / INC[b.l - 1] - 1);
 }
+function upgradePaybackSeconds(id: string) {
+  const gain = nextGain(id);
+  if (!(gain > 0)) return Infinity;
+  const cost = upCost(id);
+  // The investment earns nothing extra until construction completes.
+  return buildTime(cost) + cost / gain;
+}
 function nextText(id: string) {
   const b = S.b[id], c = upCost(id), gain = nextGain(id);
-  const what = gain ? `<b class="num">+${fmt(gain, true)}/s</b>, pays back in ${dur(c / gain)}` : isFactory(b.k) ? `Makes ${makesText(b.k, PLOT[id].map, b.l + 1)}` : 'More room and a higher value';
+  const what = gain ? `<b class="num">+${fmt(gain, true)}/s</b>, estimated payback ${dur(upgradePaybackSeconds(id))} including build time` : isFactory(b.k) ? `Makes ${makesText(b.k, PLOT[id].map, b.l + 1)}` : 'More room and a higher value';
   return `${what}<br>${fmt(c)} · takes ${dur(buildTime(c))}`;
 }
 function nextCard(id: string) {
@@ -19,7 +26,7 @@ function nextCard(id: string) {
 (V as any).upg = () => {
   const open_ = Object.keys(S.b).filter(i => S.b[i].l < 5 && !S.b[i].done);
   /* quickest payback first; those without a money figure follow, cheapest first */
-  const score = (i: string) => { const g = nextGain(i); return g ? upCost(i) / g : 1e15 + upCost(i) };
+  const score = (i: string) => { const g = nextGain(i); return g ? upgradePaybackSeconds(i) : 1e15 + upCost(i) };
   open_.sort((a, b) => score(a) - score(b));
   const busy = jobs(), free = freeBuilders();
   const work = busy.map(id => `<button class="row" data-a="open|bld|${id}"><span class="n">🏗️</span><span>${KINDS[S.b[id].k].n}<br><small>${pName(PLOT[id])}</small></span>${live('job', id)}</button>`).join('');
