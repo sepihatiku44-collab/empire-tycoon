@@ -395,9 +395,22 @@ test('the market lists every good exactly once', () => {
   const g = game(), l = g.goodsGroups().flatMap(q => q[1]); assert.strictEqual(l.length, Object.keys(g.GOODS).length); assert.strictEqual(new Set(l).size, l.length);
 });
 
-test('five ships of each kind at most; extra ones in an old save are paid back', () => {
-  const g = game(), S = g.S; S.cash = 1e9; S.ships.mega = 66; S.ships.freight = 7; const w = g.netWorth ? g.netWorth() : 0, c = S.cash, r = g.trimShips(S);
-  assert.strictEqual(S.ships.mega, 5); assert.strictEqual(S.ships.freight, 5); assert.strictEqual(r.n, 63); assert.strictEqual(S.cash - c, 61 * 4e7 + 2 * 4e6); if (w) assert.strictEqual(g.netWorth(), w); assert.strictEqual(g.trimShips(S).n, 0);
+test('legacy fleets are preserved without automatic refunds or deletion', () => {
+  const g = game(), S = g.S; S.cash = 1e9; S.ships.mega = 66; S.ships.freight = 7;
+  const before = g.netWorth(), cash = S.cash, r = g.trimShips(S);
+  assert.strictEqual(S.ships.mega, 66); assert.strictEqual(S.ships.freight, 7);
+  assert.strictEqual(r.n, 0); assert.strictEqual(S.cash, cash); assert.strictEqual(g.netWorth(), before);
+});
+
+test('fleet purchase caps are 10 total per category, with no charge for rejected purchases', () => {
+  const g = game(), S = g.S; S.cash = 1e12;
+  S.b = {'1:0':{k:'garage',l:10,v:1},'1:1':{k:'term',l:12,v:1},'1:2':{k:'port',l:12,v:1}};
+  S.veh.van = 9; assert.ok(g.A.veh('box')); const cash = S.cash;
+  assert.ok(!g.A.veh('van')); assert.strictEqual(S.cash,cash);
+  S.trains = 9; assert.ok(g.A.train()); const cash2 = S.cash;
+  assert.ok(!g.A.train()); assert.strictEqual(S.cash,cash2);
+  S.ships.feeder = 9; assert.ok(g.A.ship('freight')); const cash3 = S.cash;
+  assert.ok(!g.A.ship('mega')); assert.strictEqual(S.cash,cash3);
 });
 
 test('docks: each level costs money, needs its headquarters and makes ships earn more', () => {
