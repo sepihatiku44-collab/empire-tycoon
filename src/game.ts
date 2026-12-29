@@ -391,11 +391,19 @@ function acceptCloudState(d:any){
  return true;
 }
 function showStart(){
- const back=S.started,ok=CLOUD.canPlay();
+ const back=!!S.started,ok=CLOUD.canPlay();
+ const setHome=(id:string,value:string)=>{const el=$(id);if(el)el.textContent=value};
  $('start').hidden=false;$('sl').hidden=back;
  $('sb').hidden=false;$('sb').disabled=!ok;
- $('sb').textContent=!ok?'Sign in to Cloud to play':back?'Continue':'Start cloud company';
- $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?`Welcome back to ${S.name}. Saved only to Supabase Cloud.`:'Create your company. Progress is saved only after Cloud confirms it.';
+ $('sb').textContent=!ok?'SIGN IN TO CLOUD':back?'CONTINUE EMPIRE':'START CLOUD COMPANY';
+ const sync=$('home-sync');
+ if(sync){sync.textContent=ok?'CLOUD VERIFIED':CLOUD.userId()?'CLOUD UNAVAILABLE':'SIGN IN REQUIRED';sync.dataset.state=ok?'synced':'error'}
+ // Never expose a local or showcase company as a verified Cloud Save.
+ setHome('home-name',ok&&back?S.name:ok?'New Company':'Awaiting verified Cloud Save');
+ setHome('home-level',ok&&back?String(level()):'—');
+ setHome('home-worth',ok&&back?fmt(netWorth()):'—');
+ setHome('home-builders',ok&&back?String(WALLET?.builderSlots||1)+'/5':'—');
+ $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?'Your verified company is ready. Progress is saved to Supabase Cloud.':'Create your company. Play starts only after Cloud confirms the first save.';
 }
 $('sf').addEventListener('submit',async e=>{
  e.preventDefault();if(!CLOUD.canPlay()){CLOUD.signIn();return}
