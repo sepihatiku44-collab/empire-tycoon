@@ -281,15 +281,18 @@ function calRoll(now:number){if(!CLOCK.ready)return;const d=CAL.day(now),w=CAL.w
  if(S.cal.w!==w)S.cal={...S.cal,w,wdone:0,wbase:{cars:S.stats.cars||0,exp:S.stats.exp||0,built:S.stats.built||0,goal:Math.round(Math.max(5e4,bizIncome()*7200))}}}
 const calBoost=(k:string)=>calOn(k)&&S.cal.until>CLOCK.now();
 
-/* construction: two builders, and dearer work takes longer, from 20 seconds up to 8 hours */
-const BUILDERS=2;
+/* Builder slots: 1 free, additional permanent slots 2–5 are server-authorised.
+   A legacy paid 'builder' ownership is grandfathered as slot 2.
+   Do not put builder entitlement in game saves: Gem Wallet remains the source of truth. */
+const BUILDERS=1, MAX_BUILDERS=5;
+const BUILDER_SLOT_COSTS=[0,0,600,800,1000,1200] as const;
 const buildTime=(cost:number)=>Math.round(Math.max(20,Math.min(28800,30*(cost/5000)**.62)));
-/* what the server says this account owns; never part of the save */
-const WALLET={gems:0,builder:false,skins:[] as string[],admin:false};
-const builders=()=>BUILDERS+(WALLET.builder?1:0);
+const WALLET={gems:0,builder:false,builderSlots:1,builderSlotsReady:false,skins:[] as string[],admin:false};
+const builders=()=>Math.max(BUILDERS,Math.min(MAX_BUILDERS,WALLET.builderSlots));
 const jobs=()=>Object.keys(S.b).filter(i=>S.b[i].done), freeBuilders=()=>Math.max(0,builders()-jobs().length);
-/* Gems: added by the developer only, spent on time and looks. They never turn into cash. */
-const GEM_SECONDS=300, BUILDER_GEMS=600;
+/* Gems are granted by the developer, spent on permanent slots or time and cosmetics. */
+const GEM_SECONDS=300;
+const nextBuilderCost=()=>builders()<MAX_BUILDERS?BUILDER_SLOT_COSTS[builders()+1]:0;
 const skipCost=(id:string)=>{const b=S.b[id];return b&&b.done&&workLeft(id)>=0?Math.max(1,Math.ceil(workLeft(id)/1000/GEM_SECONDS)):0};
 const finishNow=(id:string)=>{if(S.b[id]&&S.b[id].done>0)S.b[id].done=CLOCK.now()};
 /* Work ends at a time on CLOCK (the server's on the web), so changing the phone's clock skips nothing.

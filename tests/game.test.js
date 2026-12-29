@@ -111,12 +111,15 @@ test('shares, tenders and adverts move cash the right way', () => {
   assert.ok(!g.runAd(), 'one campaign at a time');
 });
 
-test('two builders, and work takes effect only when its time is up', () => {
+test('one free builder; paid slot permits concurrent construction and timed completion', () => {
   const g = game(), S = g.S;
   S.cash = 1e6;
   const lots = g.PLOTS[1].filter(p => g.vacant(p) && g.plotOpen(p) && g.fits('shop1', p));
-  assert.ok(g.A.buy(lots[0].id, 'shop1') && g.A.buy(lots[1].id, 'shop1'));
-  assert.ok(!g.A.buy(lots[2].id, 'shop1'), 'both builders are busy');
+  assert.ok(g.A.buy(lots[0].id, 'shop1'));
+  assert.ok(!g.A.buy(lots[1].id, 'shop1'), 'only one builder is free');
+  g.WALLET.builderSlots=2;
+  assert.ok(g.A.buy(lots[1].id, 'shop1'), 'paid slot allows second building');
+  assert.ok(!g.A.buy(lots[2].id, 'shop1'), 'both unlocked builders are busy');
   assert.strictEqual(g.incOf(lots[0].id), 0, 'nothing is earned while building');
   assert.strictEqual(g.finishBuilds().length, 0);
   for (const i of [0, 1]) S.b[lots[i].id].done = 1;
@@ -140,9 +143,13 @@ test('finishing early and the third builder never touch the save', () => {
   assert.strictEqual(g.skipCost(lot.id), 4);
   g.finishNow(lot.id);
   assert.strictEqual(g.finishBuilds().length, 1);
+  assert.strictEqual(g.builders(), 1);
+  g.WALLET.builderSlots = 2;
   assert.strictEqual(g.builders(), 2);
-  g.WALLET.builder = true;
-  assert.strictEqual(g.builders(), 3);
+  g.WALLET.builderSlots = 5;
+  assert.strictEqual(g.builders(), 5);
+  g.WALLET.builderSlots = 99;
+  assert.strictEqual(g.builders(), 5);
   assert.ok(!('gems' in S), 'gems are not kept in the save');
   assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
 });

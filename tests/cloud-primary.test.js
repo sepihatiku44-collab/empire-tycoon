@@ -47,7 +47,7 @@ test('failed first save remains retryable without losing in-memory company',()=>
 });
 test('PWA has a distinct cache name for Cloud-only application',()=>{
  const sw=fs.readFileSync('docs/sw.js','utf8');
- assert.match(sw,/empire-v3-no-weekly-challenge/);
+ assert.match(sw,/empire-v4-builder-slots/);
 });
 
 test('Cloud save acknowledgement does not reopen menu while already playing',()=>{
