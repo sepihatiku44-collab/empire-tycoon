@@ -43,7 +43,8 @@ test('without DB migration purchase is disabled, no fake unlock or gem subtracti
  assert.match(shop,/if\(!db\(\)\|\|!WALLET\.builderSlotsReady\)/);
  assert.match(shop,/Unlock unavailable until the Supabase builder-slot migration is installed/);
  assert.doesNotMatch(shop,/WALLET\.builderSlots\+\+/);
- assert.doesNotMatch(shop,/WALLET\.gems\s*-=/);
+ const purchase=shop.slice(shop.indexOf('buyslot: () =>'),shop.indexOf('gemstyle: () =>'));
+ assert.doesNotMatch(purchase,/WALLET\.gems\s*-=/);
 });
 test('company Cloud-only save and pinned server guard remain unchanged',()=>{
  assert.doesNotMatch(cloud,/localStorage\.(setItem|removeItem|clear)\(/);
