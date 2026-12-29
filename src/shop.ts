@@ -13,13 +13,20 @@ const SHOP = (() => {
   const redrawShop = () => { if (on('gems', 'pay', 'dev', 'menu', 'life')) render() };
   const bad = (e: any) => { sfx.no(); toast(e && e.message && e.code === 'P0001' ? e.message : 'That did not work. Check your connection.', 'bad') };
 
-  function clear() { Object.assign(WALLET, { gems: 0, builder: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false }) }
+  function clear() { Object.assign(WALLET, { gems: 0, builder: false, builderSlots: 1, builderSlotsReady: false, skins: [], admin: false }); Object.assign(data, { packs: [], mine: [], pending: [], flags: [], refusals: [], qr: {}, loaded: false }) }
 
   async function wallet() {
     const c = db(); if (!c) return clear();
     const w = must(await c.rpc('gem_wallet'));
-    WALLET.gems = w.gems; WALLET.admin = !!w.admin; WALLET.builder = w.owned.includes('builder');
-    WALLET.skins = w.owned.filter((r: string) => r.startsWith('skin:')).map((r: string) => r.slice(5));
+    WALLET.gems = Number(w.gems)||0; WALLET.admin = !!w.admin;
+    const owned:string[] = Array.isArray(w.owned)?w.owned:[];
+    WALLET.builder = owned.includes('builder');
+    const has=(n:number)=>owned.includes('builder:'+n);
+    // Old 600-gem purchase is permanently preserved as slot 2.
+    let slots=owned.includes('builder')||has(2)?2:1;
+    while(slots<MAX_BUILDERS&&has(slots+1))slots++;
+    WALLET.builderSlots=slots;WALLET.builderSlotsReady=w.builder_slots_ready===true;
+    WALLET.skins = owned.filter((r: string) => r.startsWith('skin:')).map((r: string) => r.slice(5));
   }
   async function picture(method: string) {
     const r = await db().storage.from('qr').download(method + '?t=' + Date.now());
@@ -55,7 +62,6 @@ const SHOP = (() => {
     if (WALLET.gems < cost) { sfx.no(); return toast(`You need 💎${cost - WALLET.gems} more. See ☰ → Gems`, 'bad') }
     once(async () => {
       must(await db().rpc('spend_gems', { item, cost })); WALLET.gems -= cost;
-      if (item === 'builder') WALLET.builder = true;
       if (item.startsWith('skin:')) WALLET.skins = [...WALLET.skins, item.slice(5)];
       done(); save(); hud(); if (ui) render();
     });
@@ -68,7 +74,20 @@ const SHOP = (() => {
 
   (V as any).gems = () => {
     const wait = notReady();
-    const extras = `<div class="good"><div class="top"><h3>Third builder</h3><b class="num">${WALLET.builder ? '✓' : '💎' + BUILDER_GEMS}</b></div><p>One more building or upgrade at the same time, for good.</p>${WALLET.builder ? '' : `<button class="b ${WALLET.gems < BUILDER_GEMS ? 'off' : ''}" data-a="builder3">Hire for 💎${BUILDER_GEMS}</button>`}</div>
+    const next=builders()+1,cost=nextBuilderCost();
+    const slotCards=Array.from({length:5},(_,i)=>{
+      const slot=i+1,owned=slot<=builders(),price=BUILDER_SLOT_COSTS[slot],canBuy=slot===next&&WALLET.builderSlotsReady;
+      return `<div class="good"><div class="top"><h3>Builder ${slot} ${slot===1?'(free)':''}</h3>
+        <b class="num">${owned?'✓ Owned':slot===1?'Free':'💎'+price}</b></div>
+        <p>${slot===1?'Your first crew is always available.':owned?'Permanent slot unlocked.':'Adds one simultaneous building or upgrade slot.'}</p>
+        ${!owned&&slot===next?(canBuy?
+          `<button class="b ${WALLET.gems<cost?'off':''}" data-a="buyslot">${WALLET.gems>=cost?'Unlock':'Need diamonds'} 💎${cost}</button>`:
+          '<p class="note">Unlock unavailable until the Supabase builder-slot migration is installed.</p>'):''}
+      </div>`;
+    }).join('');
+    const extras = `<h3 class="sec">Builder Slots · ${builders()} / ${MAX_BUILDERS}</h3>
+      <p class="note">1 free builder. Buy up to 4 additional permanent builders with diamonds. Existing paid third-builder purchases count as Builder 2.</p>
+      ${slotCards}
       <div class="good"><h3>Finish work now</h3><p>1 gem for every ${GEM_SECONDS / 60} minutes left. Open a building under construction.</p></div>
       <div class="good"><h3>Special HQ colours</h3><p>Only for gems.</p><button class="b alt" data-a="gemstyle">Open HQ style</button></div>`;
     if (wait) return { t: 'Gems', s: 'Skip the wait', h: wait + extras };
@@ -134,7 +153,20 @@ const SHOP = (() => {
       once(async () => { must(await db().rpc('admin_give', { email, amount })); draft.amount = ''; toast(`Done: 💎${amount} for ${email}`, 'good'); await load() });
     },
     skipjob: id => { const c = skipCost(id); if (c) spendOn('skip', c, () => { finishNow(id); sfx.coin() }) },
-    builder3: () => { if (!WALLET.builder) spendOn('builder', BUILDER_GEMS, () => { sfx.big(); toast('A third builder joined your company', 'good') }) },
+    buyslot: () => {
+      if(!db()||!WALLET.builderSlotsReady)return toast('Builder upgrades require the Supabase migration. No diamonds have been charged.','bad');
+      if(builders()>=MAX_BUILDERS)return toast('Maximum 5 builders unlocked.','good');
+      if(WALLET.gems<nextBuilderCost())return toast('Not enough diamonds.','bad');
+      once(async()=>{
+        const previous=builders();
+        // Supabase chooses the next slot and price transactionally. Never accept a client-specified cost.
+        const answer=must(await db().rpc('buy_builder_slot'));
+        await wallet();
+        if(!answer||builders()<=previous)throw Error('Could not confirm builder purchase');
+        sfx.big();toast('Builder '+builders()+' unlocked permanently!','good');
+        hud();if(ui)render();
+      });
+    },
     gemstyle: () => { sfx.tap(); open('life', undefined, 'HQ style') }
   });
 
