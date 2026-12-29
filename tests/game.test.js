@@ -140,9 +140,13 @@ test('finishing early and the third builder never touch the save', () => {
   assert.strictEqual(g.skipCost(lot.id), 4);
   g.finishNow(lot.id);
   assert.strictEqual(g.finishBuilds().length, 1);
+  assert.strictEqual(g.builders(), 1);
+  g.WALLET.builderSlots = 2;
   assert.strictEqual(g.builders(), 2);
-  g.WALLET.builder = true;
-  assert.strictEqual(g.builders(), 3);
+  g.WALLET.builderSlots = 5;
+  assert.strictEqual(g.builders(), 5);
+  g.WALLET.builderSlots = 99;
+  assert.strictEqual(g.builders(), 5);
   assert.ok(!('gems' in S), 'gems are not kept in the save');
   assert.strictEqual(S.cash, 1e6 - g.priceOf('shop1', 1), 'no cash changes hands');
 });
