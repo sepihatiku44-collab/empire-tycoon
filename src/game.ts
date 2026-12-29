@@ -393,9 +393,16 @@ function acceptCloudState(d:any){
 function showStart(){
  const back=S.started,ok=CLOUD.canPlay();
  $('start').hidden=false;$('sl').hidden=back;
+ // Preview the verified Cloud-loaded company only; no local save.
+ put('home-name',back?S.name:'Your next empire');
+ put('home-level',back?String(level()):'—');
+ put('home-worth',back?fmt(netWorth()):'—');
+ put('home-builders',back&&ok?String(Math.max(1,Math.min(5,WALLET.builderSlots||1)))+'/5':'—');
+ $('home-cloud').textContent=ok?'Cloud ready':CLOUD.signedIn()?'Checking Cloud…':'Sign in required';
+ $('home-cloud').className='home-cloud '+(ok?'ready':'waiting');
  $('sb').hidden=false;$('sb').disabled=!ok;
- $('sb').textContent=!ok?'Sign in to Cloud to play':back?'Continue':'Start cloud company';
- $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?`Welcome back to ${S.name}. Saved only to Supabase Cloud.`:'Create your company. Progress is saved only after Cloud confirms it.';
+ $('sb').textContent=!ok?'Sign in to Cloud to play':back?'Continue Empire':'Start Cloud Company';
+ $('sm').textContent=!ok?'Sign in and load your verified Supabase save before playing.':back?'Your company is ready. Progress stays in Supabase Cloud.':'Create your company. Progress is saved only after Cloud confirms it.';
 }
 $('sf').addEventListener('submit',async e=>{
  e.preventDefault();if(!CLOUD.canPlay()){CLOUD.signIn();return}
@@ -422,6 +429,8 @@ function econ(){const cargoWas=JSON.stringify(S.cargo);const had=S.offers.map(o=
 let last=0,acc=0,acc1=0,accS=0,accP=0;
 function frame(now){requestAnimationFrame(frame);
  if(webglContextLost){last=now;return} // Wait for WebGL recovery; never render to a lost GPU context.
+ // Mobile title scene is decorative: keep WebGL idle work below gameplay load.
+ if(!playing&&mobileWebGL()&&now-last<1000/12)return;
  if(S.set.saver&&now-last<1000/30-4)return;
  step(Math.min(3600*24,(now-last)/1e3));last=now}
 function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt));if(real>5){if(launchT>=0)endLaunch();const keep=report,v=awayPay(real);if(real>=60&&v>0){save();open('away')}else report=keep}else{tick(real,(u,v)=>{const at=payAt(u);pop(at,'+'+fmt(v));coinBurst(at)});for(const o of stepOrders(real)){sfx.coin();toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`,'good');save()}}}
