@@ -22,3 +22,15 @@ test('higher available earning time and more plots do not reduce final net worth
  assert.ok(balanced.netWorth>=idle.netWorth);
  assert.ok(active.netWorth>=balanced.netWorth);
 });
+
+test('30-day scenario snapshots catch unintended progression changes',()=>{
+ const expected=[
+  {level:21,netWorth:26892781,actions:5},
+  {level:26,netWorth:193956175,actions:15},
+  {level:31,netWorth:862465250,actions:40}
+ ];
+ for(let i=0;i<expected.length;i++){
+  const {level,netWorth,actions}=data.results[i];
+  assert.deepEqual({level,netWorth,actions},expected[i]);
+ }
+});
