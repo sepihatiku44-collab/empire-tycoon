@@ -14,8 +14,8 @@ test('mobile footer and body allow readable and reachable controls',()=>{
   assert.match(css, /#foot button\{min-width:0;white-space:normal;overflow-wrap:anywhere\}/);
   assert.match(css, /#body\{-webkit-overflow-scrolling:touch;overflow-wrap:break-word\}/);
 });
-test('weekly button is not floating over the start or an opened panel',()=>{
-  assert.match(css, /body\.paneled #et-weekly,body:has\(#start:not\(\[hidden\]\)\) #et-weekly\{display:none\}/);
+test('removed weekly challenge has no floating control on mobile',()=>{
+  assert.doesNotMatch(css,/et-weekly|et-log-overlay/);
 });
 test('sheet cancellation resets transform without closing the panel',()=>{
   assert.match(game, /const finish=\(e:PointerEvent,cancelled:boolean\)=>/);
