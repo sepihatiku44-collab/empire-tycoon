@@ -221,11 +221,27 @@ const cityEvolutionCandidates=(map:number)=>{
  return `<h3>Evolution candidates (${ids.length})</h3>
  <div class="box">${ids.map(id=>`<button class="it" data-a="open|bld|${id}"><img alt="" src="${THUMB[S.b[id].k]}"><div><h3>${KINDS[S.b[id].k].n}</h3><p>Level 5 · Concept: ${EVOLUTION_PREVIEW[S.b[id].k]}</p><p>View building details — preview only</p></div></button>`).join('')}</div>`;
 };
+/* EV-04: category-specific design concepts; these are not purchasable assets. */
+const EVOLUTION_DESIGNS:Record<string,{form:string;systems:string}>={
+ mall:{form:'Three linked glass retail blocks, illuminated atrium and a roof garden.',systems:'Premium tenants, digital signage and managed services.'},
+ off3:{form:'Twin glass towers with a skybridge and a landscaped entry plaza.',systems:'Flexible office floors, energy monitoring and executive suites.'},
+ ware:{form:'Compact vertical storage tower, loading docks and visible cargo lifts.',systems:'Automated inventory handling and efficient vertical storage.'},
+ term:{form:'Covered intermodal freight platforms with a long-span glass roof.',systems:'Improved cargo handling and dispatch scheduling, not more trains.'},
+ port:{form:'Container quay with automated gantry cranes and a control tower.',systems:'Faster handling and scheduling, not more ships.'},
+ garage:{form:'Modular depot with covered service lanes and compact dispatch tower.',systems:'More efficient maintenance, not more vehicles.'},
+ shop1:{form:'Glass-fronted corner retail pavilion with landscaped entry.',systems:'Modern retail fit-out and coordinated promotions.'},
+ shop2:{form:'Multi-storey urban supermarket with shaded public frontage.',systems:'Improved retail operations and stock management.'},
+ shop3:{form:'Large commercial hall with an open atrium and corner plaza.',systems:'Integrated retail services and circulation.'},
+ off1:{form:'Mid-rise glass business centre with modular office floors.',systems:'Smart building management and energy metering.'},
+ off2:{form:'Terraced office tower with green roofs and reflective glass.',systems:'Improved tenant facilities and office efficiency.'},
+ yard:{form:'Stacked container yard with separated freight circulation.',systems:'Automated yard routing and reduced transfer delays.'}
+};
 const evolutionPreview=(id:string)=>{
  const b=S.b[id],target=b&&EVOLUTION_PREVIEW[b.k];
  if(!b||!target||b.l<5||b.done||b.fresh)return '';
  return `<section class="box" aria-label="Building evolution preview">
  <h3>City Evolution — ${target}</h3>
+ ${EVOLUTION_DESIGNS[b.k]?`<p><b>Building design:</b> ${EVOLUTION_DESIGNS[b.k].form}</p><p><b>Future systems:</b> ${EVOLUTION_DESIGNS[b.k].systems}</p>`:''}
  <p>This Level 5 building is eligible for future redevelopment. Its existing plot, valuation, and progress will be protected during the planned upgrade system.</p>
  <p class="note">Preview only. Evolution purchases, construction, costs, and new building models are not available yet.</p>
  </section>`;
