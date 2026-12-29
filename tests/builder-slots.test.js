@@ -15,7 +15,7 @@ test('one builder is free, additional four are permanently unlocked',()=>{
 test('legacy purchased builder is preserved as slot 2',()=>{
  assert.match(shop,/owned\.includes\('builder'\)\|\|has\(2\)\?2:1/);
  assert.match(sql,/reason in \('builder','builder:2'\)/);
- assert.match(sql,/where reason='builder:3'/);
+ assert.match(sql,/where user_id=me and reason='builder:3'/);
 });
 test('shop purchases sequential slots, no client-defined price',()=>{
  assert.match(shop,/Array\.from\(\{length:5\}/);
