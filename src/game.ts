@@ -405,7 +405,7 @@ function showStart(){
  setHome('home-level',ok&&back?String(level()):'—');
  setHome('home-worth',ok&&back?fmt(netWorth()):'—');
  setHome('home-builders',ok&&back?String(WALLET?.builderSlots||1)+'/5':'—');
- $('sm').textContent=!ok?'Cloud-only game: sign in and load your verified save before playing.':back?'Your verified company is ready. Progress is saved to Supabase Cloud.':'Create your company. Play starts only after Cloud confirms the first save.';
+ $('sm').textContent=!ok?(CLOUD.userId()&&CLOUD.statusText()?CLOUD.statusText():'Cloud-only game: sign in and load your verified save before playing.'):back?'Your verified company is ready. Progress is saved to Supabase Cloud.':'Create your company. Play starts only after Cloud confirms the first save.';
 }
 $('home-retry').addEventListener('click',()=>{
  if(!CLOUD.retryLoad())return;
