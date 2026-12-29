@@ -45,7 +45,7 @@ jobs:
       - name: Verify published bundle has new features
         run: |
           test -s docs/index.html
-          grep -q 'et-weekly' docs/index.html
+          ! grep -q 'et-weekly' docs/index.html
           grep -q 'Competitor intelligence' docs/index.html
           grep -q 'District audience' docs/index.html
           grep -q 'rivalRespondToPromotion' docs/index.html
