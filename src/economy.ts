@@ -314,9 +314,10 @@ function dockUp(){const n=DOCKS[S.dock];if(!n||S.hq<n.hq||!pay(n.cost))return fa
 const payOf=(u,mode)=>(mode==='ship'?dockPay():1)*u.load*CARGO[S.cargo[mode]].v*FLEET_PACE*taxMul()*trade()*evMul(mode)*satMul('Logistics');
 const speedOf=mode=>evOn('storm')&&mode==='ship'?.35*dockFast():mode==='ship'?dockFast():1;
 const vehCount=()=>Object.values(S.veh).reduce((a,b)=>a+b,0), shipCount=()=>Object.values(S.ships).reduce((a,b)=>a+b,0);
-/* five ships of each kind at most. Older companies may own more: the extra ones are sold back at the price paid */
-const SHIP_MAX=5;
-function trimShips(d:any){let n=0,back=0;for(const k in SHIPS){const x=(d.ships[k]||0)-SHIP_MAX;if(x>0){d.ships[k]=SHIP_MAX;n+=x;back+=x*SHIPS[k].cost}}d.cash+=back;return{n,back}}
+/* Fleet cap applies to each category, not each vehicle model. Preserve legacy saves. */
+const FLEET_MAX=10;
+const SHIP_MAX=FLEET_MAX;
+function trimShips(_d:any){return{n:0,back:0}} // legacy compatibility: never delete saved ships
 const slots={veh:()=>lv('garage')*4,train:()=>lv('term'),ship:()=>lv('port')};
 function logiIncome(){let s=0;for(const k in VEH)if(VEH[k].load)s+=S.veh[k]*payOf(VEH[k],'truck')/VEH[k].t;
  s+=S.trains*payOf(TRAIN,'train')/TRAIN.t;for(const k in SHIPS)s+=S.ships[k]*payOf(SHIPS[k],'ship')*speedOf('ship')/SHIPS[k].t;return s}
@@ -344,9 +345,9 @@ const A={ // every way the player can change the company
   S.offers=S.offers.map(o=>o&&cargoOpen(o.c)?o:null);if(S.con&&!cargoOpen(S.con.c))S.con=null;return true},
  mgr(id){const b=S.b[id],c=mgrCost(id);if(b.mgr||!pay(c))return false;b.mgr=1;b.v+=c;return true},
  promo(id){const b=S.b[id];if(!b||(b.cool||0)>S.t)return false;b.promo=S.t+30;b.cool=S.t+150;rivalRespondToPromotion(id);return true},
- veh(k){if(vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
- train(){if(S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
- ship(k){if(shipCount()>=slots.ship()||S.ships[k]>=SHIP_MAX||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
+ veh(k){if(!VEH[k]||vehCount()>=FLEET_MAX||vehCount()>=slots.veh()||!pay(VEH[k].cost))return false;S.veh[k]++;return true},
+ train(){if(S.trains>=FLEET_MAX||S.trains>=slots.train()||!pay(TRAIN.cost))return false;S.trains++;return true},
+ ship(k){if(!SHIPS[k]||shipCount()>=FLEET_MAX||shipCount()>=slots.ship()||!pay(SHIPS[k].cost))return false;S.ships[k]++;return true},
  hqReady:()=>S.hq<4&&(!HQS[S.hq+1].map||S.maps.includes(HQS[S.hq+1].map)),
  hq(){if(!A.hqReady()||!pay(HQS[S.hq+1].cost))return false;S.hq++;return true},
  dist(d){if(S.dist.includes(d)||S.hq<DIST[d].hq||!pay(DIST[d].cost))return false;S.dist.push(d);return true},
