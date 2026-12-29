@@ -192,6 +192,11 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
 @media(max-width:760px){body.globe #panel:not(.full){height:46%}}#nav .alarm{position:relative}#nav .alarm::after{content:'';position:absolute;top:6px;right:calc(50% - 22px);width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.25}}
 
+/* Phase D: accessible, opt-in Cloud retry; no automatic refresh or writes. */
+#start .home-actions .home-retry{background:transparent;color:#e8c986;border:1px solid #d4af6270;min-height:44px;font-size:14px;font-weight:700}
+#start .home-actions .home-retry:focus-visible{outline:3px solid #f5d98d;outline-offset:3px}
+#start .home-actions .home-retry[hidden]{display:none}
+@media(max-width:360px){#start .home-company{padding:12px}#start .home-stats{gap:4px}#start .home-stats>div{padding-left:6px}#start .home-company-top{flex-wrap:wrap}}
 /* Premium Dark & Gold: static CSS skyline, no extra WebGL canvas or GPU-heavy blur. */
 #start{overflow-y:auto;overscroll-behavior:contain;display:block;justify-content:initial;align-items:initial;text-align:left;background:radial-gradient(ellipse at 50% 12%,#23354a 0%,#101a2b 45%,#0b1220 85%);color:#f5f2ea;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
 #start[hidden]{display:none}
@@ -235,7 +240,7 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
    <h3 id="home-name">Awaiting verified Cloud Save</h3>
    <div class="home-stats"><div><small>LEVEL</small><strong id="home-level">—</strong></div><div><small>NET WORTH</small><strong id="home-worth">—</strong></div><div><small>BUILDERS</small><strong id="home-builders">—</strong></div></div>
   </section>
-  <form id="sf" class="home-actions"><p id="sm" role="status" aria-live="polite">Connecting to Supabase Cloud…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Continue Empire</button></form>
+  <form id="sf" class="home-actions"><p id="sm" role="status" aria-live="polite">Connecting to Supabase Cloud…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Continue Empire</button><button type="button" id="home-retry" class="home-retry" hidden aria-label="Retry loading your Cloud company">Retry Cloud Connection</button></form>
   <p class="home-footnote">SUPABASE CLOUD SAVE · MOBILE OPTIMIZED</p>
  </div>
 </div>
