@@ -302,7 +302,7 @@ function regionPreview(m:number){
    ${m===1||meta.free?'':`<li><span>${orderReady?'✓':'○'} Previous region: ${esc(MAPS[m-1].n)}</span><b>${orderReady?'Met':'Required'}</b></li>`}
    <li><span>${cashReady?'✓':'○'} Unlock cost: ${fmt(meta.cost)}</span><b>${own?'Paid / owned':cashReady?'Affordable':'Insufficient cash'}</b></li>
   </ul>
-  <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically.</p>
+  <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically. Existing region preview only. Unlock rules and costs remain unchanged.</p>
  </section>`;
 }
 (V as any).map = () => {
