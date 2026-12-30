@@ -6,7 +6,7 @@ const src=fs.readFileSync('src/globe.ts','utf8');
 const economy=fs.readFileSync('src/economy.ts','utf8');
 function profile(width,coarse,reducedMotion){
  const compiled=fs.readFileSync('build/globe.js','utf8');
- const a=compiled.indexOf('const globeQualityProfile='),b=compiled.indexOf('const globeReduceMotion=',a);
+ const a=compiled.indexOf('const globeQualityProfile'),b=compiled.indexOf('const globeReduceMotion',a);
  assert.ok(a>=0&&b>a,'compiled adaptive renderer profile is required');
  const context=vm.createContext({});
  vm.runInContext(compiled.slice(a,b)+';this.profile=globeQualityProfile;',context,{timeout:3000});
