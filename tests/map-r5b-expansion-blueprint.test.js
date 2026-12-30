@@ -9,7 +9,7 @@ const docs=fs.readFileSync('docs/MAP_R5B_EXPANSION_BLUEPRINT.md','utf8');
 function keysBetween(code,beg,end){
  const start=code.indexOf(beg),stop=code.indexOf(end,start+beg.length);
  assert.ok(start>=0&&stop>start,`Cannot find production registry ${beg}`);
- return [...code.slice(start,stop).matchAll(/^\s*(\d+):\s*[{\[]/gm)].map(m=>Number(m[1]));
+ return [...code.slice(start,stop).matchAll(/(?:^|,)\s*(\d+):\s*[{\[]/gm)].map(m=>Number(m[1]));
 }
 
 test('MAP-R5b retains all 16 production regions and their layouts',()=>{
