@@ -56,3 +56,16 @@
 - No authenticated staging credentials, real device sessions, payment transactions or physical iPhone results were available in this phase.
 - **Review before deployment:** Supabase Edge functions are a separate deployment pipeline from GitHub Pages. Validate the Edge build/import path, return shape for HTTP 409, and existing client clash handling against an isolated staging project. Existing client invocation may surface 409 as a thrown error instead of parsing its conflict body.
 - **Release status:** pending actual signed-in two-device concurrency, lost-response replay, recovery exports and premium ledger reconciliation; Region #18 remains NO GO.
+
+## MAP-R5f.4 — HTTP 409 recovery integration boundary
+
+**Implemented in PR #75 (not deployed to Supabase production):**
+
+- The Cloud client reads structured JSON from the Supabase Functions error Response (`error.context.json()`) when the Save function replies with HTTP 409. This keeps an authoritative server conflict visible instead of misclassifying it as a generic offline error.
+- The conflict chooser offers a manual device JSON backup. Choosing Cloud now requires an explicit warning/confirmation; the unsaved company is never silently replaced.
+- Comparison of a previous-device backup and the cloud company is no longer based solely on headline cash/earnings; mismatched serialized records cannot be assumed equivalent.
+- Deterministic tests exercise HTTP 409 body decoding, malformed responses, network failures, confirmation/backup UI guards and server CAS conflict shape.
+
+**Not yet authenticated live QA.** There is no Supabase staging Edge deployment or signed-in dual-device run from this session, and no real Diamonds wallet mutation. Do not infer successful live recovery, merge, or production deployment from CI success.
+
+**Unresolved hard blockers:** Player's unsaved in-memory progress still requires a manual export if the browser closes; legacy import with older timestamps may be rejected under strict revision policy, requiring an explicit safe migration protocol; CAS insert race, server-backed diamond ledger verification, account switches during in-flight requests, and physical iPhone Safari all require further validation. Keep Region #18 locked.
