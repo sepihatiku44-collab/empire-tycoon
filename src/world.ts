@@ -97,14 +97,31 @@ const SIZE={van:[2,4.7],box:[2.35,6.6],semi:[2.45,10],cont:[2.45,10]};
 /* MAP-R2: purely visual park visitors. Batched instances, no traffic AI or economy state.
    Keep paths inside existing public parks; density is limited separately on phones. */
 const pedestrianCap=(mobile:boolean)=>mobile?8:24;
+/* MAP-R2b: commercial pedestrians share the existing overall NPC budget.
+   Walk beside their own commercial block; never route through a road/intersection. */
+const pedestrianPosition=(p:any,time:number)=>{
+ const a=time*p.speed+p.phase;
+ return p.kind==='sidewalk'
+  ?{x:p.x+p.side*16.15,z:p.z+Math.sin(a)*9.5,bob:Math.sin(a*12)*.025}
+  :{x:p.x+Math.cos(a)*10,z:p.z+Math.sin(a)*10,bob:Math.sin(a*12)*.045};
+};
 let pedestrianVisuals:any=null;
 function createParkPedestrians(w,rows,hw,hd){
  pedestrianVisuals=null;
- const cap=pedestrianCap(mobileWebGL()),spots:any[]=[];
- for(let r=0;r<rows.length&&spots.length<cap;r++)for(let c=0;c<rows[r].length&&spots.length<cap;c++){
+ const mobile=mobileWebGL(),cap=pedestrianCap(mobile),parkBudget=Math.ceil(cap/2),spots:any[]=[];
+ // Retain park activity without allowing a park-heavy map to starve commercial blocks.
+ for(let r=0;r<rows.length&&spots.length<parkBudget;r++)for(let c=0;c<rows[r].length&&spots.length<parkBudget;c++){
   if(rows[r][c][1]!=='p')continue;
   const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
-  for(let k=0;k<(mobileWebGL()?1:2)&&spots.length<cap;k++)spots.push({x,z,phase:(r*13+c*7+k*3)*1.7,speed:.3+(k%2)*.08});
+  for(let k=0;k<(mobile?1:2)&&spots.length<parkBudget;k++)spots.push({kind:'park',x,z,phase:(r*13+c*7+k*3)*1.7,speed:.3+(k%2)*.08});
+ }
+ // In LAYOUT, 's' and 'L' designate commercial blocks. Walk along the
+ // inner sidewalk edge (+/-16.15 from the block centre), not the vehicle lanes.
+ for(let r=0;r<rows.length&&spots.length<cap;r++)for(let c=0;c<rows[r].length&&spots.length<cap;c++){
+  if(!['s','L'].includes(rows[r][c][1]))continue;
+  const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
+  for(let k=0;k<(mobile?1:2)&&spots.length<cap;k++)
+   spots.push({kind:'sidewalk',x,z,side:(r+c+k)%2?1:-1,phase:(r*11+c*5+k*3)*1.3,speed:.24+(k%2)*.07});
  }
  if(!spots.length)return;
  const bodies=new THREE.InstancedMesh(new THREE.CylinderGeometry(.24,.3,1.05,6),new THREE.MeshLambertMaterial({color:'#ffffff'}),spots.length);
@@ -120,11 +137,9 @@ function updateParkPedestrians(time:number){
  if(!pedestrianVisuals)return;
  const {bodies,heads,spots}=pedestrianVisuals;
  for(let i=0;i<spots.length;i++){
-  const p=spots[i],angle=time*p.speed+p.phase;
-  // The visual-only circular path avoids the central park fountain.
-  const x=p.x+Math.cos(angle)*10,z=p.z+Math.sin(angle)*10,bob=Math.sin(angle*12)*.045;
-  bodies.setMatrixAt(i,_m.makeTranslation(x,1.02+bob,z));
-  heads.setMatrixAt(i,_m.makeTranslation(x,1.92+bob,z));
+  const pos=pedestrianPosition(spots[i],time);
+  bodies.setMatrixAt(i,_m.makeTranslation(pos.x,1.02+pos.bob,pos.z));
+  heads.setMatrixAt(i,_m.makeTranslation(pos.x,1.92+pos.bob,pos.z));
  }
  bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
 }
