@@ -10,7 +10,8 @@ const CLOUD = (() => {
   const table=()=>sb.from('saves');
   const must=(r:any)=>{if(r.error)throw r.error;return r.data};
   const parse=(c:any)=>{try{const d=JSON.parse(c.data);return d&&d.v===1&&d.started&&Number.isFinite(d.cash)&&Number.isFinite(d.saved)?d:null}catch{return null}};
-  const equivalent=(a:any,b:any)=>!!a&&!!b&&a.saved===b.saved&&a.name===b.name&&a.cash===b.cash&&a.earned===b.earned;
+  // Summary fields cannot prove that buildings, maps or upgrades are identical.
+  const equivalent=(a:any,b:any)=>!!a&&!!b&&JSON.stringify(a)===JSON.stringify(b);
   const readLegacy=()=>{
     if(!user)return null;
     let latest:any=null;
@@ -31,6 +32,16 @@ const CLOUD = (() => {
   const fail=(_:any)=>say('Cloud unavailable. Any new progress is NOT saved. Please retry.');
   const loadRemote=(d:any)=>!!d&&acceptCloudState(d);
   const fetchRow=async()=>must(await table().select('saved,data').eq('user_id',user.id).maybeSingle());
+  // Supabase FunctionsHttpError exposes the HTTP Response via error.context.
+  // HTTP 409 is intentionally a real non-2xx status; read its body before treating it as an outage.
+  const cloudReply=async(data:any,error:any)=>{
+    if(!error)return data;
+    const response=error?.context;
+    if(response&&typeof response.json==='function'){
+      try{return await response.json()}catch{}
+    }
+    throw error;
+  };
   const closeAsk=()=>document.getElementById('cloudask')?.remove();
   function ask(){
     if(!user||!clash)return;
@@ -38,14 +49,20 @@ const CLOUD = (() => {
     const cloud=parse(clash),mine=legacy;
     if(!cloud||!mine){say('Cloud conflict detected; game not overwritten.');return}
     const el=document.createElement('div');el.id='cloudask';document.body.append(el);
-    el.style.cssText='position:fixed;inset:0;z-index:24;display:grid;place-items:center;padding:16px;background:#0f262cdd;overflow:auto';
+    el.style.cssText='position:fixed;inset:0;z-index:29;display:grid;place-items:center;padding:16px;background:#0f262cdd;overflow:auto';
     el.innerHTML='<div role="dialog" aria-modal="true" aria-label="Choose cloud or device save" style="width:min(420px,100%);padding:20px;border-radius:16px;background:var(--paper);color:var(--ink);display:grid;gap:12px">'
       +'<h3>Two versions of your company</h3><p>Cloud: '+esc(cloud.name)+' · '+fmt(cloud.cash)+'</p>'
       +'<p>Previous device copy: '+esc(mine.name)+' · '+fmt(mine.cash)+'</p>'
-      +'<p class="note">Your older device copy will not be deleted. Cloud import requires server validation.</p>'
+      +'<p class="note">These versions may have different buildings. Export the device version before switching; only a server-confirmed save is recoverable after closing this tab.</p>'
+      +'<button type="button" class="b alt" data-cloud-choice="export">Download device backup JSON</button>'
       +'<button type="button" class="b" data-cloud-choice="cloud">Use Cloud version</button>'
       +'<button type="button" class="b alt" data-cloud-choice="legacy">Import device version to Cloud</button></div>';
+    el.querySelector<HTMLElement>('[data-cloud-choice="export"]').onclick=()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(mine)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='empire-tycoon-conflict-device-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    };
     el.querySelector<HTMLElement>('[data-cloud-choice="cloud"]').onclick=()=>{
+      if(!confirm('Switch to Cloud? Unsaved device buildings may be lost. Download the device backup JSON first.'))return;
       const c=clash;clash=null;legacy=null;closeAsk();
       if(loadRemote(parse(c))){baseline=c.saved;cloudRecord=c;ready=true;say('Cloud company loaded.')}
       else say('Cloud company could not be loaded.');
