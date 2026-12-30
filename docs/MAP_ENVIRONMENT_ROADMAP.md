@@ -22,8 +22,9 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 4. **MAP-R2b (this PR):** extend the two existing NPC instanced meshes with visual foot traffic along the inner sidewalk edges of commercial `s`/`L` blocks, sharing the existing global 8-mobile / 24-desktop NPC budget. Sidewalk paths oscillate within each block and do not enter vehicle lanes or intersections. No new pedestrian collision, traffic AI or saved state.
 5. **MAP-R2c (this PR):** scale *visual* commercial walkers using existing player-owned Level 1–5 building data, 1–3 walkers per populated block with round-robin distribution, keeping the combined global maximum at 8 on mobile / 24 on desktop. Sidewalk walkers briefly pause at endpoints before reversing; no new AI pathfinding, traffic collision, save fields, or economy adjustments. Real-device FPS, screenshot and crowded-city checks remain to be done.
 6. **MAP-R3a (this PR):** introduce Level 4 and Level 5 roofline crowns on finished player-owned Office buildings and the Shopping Mall; reuse the existing batched Geo mesh (no additional building draw calls). On mobile, omit optional outer pylons. Unfinished, fresh and lower-level buildings remain unchanged. This is not new purchasable Evolution, not a texture/model replacement, and does not alter save or building productivity. Full architecture variants and visual LOD remain later work.
-7. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
-8. **MAP-R5:** evaluate new world islands only after performance and economy/map unlock design review.
+7. **MAP-R3b (this PR):** add restrained Level 5 glass-and-metal facade fins and accent illumination to completed owned Offices and Shopping Mall. Use the existing geometry batching (no new Mesh objects) and omit secondary fins on mobile. The visible treatment is architectural polish only, not a building model replacement, revenue change or Evolution purchase. Visual QA and physical iPhone checks remain unverified.
+8. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
+9. **MAP-R5:** evaluate new world islands only after performance and economy/map unlock design review.
 
 ### Gates
 
