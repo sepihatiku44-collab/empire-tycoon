@@ -35,3 +35,14 @@
 ## Decision
 
 **NO GO** for Region #18 and **NO GO** for declaring Cloud Save conflict/recovery fully hardened. Review the above blockers and complete authenticated staging + physical iPhone QA first. This branch is safe to review as a test-only milestone, not a production feature release.
+
+## MAP-R5f.2 — implemented on this PR branch
+
+- Added pure `decideSaveRevision` logic imported by the Supabase Save Edge function.
+- Accepts an ambiguous retry as already committed **only when both the server `saved` timestamp and the exact serialized payload match**.
+- A timestamp collision with a different payload returns a conflict; a stale base (including `force: true`) cannot bypass revision checking; timestamp rollback is rejected.
+- The existing conditional UPDATE `eq("saved", row.saved)` remains, so competing writes cannot both silently update the same observed revision. Further concurrent insert/commit race rehearsal is still required.
+- Synthetic Node tests cover precise retry, changed building at equal timestamp, two-device stale base, attempted forced rollback, invalid revision and initial-save mismatch.
+- **Important:** this is a source-code change only. The Edge function needs an independently reviewed Supabase deploy to take effect; merging GitHub Pages alone does **not** deploy the Edge function.
+- `saved` remains a client-origin timestamp, not an immutable server revision token. Current optimistic CAS is an interim guard; it is not an end-to-end multi-device transaction proof.
+- No client schema, building or premium wallet changes; authentic account tests and physical iPhone QA remain release blockers.
