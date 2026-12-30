@@ -46,3 +46,13 @@
 - **Important:** this is a source-code change only. The Edge function needs an independently reviewed Supabase deploy to take effect; merging GitHub Pages alone does **not** deploy the Edge function.
 - `saved` remains a client-origin timestamp, not an immutable server revision token. Current optimistic CAS is an interim guard; it is not an end-to-end multi-device transaction proof.
 - No client schema, building or premium wallet changes; authentic account tests and physical iPhone QA remain release blockers.
+
+## MAP-R5f.3 — simulated two-device recovery QA
+
+- Added `tests/map-r5f3-device-recovery.test.js`, a deterministic **in-memory model** of two devices using the actual pure revision policy. The model covers offline construction retained on device A, a newer committed device B save, rejection of A's stale replay, exact retry after an ambiguous timeout, and rejection of equal timestamp with changed building payload.
+- Added a separate toy premium ledger in the test model to illustrate that a company save conflict does not mutate the premium ledger. **This is not a live payment, gem-wallet or database integration test**; production SQL only receives source-contract checks for server-authoritative accounting.
+- Hardened revision policy to reject a mismatch between `body.saved` and the serialized `data.saved`.
+- On an UPDATE compare-and-swap race, the Edge function now re-reads `saved,data` and returns a conflict containing the authoritative latest record. No automatic merge or forced replacement is allowed.
+- No authenticated staging credentials, real device sessions, payment transactions or physical iPhone results were available in this phase.
+- **Review before deployment:** Supabase Edge functions are a separate deployment pipeline from GitHub Pages. Validate the Edge build/import path, return shape for HTTP 409, and existing client clash handling against an isolated staging project. Existing client invocation may surface 409 as a thrown error instead of parsing its conflict body.
+- **Release status:** pending actual signed-in two-device concurrency, lost-response replay, recovery exports and premium ledger reconciliation; Region #18 remains NO GO.
