@@ -108,6 +108,22 @@ function loadMap(id){
  for(let c=0;c<=CN;c++)for(let r=0;r<=RN;r++){const x=c*40-hw+(c===CN?-4.4:4.4),z=r*40-hd+(r===RN?-4.4:4.4);g.box(x,.05,z,.22,3.6,.22,'#39444a').box(x,3.4,z,.5,1.2,.5,'#232a2e').box(x,4.25,z,.54,.22,.54,'#ff5143',{m:'light'}).box(x,3.62,z,.54,.22,.54,'#35d07f',{m:'light'})}
  for(let c=0;c<=CN;c++)for(let r=0;r<RN;r++){const x=c*40-hw,z=r*40-hd+20;for(let i=-2;i<=2;i++)g.box(x,.05,z+i*5.6,.22,.02,2.6,'#e9e6da');for(const s of[-14.6,14.6])for(let i=-2;i<=2;i++)g.box(x+i*1.3,.05,z+s,.7,.02,1.7,'#e9e6da')}
  for(let r=0;r<=RN;r++)for(let c=0;c<CN;c++){const z=r*40-hd,x=c*40-hw+20;for(let i=-2;i<=2;i++)g.box(x+i*5.6,.05,z,2.6,.02,.22,'#e9e6da');for(const s of[-14.6,14.6])for(let i=-2;i<=2;i++)g.box(x+s,.05,z+i*1.3,1.7,.02,.7,'#e9e6da')}
+ // MAP-R1: subtle continuous road-edge definition and pedestrian curb accents.
+ // Bounded to the existing road grid: no new plots, collision changes, or traffic routes.
+ const curb='#a9aca4',edge='#c9c5b8';
+ for(let r=0;r<RN;r++)for(let c=0;c<CN;c++){
+  const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
+  // Raised-look seams at each block perimeter, broken at the intersection corners.
+  for(const side of[-1,1]){
+   g.box(x+side*16.65,.065,z,.15,.045,28,curb);
+   g.box(x,.065,z+side*16.65,28,.045,.15,curb);
+  }
+  // Narrow reflective lane boundary lines stop before crosswalks.
+  for(const side of[-1,1]){
+   g.box(c*40-hw+side*2.75,.075,z,.13,.02,22,edge);
+   g.box(x,.075,r*40-hd+side*2.75,22,.02,.13,edge);
+  }
+ }
  // rails
  const L=railLen(w);for(let s=0;s<L;s+=1.9){const p=railAt(w,s),a=Math.atan2(p.dx,p.dz);g.at(p.x,0,p.z,a,g=>{g.box(0,-.05,0,3.6,.12,2.1,'#a99f8d').box(0,.07,0,2.8,.12,.5,'#6d5140');for(const q of[-.85,.85])g.box(q,.19,0,.16,.16,2.05,'#cfd6d8')})}
  g.box(w.A,-1,0,4.4,.9,34,'#c3beb2');for(const s of[-2.2,2.2]){for(let i=0;i<7;i++){g.box(w.A+s,0,-15+i*5,.35,4.2,.35,'#c0492f');if(i<6){const z=-15+i*5,u=i%2?1:-1;g.quad([w.A+s+.05,2.1-u*2.1,z],[w.A+s+.05,2.1-u*2.1+.4,z],[w.A+s+.05,2.1+u*2.1+.4,z+5],[w.A+s+.05,2.1+u*2.1,z+5],'#c0492f').quad([w.A+s-.05,2.1-u*2.1+.4,z],[w.A+s-.05,2.1-u*2.1,z],[w.A+s-.05,2.1+u*2.1,z+5],[w.A+s-.05,2.1+u*2.1+.4,z+5],'#c0492f')}}g.box(w.A+s,4,0,.4,.4,31,'#c0492f')}for(const z of[-9,0,9])g.box(w.A,-5,z,3,4.2,1.6,'#a7afae');

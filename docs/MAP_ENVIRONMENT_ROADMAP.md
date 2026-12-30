@@ -1,0 +1,28 @@
+# MAP-R1 — Environment Visual Overhaul
+
+## Production slice: street readability
+
+This slice adds a small amount of procedural geometry to the existing city-grid road network: subdued curb-edge seams and narrow reflective lane boundary guides. They complement existing intersection signals, crossings and centerline marks.
+
+**Deliberate limits:** The existing map terrain, business lot IDs, block dimensions, train rails, port geometry and road traffic routes remain unchanged. This change does not add purchasable plots, any persistence fields, new economy values, or Fleet slots.
+
+### Visual constraints
+
+- Keep markings clear at mobile camera zoom; no bloom or extra shadow casters for decorative lines.
+- Maintain consistency with the existing road and pavement palette, avoiding neon striping.
+- Avoid intersections and level-crossing conflict by drawing line guides only in short middle stretches.
+- Use the existing procedural `Geo` batching, without independent meshes or per-frame updates.
+- Verify on a dense map, at day and night, before claiming visual excellence.
+
+## Roadmap
+
+1. **MAP-R1a (this PR):** low-poly road/sidewalk surface polish and source regression tests.
+2. **MAP-R1b:** zone-dependent pavement material palettes, park and shore dressing, lighting comparisons; validate actual visual output.
+3. **MAP-R2:** lightweight AI pedestrian/traffic dressing with explicit low/medium/high population limits and no changes to company vehicle counts.
+4. **MAP-R3:** skyline tiers linked to existing City Evolution UI, with GPU LOD.
+5. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
+6. **MAP-R5:** evaluate new world islands only after performance and economy/map unlock design review.
+
+### Gates
+
+Run the full TypeScript build, automated tests, save parity and GitHub Pages deploy. Check iPhone Safari with the opt-in `?renderStats=1` overlay and compare dense-map performance before extending decorative density.
