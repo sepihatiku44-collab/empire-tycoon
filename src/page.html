@@ -190,6 +190,27 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
+/* R6D: infrastructure evolution actions reuse existing building screens. */
+.infrastructure-evolution{display:grid;gap:10px;padding:13px;margin:14px 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);min-width:0}
+.infra-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.infra-head h3{font-size:17px;font-weight:800;margin:0}
+.infra-head p{margin:3px 0 0;font-size:12px;color:var(--soft)}
+.infra-head strong{font-size:19px;color:var(--go)}
+.infra-meter{width:100%;height:11px;overflow:hidden;border-radius:99px;background:var(--line)}
+.infra-meter span{display:block;height:100%;border-radius:99px;background:var(--go)}
+.infrastructure-evolution>p{margin:0;font-size:13px;line-height:1.45}
+.infra-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.infra-stats span{display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--tint);border-radius:10px;padding:9px;font-size:12px}
+.infra-stats b{font-size:14px}
+.infrastructure-evolution h4{margin:3px 0 0;font-size:14px}
+.infra-actions{display:grid;gap:6px}
+.region-upgrade-link{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;min-height:44px;text-align:left;background:var(--tint);color:var(--ink);padding:9px 10px;border-radius:10px;font-size:12px}
+.region-upgrade-link b{font-size:12px;color:var(--go)}
+.region-upgrade-link:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.infra-footer{display:flex;flex-wrap:wrap;gap:8px}
+.infra-footer button{min-height:44px;flex:1 1 140px}
+.infrastructure-evolution .note{color:var(--soft);font-size:12px}
+@media(max-width:350px){.infra-stats{grid-template-columns:1fr}.infrastructure-evolution{padding:10px}}
 /* R6C: compact, scroll-friendly region management dashboard. */
 .region-dashboard{display:grid;gap:11px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper);min-width:0}
 .region-dashboard-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
