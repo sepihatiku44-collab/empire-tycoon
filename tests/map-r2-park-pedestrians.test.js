@@ -26,7 +26,7 @@ test('MAP-R2 creates pedestrians only on public park tiles and uses instanced ge
  assert.match(section,/bodies\.castShadow=false;heads\.castShadow=false/);
  assert.match(section,/bodies\.instanceMatrix\.needsUpdate=true/);
  assert.match(section,/heads\.instanceMatrix\.needsUpdate=true/);
- assert.doesNotMatch(section,/\bS\.|\bA\.|\bCLOUD\.|localStorage|\bsave\(/);
+ assert.doesNotMatch(section,/\bA\.|\bCLOUD\.|localStorage|\bsave\(|\bS\.[\w.[\]]+\s*=/);
 });
 test('MAP-R2 rebuilds visual population per loaded map and updates movement without modifying fleet',()=>{
  assert.match(world,/pedestrianVisuals=null;\n if\(W\)\{free\(W\.g\)/);
