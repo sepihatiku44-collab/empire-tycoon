@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "status": "design-only",
+  "liveRegionCount": 16,
+  "notes": "Candidate identifiers are reserved for planning only. No runtime registry, map unlock, price, or save migration is modified.",
+  "regions": [
+    {
+      "id": 17,
+      "name": "Highland Tech Valley",
+      "theme": "mountain-industrial",
+      "economyFocus": [
+        "hydropower",
+        "semiconductor research"
+      ],
+      "landmarks": [
+        "hydroelectric dam",
+        "mountain research campus"
+      ],
+      "proposedHQGate": 4,
+      "estimatedCostRange": [
+        5000000000,
+        15000000000
+      ],
+      "dependency": "Existing material and energy goods must be reviewed before adding production chains.",
+      "mapPreview": "Steep valley, terraces, hydroelectric reservoir, high-tech parks",
+      "phase": "candidate"
+    },
+    {
+      "id": 18,
+      "name": "Tropical Paradise Island",
+      "theme": "tourism-coastal",
+      "economyFocus": [
+        "hospitality",
+        "tourism"
+      ],
+      "landmarks": [
+        "beach resort",
+        "marina"
+      ],
+      "proposedHQGate": 3,
+      "estimatedCostRange": [
+        800000000,
+        4000000000
+      ],
+      "dependency": "Review tourism mechanics and avoid duplicating existing resort businesses before creating an economy bonus.",
+      "mapPreview": "Beach, lagoon, hills and island marina",
+      "phase": "candidate"
+    },
+    {
+      "id": 19,
+      "name": "Solar Desert Megapark",
+      "theme": "desert-renewables",
+      "economyFocus": [
+        "solar energy",
+        "storage"
+      ],
+      "landmarks": [
+        "solar array",
+        "battery complex"
+      ],
+      "proposedHQGate": 4,
+      "estimatedCostRange": [
+        6000000000,
+        18000000000
+      ],
+      "dependency": "Assess overlap with existing Oil Desert Bay and electricity chain; resource outputs undefined.",
+      "mapPreview": "Dunes, solar panels, heat haze, battery warehouses",
+      "phase": "candidate"
+    },
+    {
+      "id": 20,
+      "name": "Aerospace City",
+      "theme": "aerospace-futuristic",
+      "economyFocus": [
+        "research",
+        "advanced manufacturing"
+      ],
+      "landmarks": [
+        "runway",
+        "research campus"
+      ],
+      "proposedHQGate": 4,
+      "estimatedCostRange": [
+        12000000000,
+        40000000000
+      ],
+      "dependency": "Check existing Rocket HQ and Space programme progression; no new aerospace economy assumptions.",
+      "mapPreview": "Airfield, laboratories, logistics terminal",
+      "phase": "candidate"
+    }
+  ]
+}
