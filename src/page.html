@@ -190,7 +190,41 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
-@media(max-width:760px){body.globe #panel:not(.full){height:46%}}#nav .alarm{position:relative}#nav .alarm::after{content:'';position:absolute;top:6px;right:calc(50% - 22px);width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.25}}
+/* R6A world map panel: legible touch navigation and safe iPhone layout. */
+.region-picker{display:grid;gap:10px;margin:8px 0 14px;min-width:0}
+.region-picker-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.region-picker-head b{font-size:16px}
+.region-picker-head span{font-size:13px;color:var(--soft)}
+.region-mini{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.region-mini button{flex:0 0 35px;min-width:35px;height:35px;border:2px solid var(--line);border-radius:50%;background:var(--tint);color:var(--ink);font-size:12px;padding:0}
+.region-mini button.owned{background:var(--go);color:#fff;border-color:var(--go)}
+.region-mini button.charted{border-color:var(--pine)}
+.region-mini button.hidden-island{opacity:.65}
+.region-mini button.selected{outline:3px solid var(--gold);outline-offset:2px}
+.region-search-label{font-size:13px;font-weight:600;color:var(--soft)}
+#region-search{display:block;width:100%;min-width:0;height:44px;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;padding:0 12px;appearance:auto}
+#region-search:focus-visible,.region-mini button:focus-visible,.region-choices button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.region-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0;max-height:182px;overflow-y:auto;overscroll-behavior:contain}
+.region-choices button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;align-items:center;width:100%;min-width:0;min-height:54px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--tint);color:var(--ink);text-align:left}
+.region-choices button[aria-pressed=true]{border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go);background:#eefaf2}
+.region-choices button[hidden],.region-search-empty[hidden]{display:none!important}
+.region-num{grid-row:span 2;min-width:27px;font-weight:800;color:var(--soft);font-size:12px}
+.region-name{font-weight:700;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.region-status{font-size:11px;color:var(--soft)}
+.region-search-empty{font-size:13px;color:var(--soft)}
+.region-sheet-tools{display:flex;justify-content:flex-end;margin:0 0 10px}
+.region-sheet-tools button{min-height:40px}
+.region-picker .region-mini button{touch-action:pan-x}
+@media(prefers-reduced-motion:reduce){body.globe #panel{transition:none!important;animation:none!important}}
+@media(max-width:760px){
+ body.globe #panel.map-peek:not(.full){height:min(28dvh,260px);min-height:160px}
+ body.globe #panel.full{height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .region-choices{grid-template-columns:repeat(2,minmax(0,1fr));max-height:155px}
+ .region-mini button{flex-basis:38px;min-width:38px;height:38px}
+}
+@media(max-width:350px){.region-choices{grid-template-columns:1fr}}
+@media(max-height:520px) and (min-width:600px){body.globe #panel.map-peek:not(.full){height:auto;max-height:50dvh}}
+@media(max-width:760px){body.globe #panel:not(.full):not(.map-peek){height:46%}}#nav .alarm{position:relative}#nav .alarm::after{content:'';position:absolute;top:6px;right:calc(50% - 22px);width:11px;height:11px;border-radius:50%;background:#ff3b30;animation:blink 1s infinite}@keyframes blink{50%{opacity:.25}}
 
 /* Phase D: accessible, opt-in Cloud retry; no automatic refresh or writes. */
 #start .home-actions .home-retry{background:transparent;color:#e8c986;border:1px solid #d4af6270;min-height:44px;font-size:14px;font-weight:700}

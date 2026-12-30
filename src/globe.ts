@@ -146,6 +146,18 @@ function globeStep(dt: number) {
   // name plates keep one size on screen and hang just below their island
   const down = new THREE.Vector3(0, -1, 0).applyQuaternion(c.quaternion), px = 2 * tan / h, plate = (s: any, tall: number) => { const q = c.position.distanceTo(s.getWorldPosition(new THREE.Vector3)) * px * tall / (s.parent.scale.x || 1); s.scale.set(q * 2, q, 1); return q };
   for (const s of GL.tags.children) { const u = onGlobe(s.userData.m), v = u.dot(look), here = s.userData.m === GL.sel; s.material.opacity = Math.max(0, Math.min(1, (v - .35) * 6)) * (GL.fly ? 0 : 1); s.visible = v > .35; const q = plate(s, (wide ? 44 : 33) * (here ? 1.18 : 1)); s.renderOrder = here ? 6 : 5; s.position.copy(u).multiplyScalar(GR + .1).addScaledVector(down, 1.35 + q * .5) }
+  // R6A: keep the selected island visible, then hide overlapping labels.
+  // O(n²) at most 16 small sprites, without creating DOM or GPU resources each frame.
+  const occupied:{x:number;y:number}[]=[];
+  const topLimit=wide?86:100,bottomLimit=wide?h-55:Math.min(h-80,box.offsetTop||h-80);
+  const labels=GL.tags.children.slice().sort((a:any,b:any)=>Number(b.userData.m===GL.sel)-Number(a.userData.m===GL.sel));
+  for(const s of labels){
+   if(!s.visible)continue;
+   const p=s.position.clone().project(c),x=(p.x+1)*w*.5,y=(1-p.y)*h*.5;
+   const selected=s.userData.m===GL.sel;
+   if(!selected&&(x<64||x>w-64||y<topLimit||y>bottomLimit||occupied.some(q=>Math.abs(q.x-x)<(wide?150:125)&&Math.abs(q.y-y)<(wide?54:47)))){s.visible=false;continue}
+   occupied.push({x,y});
+  }
   if (GL.pirate) { const s = GL.pirate.children[GL.pirate.children.length - 1]; plate(s, wide ? 40 : 32) }
   GL.ring.position.copy(onGlobe(GL.sel)).multiplyScalar(GR + .05); GL.ring.lookAt(onGlobe(GL.sel).multiplyScalar(40)); GL.ring.scale.setScalar(1 + Math.sin(t * 3) * .03);
   birdsStep(t, dt);
@@ -156,6 +168,7 @@ function globeRender() { const w = U.wind.value, x = w.x, y = w.y, z = w.z; w.se
 function globeSwitch() {
   const want = playing && !!ui && ui.v === 'map' || !!GL.fly; if (want === GL.on) return;
   GL.on = want; GL.follow = ''; document.body.classList.toggle('globe', want); $('pops').hidden = want;
+  if (!want) $('panel').classList.remove('map-peek');
   if (want) { if (!GL.sc) globeBuild(); GL.sel = ui && ui.a ? +ui.a : S.map; const u = onGlobe(GL.sel); GL.yaw = GL.tyaw = Math.atan2(u.x, u.z) - 1.3; GL.pit = .5; GL.d = 1.5; GL.td = innerWidth > 760 ? .92 : .8; aimAt(u); if (S.sea.raid) { const v = voyages().find(q => q.raid); if (v) aimAt(onGlobe(v.a).lerp(onGlobe(v.b), v.k).normalize()) } }
 }
 /* fingers and mouse on the globe */
@@ -174,7 +187,37 @@ function unknownPage(m: number) {
   return { t: 'Unknown island', s: 'Not explored', h: `${raidCard()}${islandChips(m)}<p>Sailors tell of land under the fog here. Send an expedition to find out what lies in its ground.</p>${here ? `<div class="box good"><div class="top"><h3>Expedition at sea</h3><b>${live('trip')}</b></div><p>It sails on while you are away.</p></div>` : e ? '<p class="note">Your expedition ship is busy at another island.</p>' : `<div class="st"><div>Voyage<b>${dur(exploreTime(m) / 1000)}</b></div><div>Cost<b class="num">${fmt(exploreCost(m))}</b></div></div>`}`,
     f: here ? '<button class="b off" data-a="say|The expedition is on its way">On the way</button>' : e ? '<button class="b off" data-a="say|One expedition at a time">Ship is busy</button>' : !CLOCK.ready ? '<button class="b off" data-a="say|Connect to the internet to explore">Needs the server time</button>' : btn('explore|' + m, 'Send expedition', exploreCost(m)) };
 }
-const islandChips = (m: number) => `<div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${known(+i) ? (S.maps.includes(+i) ? '' : '🔒 ') + MAPS[i].n : '❔ Unknown'}</button>`).join('')}</div>`;
+/* R6A: a searchable, accessible region rail. Read-only; preserve fog and unlock rules. */
+const islandChips = (m: number) => {
+ const ids=Object.keys(MAPS).map(Number).sort((a,b)=>a-b);
+ const owned=ids.filter(id=>S.maps.includes(id)).length;
+ const buttons=ids.map(id=>{
+  const seen=known(id),name=seen?MAPS[id].n:'Unknown island',state=S.maps.includes(id)?'Open':seen?'Locked':'Unexplored';
+  return `<button type="button" data-a="isle|${id}" data-region-name="${esc(name.toLowerCase())}" aria-pressed="${id===m}" aria-label="Region ${id}: ${esc(name)}, ${state}"><span class="region-num">${String(id).padStart(2,'0')}</span><span class="region-name">${esc(name)}</span><span class="region-status">${state}</span></button>`;
+ }).join('');
+ const dots=ids.map(id=>`<button type="button" data-a="isle|${id}" class="${id===m?'selected ':''}${S.maps.includes(id)?'owned':known(id)?'charted':'hidden-island'}" aria-label="Select region ${id}: ${known(id)?esc(MAPS[id].n):'Unexplored'}" aria-current="${id===m?'location':'false'}"><span>${id}</span></button>`).join('');
+ return `<section class="region-picker" aria-label="Explore world regions">
+ <div class="region-picker-head"><b>World regions</b><span>${owned} of ${ids.length} opened</span></div>
+ <div class="region-mini" role="group" aria-label="Region navigation">${dots}</div>
+ <label class="region-search-label" for="region-search">Find an explored region</label>
+ <input id="region-search" type="search" placeholder="Search region name" autocomplete="off" aria-controls="region-choices">
+ <div id="region-choices" class="region-choices" role="group" aria-label="Available regions">${buttons}</div>
+ <p class="region-search-empty" hidden>No matching regions. Undiscovered names remain hidden.</p>
+ </section>`;
+};
+/* Filter only the currently rendered picker; never inspect or disclose hidden region names. */
+document.addEventListener('input',e=>{
+ const field=e.target as HTMLInputElement;
+ if(field.id!=='region-search')return;
+ const picker=field.closest('.region-picker');if(!picker)return;
+ const q=field.value.trim().toLocaleLowerCase();
+ let visible=0;
+ picker.querySelectorAll<HTMLElement>('#region-choices [data-region-name]').forEach(button=>{
+  const match=(button.dataset.regionName||'').includes(q);
+  button.hidden=!match;if(match)visible++;
+ });
+ const empty=picker.querySelector<HTMLElement>('.region-search-empty');if(empty)empty.hidden=visible>0;
+});
 (LIVE as any).raid = () => S.sea.raid ? clock(S.sea.raid.end - S.t) : '0:00';
 const districtList = () => `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>` }).join('');
 function raidCard() {
@@ -222,6 +265,7 @@ function regionPreview(m:number){
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
   return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
+    <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
     ${regionPreview(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
@@ -231,6 +275,7 @@ function regionPreview(m:number){
 };
 const baseSail = ACT.sail;
 Object.assign(ACT, {
+  mapview: (mode:string) => {if(ui?.v!=='map')return;const p=$('panel');if(mode==='peek'){p.classList.remove('full');p.classList.toggle('map-peek');frameInset()}},
   isle: m => { sfx.tap(); m = +m; GL.sel = m; aimAt(onGlobe(m)); if (ui && ui.v === 'map') { ui.a = m; render(false) } },
   sail: m => { if (!GL.on || calm) return baseSail(m); sfx.tap(); GL.fly = { m: +m, t: 0 }; ui.a = +m },
   explore: m => { const c = exploreCost(+m); spend(explore(+m), c, () => { sfx.big(); toast('The expedition has set sail', 'good') }) },
