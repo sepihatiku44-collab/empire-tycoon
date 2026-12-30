@@ -268,11 +268,37 @@ function addSkylineCrown(g:Geo,level:number,kind:string,sz:number,finished:boole
   g.box(side*width,top,.0,.35,2.6,.35,'#9fb6bd');
  }
 }
+/* MAP-R3b: restrained facade lighting and architectural fins for finished Level 5
+   towers and mall. This extends the existing Geo batch; no new Mesh or save fields. */
+const advancedFacadeSpec=(kind:string)=>{
+ const specs:Record<string,{front:number;low:number;height:number;left:number;right:number;accent:string}>={
+  off1:{front:2.66,low:3.2,height:8.8,left:-2.9,right:2.9,accent:'#8fb5bd'},
+  off2:{front:4.58,low:3.6,height:23.0,left:-3.6,right:3.6,accent:'#91b6c3'},
+  off3:{front:9.12,low:.65,height:3.6,left:-7.5,right:7.5,accent:'#b1ced6'},
+  mall:{front:-1.42,low:.6,height:7.2,left:-12.9,right:12.9,accent:'#e0c89e'}
+ };
+ return specs[kind]||null;
+};
+function addAdvancedFacade(g:Geo,kind:string,level:number,finished:boolean,mobile:boolean){
+ if(!finished||level<5||g.sea)return;
+ const spec=advancedFacadeSpec(kind);
+ if(!spec)return;
+ // The face coordinates match existing authored geometry; each side stays in its lot.
+ for(const x of[spec.left,spec.right]){
+  g.box(x,spec.low,spec.front,.18,spec.height,.18,spec.accent);
+  g.box(x,spec.low+spec.height-.48,spec.front+.13,.12,.4,.09,'#ffefca',{m:'light'});
+ }
+ // Additional vertical detail is desktop-only; mobile retains the two main fins.
+ if(!mobile&&kind!=='off3'){
+  for(const x of[spec.left*.55,spec.right*.55])
+   g.box(x,spec.low+1.2,spec.front,.12,Math.max(.6,spec.height-2.2),.13,'#7d969e');
+ }
+}
 const topOf=o=>new THREE.Box3().setFromObject(o).max.y;
 function buildPlot(id:string,pop?:boolean){const e=W.plots[id];if(!e)return;if(e.o)free(e.o);(e as any).load=(e as any).vents=null;delete e.pop;const p=e.p,b=S.b[id],o=e.o=new THREE.Group,sz=p.size===2?31:15;o.position.set(p.x,.25,p.z);e.arrow=null;W.g.add(o);const seed=p.no+p.d.charCodeAt(0);
  if(p.zone==='H'){const g=new Geo;HQ[S.hq](g);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);const s=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),new THREE.MeshBasicMaterial({map:nameTex(),toneMapped:false}));s.position.set(0,1.9,15.2);const bk=new Geo;bk.box(0,0,14.95,9.6,3.4,.4,'#16343c');o.add(s,bk.mesh());hqDeco(o);
   if(S.hq===4){for(let i=0;i<3;i++){const car=makeCar(['#e8edf0','#e2542c','#2f86d6'][i]),h=car.o,way=i===1?-1:1,r=19+i*2.5;o.add(h);W.anim.push(t=>{if(!h.parent)return;const a=way*t*(.36-i*.04)+i*2.1;h.position.set(Math.cos(a)*r,12+i*13+Math.sin(t*1.4+i)*.5,Math.sin(a)*r);h.rotation.order='YXZ';h.rotation.set(.04,Math.atan2(-Math.sin(a)*way,Math.cos(a)*way),way*.17);car.spin(t)})}}}
- else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);if(!g.sea)levelTrim(g,b.l,sz,b.p);addSkylineCrown(g,b.l,b.k,sz,!b.done&&!b.fresh,mobileWebGL())}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;(e as any).vents=g.vents.map(v=>[v[0]+p.x,v[1]+.25,v[2]+p.z]);if(b.done)(e as any).load=craneLoad(o,sz);const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
+ else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);if(!g.sea)levelTrim(g,b.l,sz,b.p);addSkylineCrown(g,b.l,b.k,sz,!b.done&&!b.fresh,mobileWebGL());addAdvancedFacade(g,b.k,b.l,!b.done&&!b.fresh,mobileWebGL())}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;(e as any).vents=g.vents.map(v=>[v[0]+p.x,v[1]+.25,v[2]+p.z]);if(b.done)(e as any).load=craneLoad(o,sz);const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
  else if(S.rv[id]){const r=S.rv[id],g=new Geo,c=BRAND[r.r];B[r.k](g,r.l,seed);lotDetails(g,KINDS[r.k].cat,sz,seed);contactShade(o,g);for(const q of[-1,1])g.box(q*sz/2,0,0,.55,.35,sz,c).box(0,0,q*sz/2,sz,.35,.55,c);P.flag(g,-sz/2+1,sz/2-1,6,c);const m=g.mesh();o.add(m);e.top=topOf(m);if(pop)e.pop=0;const s=sprite('rv'+r.r,[r.r],c,'#fff',2.6);s.position.y=e.top+2.4;o.add(s)}
  else if(p.zone==='W'){const g=new Geo;for(const a of[-1,1])for(const b of[-1,1])g.cyl(a*12,-2.4,b*12,1.1,.8,1.6,'#c8452f',{n:12}).cyl(a*12,-.8,b*12,.12,.1,2.4,'#59666c',{n:6}).ball(a*12,1.9,b*12,.28,'#ffd76a',{n:8});g.box(0,-2.2,0,4,.8,4,'#8b979a');const s=sprite('saleW',['OIL FIELD'],'#1c5a7a','#fff',3.4);s.position.y=4.6;o.add(s,g.mesh(false));e.top=5}
  else{const g=new Geo,lk=!plotOpen(p),c=p.zone==='C'?'#d9b98a':p.zone==='O'?'#8fa3a8':'#a9a89c';g.box(0,0,0,sz-.6,.1,sz-.6,'#f7f3e8').box(0,.02,0,sz-1.6,.12,sz-1.6,c);if(!lk){g.cyl(-1.2,0,0,.13,.13,3,'#8a5a3a',{n:5}).cyl(1.2,0,0,.13,.13,3,'#8a5a3a',{n:5});if(p.size===2){const s=sprite('sale'+p.zone,['BUILD'],p.zone==='C'?'#e2542c':p.zone==='I'?'#b3771a':'#1c6e8c','#fff',2.5);s.position.y=4.4;o.add(s)}}for(let i=0;i<4;i++)g.box((i<2?-1:1)*(sz/2-.7),0,(i%2?-1:1)*(sz/2-.7),.35,1,.35,'#fff');o.add(g.mesh(false));e.top=4}
