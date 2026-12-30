@@ -19,9 +19,10 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 1. **MAP-R1a (this PR):** low-poly road/sidewalk surface polish and source regression tests.
 2. **MAP-R1b (this PR):** original low-poly public park paths, seating and planters within existing park blocks; retain existing shoreline rocks, palms and port clearance. No extra animation or separate mesh per prop. Zone-dependent material palettes and shoreline refinement remain future work; visual output and iPhone performance are not yet validated.
 3. **MAP-R2a (this PR):** animated instanced visual park visitors (8 mobile / 24 desktop maximum), using paths confined to public parks. These NPCs are decorative, not navigational AI; no company vehicle, economy, or save changes. Street pedestrians, smarter interactions and traffic decoration are future sub-phases requiring proper pathing and physical-device QA.
-4. **MAP-R3:** skyline tiers linked to existing City Evolution UI, with GPU LOD.
-5. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
-6. **MAP-R5:** evaluate new world islands only after performance and economy/map unlock design review.
+4. **MAP-R2b (this PR):** extend the two existing NPC instanced meshes with visual foot traffic along the inner sidewalk edges of commercial `s`/`L` blocks, sharing the existing global 8-mobile / 24-desktop NPC budget. Sidewalk paths oscillate within each block and do not enter vehicle lanes or intersections. No new pedestrian collision, traffic AI or saved state.
+5. **MAP-R3:** skyline tiers linked to existing City Evolution UI, with GPU LOD.
+6. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
+7. **MAP-R5:** evaluate new world islands only after performance and economy/map unlock design review.
 
 ### Gates
 
