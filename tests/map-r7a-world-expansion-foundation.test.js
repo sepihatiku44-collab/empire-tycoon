@@ -41,7 +41,7 @@ test('R7A is a separate visual-only registry; no new live map IDs or economics',
  assert.doesNotMatch(where,/\b(?:17|18|19|20|21|22|23|24|25):\s*\[/);
  assert.doesNotMatch(source,/S\.maps|S\.cash|S\.b|S\.stock|save\(|buyGoods|sendGoods|WALLET|CLOUD|MAPS\s*\[/);
  assert.match(source,/Region 18/i);
- assert.match(build,/build\/world_expansion\.js build\/globe\.js/);
+ assert.ok(build.indexOf('build/world_expansion.js')>=0&&build.indexOf('build/world_expansion.js')<build.indexOf('build/globe.js'),'world expansion metadata loads before globe');
 });
 test('R7A survey controls never change active map, ownable plots or save payload',()=>{
  const start=globe.indexOf('/* R7A survey'),end=globe.indexOf('const NOISE3',start);
