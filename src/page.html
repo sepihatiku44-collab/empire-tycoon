@@ -339,18 +339,71 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start .home-footnote{text-align:center;color:#9ba9bd;font-size:10px;letter-spacing:.1em;margin:0}
 @media(max-height:520px){#start{display:block;overflow-y:auto;padding:12px}#start .home-shell{min-height:0;gap:8px}#start .home-skyline{height:90px}#start h2{font-size:28px}#start form.home-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){#start *{animation:none!important;transition:none!important}}
+/* HOME-PREMIUM: new visual shell, preserving original Cloud Save/login IDs and events. */
+#start{background:radial-gradient(ellipse 90% 35% at 50% 3%,#153451 0%,transparent 100%),linear-gradient(180deg,#061426 0%,#09192d 55%,#061221 100%);padding:max(15px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom));color:#fbf9f0}
+#start .home-shell{width:min(500px,100%);gap:clamp(11px,2.1vh,19px);min-height:100%;justify-content:center}
+#start .home-header{display:grid;justify-items:center;gap:5px;position:relative;text-align:center;padding-top:2px}
+#start .home-brand-icon{height:33px;font:900 33px/1 Georgia,serif;color:#f5cc76;letter-spacing:-9px;padding-right:10px;text-shadow:0 0 15px #d6a752a0}
+#start .home-brand-row{display:flex;align-items:center;justify-content:center;gap:9px;width:100%}
+#start .home-eyebrow{letter-spacing:.23em;color:#e5be70;font-size:clamp(9px,2.45vw,11px);white-space:nowrap}
+#start .home-mark{font-size:13px;line-height:1;border:1px solid #deaf6680;border-radius:8px;padding:6px 8px;position:absolute;right:2px;top:0}
+#start h2{margin:1px 0 0;white-space:nowrap;font:700 clamp(29px,8.1vw,52px)/1.04 Georgia,'Times New Roman',serif;letter-spacing:-.04em;color:#f4f0e8;text-shadow:0 2px 13px #0008}
+#start h2 em{color:#efc675;text-shadow:0 0 14px #ad824c55}
+#start .home-header p{font:italic clamp(12px,3.2vw,16px)/1.35 Georgia,serif;letter-spacing:.01em;color:#e2e6ed;margin:0}
+#start .home-skyline{height:clamp(175px,27vh,310px);border-radius:18px;box-shadow:0 10px 24px #0005,0 0 0 1px #e2ba7230;background:#0e263d;isolation:isolate}
+#start .home-skyline img{width:100%;height:100%;object-fit:cover;display:block;object-position:center}
+#start .home-company{padding:clamp(12px,3vw,20px);border:1px solid #edd18a80;border-radius:22px;background:linear-gradient(135deg,#1c3652eb,#0d1e35f5 75%);box-shadow:inset 0 1px 0 #f9e1a83b,0 10px 30px #0008;position:relative;overflow:hidden}
+#start .home-company::after{content:'';position:absolute;inset:auto -15px 0; height:42%;background:repeating-linear-gradient(105deg,transparent 0 22px,#d5aa5830 23px,transparent 24px 38px);opacity:.25;pointer-events:none}
+#start .home-company-heading{display:flex;align-items:center;gap:11px;position:relative;z-index:1;flex-wrap:wrap}
+#start .home-company-emblem{height:57px;width:57px;flex:0 0 57px;border-radius:16px;border:1px solid #e6b96f;background:linear-gradient(145deg,#183251,#07172a);display:grid;place-items:center;font-size:38px;color:#edc16c;text-shadow:0 0 9px #ffe2a1;box-shadow:0 0 12px #edb66766}
+#start .home-company-identity{flex:1 1 95px;min-width:0}
+#start .home-company-label{letter-spacing:.16em;font-size:10px;font-weight:800;color:#e6c17d}
+#start #home-name{font:700 clamp(23px,5.4vw,33px)/1.1 Georgia,serif;margin:8px 0 0;overflow-wrap:anywhere}
+#start #home-sync{flex:0 0 auto;font-size:10px;letter-spacing:.03em;font-weight:800;border-radius:999px;padding:8px 9px;box-shadow:0 0 8px #e6b96f2c}
+#start #home-sync[data-state="synced"]{color:#a3f3cf;border-color:#90d9af;background:#143b3b}
+#start #home-sync[data-state="error"]{color:#ffb7b0;border-color:#ba665f;background:#4d222733}
+#start .home-stats{margin-top:15px;position:relative;z-index:1;background:#0c2039a0;border-radius:13px;border:1px solid #e9c27d35;padding:9px 0;gap:0}
+#start .home-stats>div{border-left:1px solid #d5ad6f55;text-align:center;padding:2px 5px;min-width:0}
+#start .home-stats>div:first-child{border-left:0}
+#start .home-stat-icon{display:block;font-size:17px;color:#f1c875;line-height:1.2;height:22px}
+#start .home-stats small{font-size:10px;color:#ced8e5;letter-spacing:.06em}
+#start .home-stats strong{font:700 clamp(18px,4.8vw,28px)/1.3 Georgia,serif;color:#fff;margin:4px 0}
+#start form.home-actions{background:transparent;border:0;border-radius:0;padding:0;gap:11px}
+#start .home-cloud-notice{display:flex;align-items:center;gap:12px;padding:13px 16px;background:linear-gradient(120deg,#182e49,#0f2038);border:1px solid #e7c37c55;border-radius:17px}
+#start .home-cloud-icon{width:41px;flex:0 0 41px;text-align:center;font-size:31px;color:#eac47a;line-height:1}
+#start #sm{font-size:12px;color:#dbe5ef;line-height:1.5}
+#start .home-actions .b{min-height:clamp(55px,8vh,72px);font-size:clamp(15px,4.5vw,20px);font-weight:900;letter-spacing:.035em;color:#17202a;border-radius:16px;border:2px solid #f3d28e;background:linear-gradient(180deg,#ffdfa0 0%,#d4a44f 57%,#efc571 100%);box-shadow:inset 0 2px 2px #fff3c4b3,inset 0 -2px 1px #8f6329aa,0 0 0 3px #c9993330,0 7px 23px #c28e3066;text-transform:uppercase}
+#start .home-actions .b:focus-visible{outline:3px solid #fff4d5;outline-offset:4px}
+#start .home-actions .b[hidden]{display:none!important}
+#start .home-actions input{min-height:44px}
+#start .home-footnote{color:#c3cdd8;font-size:10px;letter-spacing:.1em}
+@media(max-width:365px){#start .home-brand-row{justify-content:flex-start}#start .home-company-emblem{width:44px;height:44px;flex-basis:44px;font-size:28px}#start #home-sync{font-size:9px;padding:6px}#start .home-shell{gap:10px}#start .home-skyline{height:175px}}
+@media(max-height:650px){#start .home-shell{justify-content:flex-start}#start .home-skyline{height:155px}#start .home-header{gap:3px}#start .home-brand-icon{height:25px;font-size:25px}#start .home-company{padding:10px}#start .home-stats{margin-top:8px}#start .home-cloud-notice{padding:10px}}
+@media(min-width:700px){#start .home-shell{max-width:570px}#start .home-skyline{height:275px}}
 </style>
 <div id="start" role="region" aria-label="Empire Tycoon home screen">
  <div class="home-shell">
-  <header class="home-header"><div><span class="home-eyebrow">GLOBAL BUSINESS SIMULATOR</span><h2>EMPIRE <em>TYCOON</em></h2><p>Build your legacy. Rule the markets.</p></div><span class="home-mark" aria-hidden="true">◆</span></header>
-  <div class="home-skyline" aria-hidden="true"><span class="tower t1"></span><span class="tower t2"></span><span class="tower t3"></span><span class="tower t4"></span><span class="tower t5"></span><span class="tower t6"></span><span class="home-sun"></span></div>
+  <header class="home-header">
+   <div class="home-brand-icon" aria-hidden="true"><span>▂▅▇▅▂</span></div>
+   <div class="home-brand-row"><span class="home-eyebrow">GLOBAL BUSINESS SIMULATOR</span><span class="home-mark" aria-hidden="true">◆</span></div>
+   <h2>EMPIRE <em>TYCOON</em></h2>
+   <p>Build your legacy. Rule the markets.</p>
+  </header>
+  <div class="home-skyline" aria-hidden="true"><img src="assets/premium-home-skyline.svg" alt="" width="1080" height="680" decoding="async"></div>
   <section class="home-company" aria-label="Cloud company overview">
-   <div class="home-company-top"><span>YOUR COMPANY</span><span id="home-sync" role="status" aria-live="polite">CONNECTING</span></div>
-   <h3 id="home-name">Awaiting verified Cloud Save</h3>
-   <div class="home-stats"><div><small>LEVEL</small><strong id="home-level">—</strong></div><div><small>NET WORTH</small><strong id="home-worth">—</strong></div><div><small>BUILDERS</small><strong id="home-builders">—</strong></div></div>
+   <div class="home-company-heading">
+    <div class="home-company-emblem" aria-hidden="true">▥</div>
+    <div class="home-company-identity"><div class="home-company-label">YOUR COMPANY</div><h3 id="home-name">Awaiting verified Cloud Save</h3></div>
+    <span id="home-sync" role="status" aria-live="polite">CONNECTING</span>
+   </div>
+   <div class="home-stats">
+    <div><span class="home-stat-icon" aria-hidden="true">▂▅▇</span><small>LEVEL</small><strong id="home-level">—</strong></div>
+    <div><span class="home-stat-icon" aria-hidden="true">◉</span><small>NET WORTH</small><strong id="home-worth">—</strong></div>
+    <div><span class="home-stat-icon" aria-hidden="true">♟</span><small>BUILDERS</small><strong id="home-builders">—</strong></div>
+   </div>
   </section>
-  <form id="sf" class="home-actions"><p id="sm" role="status" aria-live="polite">Connecting to Supabase Cloud…</p><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Continue Empire</button><button type="button" id="home-retry" class="home-retry" hidden aria-label="Retry loading your Cloud company">Retry Cloud Connection</button></form>
-  <p class="home-footnote">SUPABASE CLOUD SAVE · MOBILE OPTIMIZED</p>
+  <form id="sf" class="home-actions"><div class="home-cloud-notice"><span class="home-cloud-icon" aria-hidden="true">☁</span><p id="sm" role="status" aria-live="polite">Connecting to Supabase Cloud…</p></div><label class="f" id="sl" for="sn" hidden>Company name<input type="text" id="sn" maxlength="24" autocomplete="off" value="My Company"></label><button class="b" id="sb" hidden>Continue Empire</button><button type="button" id="home-retry" class="home-retry" hidden aria-label="Retry loading your Cloud company">Retry Cloud Connection</button></form>
+  <p class="home-footnote">✧ &nbsp; SUPABASE CLOUD SAVE · MOBILE OPTIMIZED &nbsp; ✧</p>
  </div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
