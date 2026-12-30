@@ -20,3 +20,6 @@
 - No changes to trade formulas, route timing, shipment settlement, prices, wallets, Cloud Save or save schema.
 - Physical iPhone Safari UI/GPU QA and authenticated Cloud Save staging verification remain separate blockers; Region #18 remains locked.
 - **Do not merge or deploy** before user sign-off.
+
+## CI staging
+The existing PR test workflow targets `main` only. This Draft PR temporarily targets `main` for stacked integration testing, then must return to `feature/r6d-infrastructure-evolution`. It must never be merged or deployed without authorization.
