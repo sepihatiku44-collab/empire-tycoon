@@ -14,9 +14,15 @@ const HAZE=new THREE.Color('#b9d6e8'),DUSK=new THREE.Color('#eea57d'),NIGHTC=new
 const sky=new THREE.Color;
 
 const mobileWebGL=()=>typeof navigator!=='undefined'&&((navigator.maxTouchPoints||0)>0||/iPhone|iPad|iPod|Android/i.test(navigator.userAgent||''))&&Math.min(innerWidth,innerHeight)<=1024;
+/* Rendering v1: bounded GPU workload and gentle filmic exposure across day/night.
+   Keep quality choices separate from gameplay and Cloud Save state. */
+const renderPixelBudget=(width:number,height:number,mobile:boolean)=>
+ Math.sqrt((mobile?1600000:5200000)/Math.max(1,width*height));
+const renderExposureTarget=(nightLevel:number,stormLevel:number)=>
+ Math.max(.82,Math.min(1.12,.94+.13*nightLevel-.045*stormLevel));
 let webglContextLost=false;
 function initWorld(canvas){
- R=new THREE.WebGLRenderer({canvas,antialias:!mobileWebGL(),powerPreference:mobileWebGL()?'default':'high-performance'});R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+ R=new THREE.WebGLRenderer({canvas,antialias:!mobileWebGL(),powerPreference:mobileWebGL()?'default':'high-performance'});R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.94;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
  scene=new THREE.Scene;scene.fog=new THREE.Fog(sky,330,900);scene.environment=makeEnv(R);envLevels(1);
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();webglContextLost=true;console.warn('WebGL graphics context lost; waiting for recovery')});
  canvas.addEventListener('webglcontextrestored',()=>setTimeout(()=>{
@@ -51,7 +57,7 @@ function initWorld(canvas){
 function applyQuality(){const mobile=mobileWebGL(),hi=HI()&&!mobile;U.rooms.value=S.set.saver||mobile||autoQ()&&QL>1?0:1;textureDetail(hi);
  // iOS Safari/WebKit can terminate the entire tab on GPU memory pressure.
  // Limit canvas pixel count and shadow atlas instead of relying on manual saver mode.
- R.setPixelRatio(Math.min(devicePixelRatio||1,mobile?(S.set.saver?1:1.25):S.set.saver?1:hi?2:1.5,autoQ()?QCAP[QL]:9));
+ R.setPixelRatio(Math.min(devicePixelRatio||1,mobile?(S.set.saver?1:1.25):S.set.saver?1:hi?2:1.5,autoQ()?QCAP[QL]:9,renderPixelBudget(innerWidth,innerHeight,mobile)));
  const n=mobile?1024:autoQ()&&QL>1?1024:hi?4096:2048,sh=sun.shadow;if(sh.mapSize.x!==n){sh.mapSize.set(n,n);if(sh.map){sh.map.dispose();sh.map=null}}R.shadowMap.needsUpdate=true;resize()}
 function resize(){const w=innerWidth,h=innerHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 
@@ -207,7 +213,7 @@ function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t
  const ph=(S.t%300)/300;let n=S.set.sky==='day'?0:S.set.sky==='night'?1:S.set.sky==='sunset'?.4:ph<.55?0:ph<.65?(ph-.55)*10:ph<.9?1:1-(ph-.9)*10;night+=(n-night)*Math.min(1,dt*2);const dusk=4*night*(1-night);
  sky.copy(HAZE).lerp(NIGHTC,night).lerp(DUSK,dusk*.55);if(launchT>13&&!homing())sky.lerp(_c.set('#04070f'),Math.min(1,(launchT-13)/7));scene.background=sky;scene.fog.color.copy(sky);waterU.night.value=night;
  sun.intensity=2.9-2.25*night;sun.color.set('#ffe6bd').lerp(_c.set('#8fb0ff'),night).lerp(_c.set('#ff9a5c'),dusk*.6);hemi.intensity=1.6-.85*night;hemi.color.set('#d4e8ff').lerp(_c.set('#6d8ad8'),night);
- storm+=((evOn('storm')||galeOn()?1:0)-storm)*Math.min(1,dt*1.5);if(storm>.01){sky.lerp(_c.set('#6b8290').multiplyScalar(1-.6*night),storm*.8);scene.fog.color.copy(sky);sun.intensity*=1-.62*storm;hemi.intensity*=1-.22*storm;waterU.night.value=Math.max(night,storm*.42)}envLevels((1-.82*night)*(1-.45*storm));rain.visible=storm>.03;if(rain.visible){rain.position.set(C.x,-(t*85%90),C.z);rain.material.opacity=storm*.6}
+ storm+=((evOn('storm')||galeOn()?1:0)-storm)*Math.min(1,dt*1.5);if(storm>.01){sky.lerp(_c.set('#6b8290').multiplyScalar(1-.6*night),storm*.8);scene.fog.color.copy(sky);sun.intensity*=1-.62*storm;hemi.intensity*=1-.22*storm;waterU.night.value=Math.max(night,storm*.42)}R.toneMappingExposure+=(renderExposureTarget(night,storm)-R.toneMappingExposure)*Math.min(1,dt*1.5);envLevels((1-.82*night)*(1-.45*storm));rain.visible=storm>.03;if(rain.visible){rain.position.set(C.x,-(t*85%90),C.z);rain.material.opacity=storm*.6}
  MAT.glass.emissiveIntensity=Math.max(night*1.05,storm*.45);MAT.light.emissiveIntensity=.45+night*1.5+(.12*Math.sin(t*4));curtainM.opacity=.42+.1*night;W.pool.visible=night>.05;W.pool.material.opacity=night*.5}
 
 /* camera */
