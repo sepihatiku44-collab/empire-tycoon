@@ -19,3 +19,6 @@
 - No economy balancing, additional unlocks, building models, saved fields, gem wallet or cloud contract changes.
 - Staging two-device Cloud Save, real Diamonds ledger and physical iPhone Safari QA are still necessary before enabling a separate active building evolution transaction.
 - Do not merge or deploy without user approval.
+
+## CI staging
+To run the existing workflow limited to pull requests against `main`, this Draft PR temporarily targets `main`. Restore the stacked base to `feature/r6c-region-management` immediately after CI. Do not merge or deploy.
