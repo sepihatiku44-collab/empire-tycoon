@@ -247,11 +247,32 @@ function loadMap(id){
  buildUnits();camLimits();R.shadowMap.needsUpdate=true}
 
 /* buildings and plots */
+/* MAP-R3a: upgraded office / mall roofline markers.
+   Geometry is batched into each existing building mesh, not another draw call.
+   This is a visual tier, NOT a new economy upgrade or saved building type. */
+const skylineCrownTier=(level:number,kind:string,finished:boolean)=>
+ finished&&(kind==='mall'||KINDS[kind]?.cat==='Office')&&level>=4?(level>=5?2:1):0;
+const skylineRoofHeight=(g:Geo)=>{
+ let highest=0;
+ for(const material of Object.values(g.b)){const points=material[0];for(let i=1;i<points.length;i+=3)highest=Math.max(highest,points[i]);}
+ return highest;
+};
+function addSkylineCrown(g:Geo,level:number,kind:string,sz:number,finished:boolean,mobile:boolean){
+ const tier=skylineCrownTier(level,kind,finished);
+ if(!tier||g.sea)return;
+ const top=skylineRoofHeight(g),width=Math.min(3.5,sz*.22);
+ // Low-poly metallic crown works under existing lighting and day/night cycles.
+ g.box(0,top,.0,Math.min(6,sz*.38),.22,.65,'#879da3');
+ g.box(0,top+.22,0,.65,tier===2?4.2:2.2,.65,'#b2c0c3');
+ if(tier===2&&!mobile)for(const side of[-1,1]){
+  g.box(side*width,top,.0,.35,2.6,.35,'#9fb6bd');
+ }
+}
 const topOf=o=>new THREE.Box3().setFromObject(o).max.y;
 function buildPlot(id:string,pop?:boolean){const e=W.plots[id];if(!e)return;if(e.o)free(e.o);(e as any).load=(e as any).vents=null;delete e.pop;const p=e.p,b=S.b[id],o=e.o=new THREE.Group,sz=p.size===2?31:15;o.position.set(p.x,.25,p.z);e.arrow=null;W.g.add(o);const seed=p.no+p.d.charCodeAt(0);
  if(p.zone==='H'){const g=new Geo;HQ[S.hq](g);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);const s=new THREE.Mesh(new THREE.PlaneGeometry(9,2.6),new THREE.MeshBasicMaterial({map:nameTex(),toneMapped:false}));s.position.set(0,1.9,15.2);const bk=new Geo;bk.box(0,0,14.95,9.6,3.4,.4,'#16343c');o.add(s,bk.mesh());hqDeco(o);
   if(S.hq===4){for(let i=0;i<3;i++){const car=makeCar(['#e8edf0','#e2542c','#2f86d6'][i]),h=car.o,way=i===1?-1:1,r=19+i*2.5;o.add(h);W.anim.push(t=>{if(!h.parent)return;const a=way*t*(.36-i*.04)+i*2.1;h.position.set(Math.cos(a)*r,12+i*13+Math.sin(t*1.4+i)*.5,Math.sin(a)*r);h.rotation.order='YXZ';h.rotation.set(.04,Math.atan2(-Math.sin(a)*way,Math.cos(a)*way),way*.17);car.spin(t)})}}}
- else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);if(!g.sea)levelTrim(g,b.l,sz,b.p)}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;(e as any).vents=g.vents.map(v=>[v[0]+p.x,v[1]+.25,v[2]+p.z]);if(b.done)(e as any).load=craneLoad(o,sz);const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
+ else if(b){const g=new Geo;if(b.fresh)g.box(0,0,0,sz-2,.3,sz-2,'#bdb9ab');else{B[b.k](g,b.l,seed);lotDetails(g,KINDS[b.k].cat,sz,seed);if(!g.sea)levelTrim(g,b.l,sz,b.p);addSkylineCrown(g,b.l,b.k,sz,!b.done&&!b.fresh,mobileWebGL())}if(b.done)workSite(g,sz);const m=g.mesh();o.add(m);contactShade(o,g);e.top=topOf(m);if(pop)e.pop=0;(e as any).vents=g.vents.map(v=>[v[0]+p.x,v[1]+.25,v[2]+p.z]);if(b.done)(e as any).load=craneLoad(o,sz);const a=arrow();a.scale.setScalar(3.4);a.position.y=e.top+3;a.visible=false;o.add(a);e.arrow=a}
  else if(S.rv[id]){const r=S.rv[id],g=new Geo,c=BRAND[r.r];B[r.k](g,r.l,seed);lotDetails(g,KINDS[r.k].cat,sz,seed);contactShade(o,g);for(const q of[-1,1])g.box(q*sz/2,0,0,.55,.35,sz,c).box(0,0,q*sz/2,sz,.35,.55,c);P.flag(g,-sz/2+1,sz/2-1,6,c);const m=g.mesh();o.add(m);e.top=topOf(m);if(pop)e.pop=0;const s=sprite('rv'+r.r,[r.r],c,'#fff',2.6);s.position.y=e.top+2.4;o.add(s)}
  else if(p.zone==='W'){const g=new Geo;for(const a of[-1,1])for(const b of[-1,1])g.cyl(a*12,-2.4,b*12,1.1,.8,1.6,'#c8452f',{n:12}).cyl(a*12,-.8,b*12,.12,.1,2.4,'#59666c',{n:6}).ball(a*12,1.9,b*12,.28,'#ffd76a',{n:8});g.box(0,-2.2,0,4,.8,4,'#8b979a');const s=sprite('saleW',['OIL FIELD'],'#1c5a7a','#fff',3.4);s.position.y=4.6;o.add(s,g.mesh(false));e.top=5}
  else{const g=new Geo,lk=!plotOpen(p),c=p.zone==='C'?'#d9b98a':p.zone==='O'?'#8fa3a8':'#a9a89c';g.box(0,0,0,sz-.6,.1,sz-.6,'#f7f3e8').box(0,.02,0,sz-1.6,.12,sz-1.6,c);if(!lk){g.cyl(-1.2,0,0,.13,.13,3,'#8a5a3a',{n:5}).cyl(1.2,0,0,.13,.13,3,'#8a5a3a',{n:5});if(p.size===2){const s=sprite('sale'+p.zone,['BUILD'],p.zone==='C'?'#e2542c':p.zone==='I'?'#b3771a':'#1c6e8c','#fff',2.5);s.position.y=4.4;o.add(s)}}for(let i=0;i<4;i++)g.box((i<2?-1:1)*(sz/2-.7),0,(i%2?-1:1)*(sz/2-.7),.35,1,.35,'#fff');o.add(g.mesh(false));e.top=4}
