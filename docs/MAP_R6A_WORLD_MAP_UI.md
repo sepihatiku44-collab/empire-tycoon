@@ -21,3 +21,12 @@
 - UI tests run against generated JS and source; a physical iPhone Safari touch / visual check remains necessary.
 - PR is draft and **must not be merged/deployed** until user confirmation.
 - Region #18 remains planning only / locked pending separate Cloud Save and iPhone physical gates.
+
+## R6A mobile QA hardening (follow-up)
+
+- Fixed a CSS rule cascade collision: legacy mobile globe panel height now explicitly excludes `.map-peek` so 28dvh compact view can work.
+- Preserved region search text, focus and caret location when background status redraws the Map panel; UI changes are not persisted into game saves.
+- Reset `.map-peek` on screen transitions to prevent other panels inheriting globe-only layout.
+- Added reduced-motion rule for sheet animation and explicit touch behavior for region rail.
+- New regression tests: `tests/map-r6a-mobile-hardening.test.js`.
+- **Physical iPhone Safari remains UNVERIFIED.** Automation validates source contracts and build but cannot certify gestures, rotation, notch safe area, screenshot layout or real FPS.
