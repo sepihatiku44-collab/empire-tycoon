@@ -260,15 +260,50 @@ const regionRequirement=(m:number,hq:number,unlocked:number[])=>{
  if(!meta.free&&!unlocked.includes(m-1))return 'Unlock '+MAPS[m-1].n+' first';
  return 'Eligible to unlock when you can pay the cost';
 };
+/* R6C: derived, read-only per-region dashboard. Never changes unlocks or saved data. */
+const regionDashboardMetrics=(m:number)=>{
+ const counts=regionPlotCounts(PLOTS[m]);
+ const valid=PLOTS[m].filter(p=>p.zone!=='H'&&p.zone!=='W');
+ const buildings=valid.filter(p=>!!S.b[p.id]);
+ const construction=buildings.filter(p=>!!S.b[p.id].done);
+ const revenue=buildings.reduce((sum,p)=>{
+  const value=incOf(p.id);return sum+(Number.isFinite(value)?value:0);
+ },0);
+ return {counts,owned:buildings.length,constructing:construction.length,
+  completed:buildings.length-construction.length,
+  percent:counts.total?Math.min(100,Math.round(buildings.length/counts.total*1000)/10):0,
+  revenue};
+};
 function regionPreview(m:number){
- // Caller must check known(m) first; hidden islands keep expedition fog.
- const meta=MAPS[m],counts=regionPlotCounts(PLOTS[m]);
- return `<h3 class="sec">Region preview</h3>
-  <div class="st"><div>Buildable plots<b class="num">${counts.total}</b></div><div>Commercial<b class="num">${counts.commercial}</b></div>
-  <div>Industry & farms<b class="num">${counts.industrial}</b></div><div>Port plots<b class="num">${counts.port}</b></div></div>
-  <div class="box"><div class="top"><h3>Access requirements</h3><b class="num">${fmt(meta.cost)}</b></div>
-   <p style="margin:0 0 5px">HQ: ${HQS[meta.hq].n}. ${regionRequirement(m,S.hq,S.maps)}</p>
-   <p class="note" style="margin:0">Existing region preview only. Unlock rules and costs remain unchanged.</p></div>`;
+ // Unknown islands never reach this function; visibility remains controlled by known(m).
+ const meta=MAPS[m],stats=regionDashboardMetrics(m),counts=stats.counts,own=S.maps.includes(m);
+ const hqReady=S.hq>=meta.hq,orderReady=!!meta.free||S.maps.includes(m-1);
+ const cashReady=S.cash>=meta.cost;
+ const status=own?'Opened':!hqReady?'HQ upgrade required':!orderReady?'Previous region required':!cashReady?'More cash required':'Eligible to unlock';
+ return `<section class="region-dashboard" aria-label="Region management">
+  <div class="region-dashboard-top"><div><h3>Region management</h3><p>${esc(meta.n)} · ${own?'Your region':'Region locked'}</p></div><span class="region-state">${status}</span></div>
+  <div class="region-stat-grid">
+   <div><small>Developed plots</small><b class="num">${stats.owned} / ${counts.total}</b></div>
+   <div><small>Region building income</small><b class="num">${own?fmt(stats.revenue)+'/s':'Not open'}</b></div>
+   <div><small>Completed buildings</small><b class="num">${stats.completed}</b></div>
+   <div><small>Under construction / upgrade</small><b class="num">${stats.constructing}</b></div>
+  </div>
+  <div class="region-progress-head"><b>Development progress</b><span>${stats.percent}%</span></div>
+  <div class="region-progress" role="progressbar" aria-label="Region development progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.percent}"><span style="width:${stats.percent}%"></span></div>
+  <div class="region-zone-grid" aria-label="Region plot types">
+   <span>Commercial <b class="num">${counts.commercial}</b></span>
+   <span>Industry &amp; farms <b class="num">${counts.industrial}</b></span>
+   <span>Port plots <b class="num">${counts.port}</b></span>
+   <span>Other plots <b class="num">${counts.other}</b></span>
+  </div>
+  <h4>Region access</h4>
+  <ul class="region-access">
+   <li><span>${hqReady?'✓':'○'} Required HQ: ${esc(HQS[meta.hq].n)}</span><b>${hqReady?'Met':'Required'}</b></li>
+   ${meta.free?'':`<li><span>${orderReady?'✓':'○'} Previous region: ${esc(MAPS[m-1].n)}</span><b>${orderReady?'Met':'Required'}</b></li>`}
+   <li><span>${cashReady?'✓':'○'} Unlock cost: ${fmt(meta.cost)}</span><b>${own?'Paid / owned':cashReady?'Affordable':'Insufficient cash'}</b></li>
+  </ul>
+  <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically.</p>
+ </section>`;
 }
 (V as any).map = () => {
   const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map; if (!known(m)) return unknownPage(m);
@@ -276,7 +311,7 @@ function regionPreview(m:number){
   const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
   const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
-  return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
+  return { t: M.n, s: own ? `${n} buildings on this region` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
     <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
