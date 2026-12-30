@@ -21,3 +21,6 @@ The globe previously used three independent 144×96 sphere geometries, 1,400 sta
 - Adaptive selection occurs at initial app load. Dynamic resizing does not rebuild the globe, intentionally avoiding GPU churn.
 - Shader compile, memory usage and FPS **must be measured on physical iPhone Safari** before claims of improved real-device performance.
 - This is an R6A-dependent **draft** PR. No merge, pages deploy, or Supabase deploy approved.
+
+## CI staging
+For pull-request CI, the draft base may temporarily target `main` because the workflow is limited to `pull_request: main`. Restore the dependency base to R6A after verification. This never authorizes a merge or deployment.
