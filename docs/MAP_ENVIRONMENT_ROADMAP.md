@@ -33,6 +33,8 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 
 13. **MAP-R5d (this PR):** execute the compiled production economy's passive income, wages, daily upkeep and level formulas across three synthetic business portfolios and 365 standardized test steps; replay actual compiled `readSave` on synthetic old/future-map save shapes. No real Supabase connection, new maps, approved pricing, production goods or gameplay edits; see `docs/MAP_R5D_ENGINE_SIMULATION.md`.
 
+14. **MAP-R5e (this PR):** run the actual compiled production purchase/upgrade, HQ and Industrial Island unlock paths from a fresh account with earned cash; stress actual compiled `readSave` during interrupted starter construction and upgrades, including invalid version and future-map fallback. Synthetic offline regression only; no new region, Cloud Save server replay or physical iPhone validation. See `docs/MAP_R5E_EARNED_RECOVERY_STRESS.md`.
+
 ### Gates
 
 Run the full TypeScript build, automated tests, save parity and GitHub Pages deploy. Check iPhone Safari with the opt-in `?renderStats=1` overlay and compare dense-map performance before extending decorative density.
