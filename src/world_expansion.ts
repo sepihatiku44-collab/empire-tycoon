@@ -1,7 +1,7 @@
 /* MAP-R7A — PLANNING-ONLY world expansion catalogue.
    These are visual survey markers, NOT registered maps. Never add these to
    MAPS, WHERE, LAYOUT, WANTS, PLOTS, discoveries, saves, or purchase actions.
-   #18 deliberately has no entry and remains NO GO. */
+   Region 18 deliberately has no entry and remains NO GO. */
 type FutureWorldSite = Readonly<{
  id:number; name:string; biome:string; category:string; lat:number; lon:number;
 }>;
