@@ -14,6 +14,26 @@ const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
 /* R7A survey is separate from live WHERE/MAPS, routes, cloud saves, and island shader. */
 const futureGlobeVector=(id:number)=>{const site=futureWorldSite(id);if(!site)return null;const [x,y,z]=futureWorldCoordinates(site);return new THREE.Vector3(x,y,z)};
+/* R7B concept preview: drawn as DOM grid; no land purchase, build actions, or world mesh. */
+const ecotechConceptPreview=()=>{
+ const gate=ecotechArchitectureGate(),counts=ecotechCounts();
+ if(!gate.planningOnly||gate.liveMap)return '';
+ const tiles=ECOTECH_PLAN.map((line,r)=>Array.from(line).map((key,c)=>{
+  const type=ECOTECH_ZONE_INFO[key as EcoTechZone];
+  return `<span class="eco-plot eco-zone-${key}" title="${esc(type.name)}" aria-label="Row ${r+1}, column ${c+1}: ${esc(type.name)}"></span>`;
+ }).join('')).join('');
+ const legend=(Object.keys(ECOTECH_ZONE_INFO) as EcoTechZone[]).map(k=>`<span class="eco-legend-item"><i class="eco-legend-swatch eco-zone-${k}" aria-hidden="true"></i>${esc(ECOTECH_ZONE_INFO[k].name)}</span>`).join('');
+ const projects=ECOTECH_BUILDINGS.map(b=>`<div class="eco-project"><b>${esc(b.name)}</b><small>${esc(b.purpose)}</small><small>Requires: ${esc(b.dependency)}</small></div>`).join('');
+ return `<section class="eco-concept" aria-label="EcoTech Island, non-playable development concept">
+ <div class="eco-concept-head"><h4>EcoTech Island — development concept</h4><span>DESIGN ONLY</span></div>
+ <p class="note">Illustrative zone plan, not the final buildable plot layout or live game prices.</p>
+ <div class="eco-map-grid" role="img" aria-label="8 by 8 EcoTech Island proposed zoning plan">${tiles}</div>
+ <div class="eco-zone-legend">${legend}</div>
+ <p class="note">Concept footprint: ${counts.total} cells · ${counts.buildable} potential development cells · ${counts.zones.N} nature reserve cells · ${counts.zones.W} water cells. No land is unlocked.</p>
+ <h4>Concept buildings</h4><div class="eco-project-grid">${projects}</div>
+ <p class="note">All buildings are proposed only. Economy, power balancing, environmental impact, Cloud Save and Diamonds need separate approval and validation.</p>
+ </section>`;
+};
 const futureWorldOverview=()=>{
  const sites=FUTURE_WORLD_SITES.map(site=>`<button type="button" class="future-world-site" data-a="future|${site.id}" aria-label="Preview planned Region ${site.id}, ${esc(site.name)}. Unavailable"><span class="future-site-number">${site.id}</span><span><b>${esc(site.name)}</b><small>${esc(site.category)} · ${esc(site.biome)}</small></span><span class="future-site-lock" aria-hidden="true">◇</span></button>`).join('');
  const selected=futureWorldSite(GL.futureSel);
@@ -21,6 +41,7 @@ const futureWorldOverview=()=>{
  <div class="future-world-title"><div><h3>Future world survey</h3><p>8 proposed sites · planning only</p></div><span>LOCKED</span></div>
  <p class="note">Tap a survey marker to inspect its position. No land purchase, expedition, new buildings or Cloud Save changes are available.</p>
  ${selected?`<div class="future-world-preview" role="status"><b>Survey ${selected.id}: ${esc(selected.name)}</b><span>${esc(selected.category)} · ${esc(selected.biome)}</span><small>Preview location only. Gameplay unavailable.</small></div>`:''}
+ ${selected?.id===17?ecotechConceptPreview():''}
  <div class="future-world-grid">${sites}</div>
  <p class="note">Region 18 remains NO GO. Regions 1–16 are unaffected.</p>
  </section>`;
