@@ -23,15 +23,15 @@ const ecotechConceptPreview=()=>{
   return `<span class="eco-plot eco-zone-${key}" title="${esc(type.name)}" aria-label="Row ${r+1}, column ${c+1}: ${esc(type.name)}"></span>`;
  }).join('')).join('');
  const legend=(Object.keys(ECOTECH_ZONE_INFO) as EcoTechZone[]).map(k=>`<span class="eco-legend-item"><i class="eco-legend-swatch eco-zone-${k}" aria-hidden="true"></i>${esc(ECOTECH_ZONE_INFO[k].name)}</span>`).join('');
- const projects=ECOTECH_BUILDINGS.map(b=>`<div class="eco-project"><b>${esc(b.name)}</b><small>${esc(b.purpose)}</small><small>Requires: ${esc(b.dependency)}</small></div>`).join('');
+ const projects=ECOTECH_BUILDINGS.map(b=>{const mesh=ecoAssetSpec(b.id);return `<div class="eco-project"><span class="eco-model-chip" aria-hidden="true">3D prototype</span><b>${esc(b.name)}</b><small>${esc(b.purpose)}</small><small>${mesh?esc(mesh.detail):'Model specification pending'}</small><small>Concept scale: ${mesh?mesh.span+' × '+mesh.span+' footprint · '+mesh.height+' height':'Not specified'}</small><small>Requires: ${esc(b.dependency)}</small></div>`}).join('');
  return `<section class="eco-concept" aria-label="EcoTech Island, non-playable development concept">
  <div class="eco-concept-head"><h4>EcoTech Island — development concept</h4><span>DESIGN ONLY</span></div>
  <p class="note">Illustrative zone plan, not the final buildable plot layout or live game prices.</p>
  <div class="eco-map-grid" role="img" aria-label="8 by 8 EcoTech Island proposed zoning plan">${tiles}</div>
  <div class="eco-zone-legend">${legend}</div>
  <p class="note">Concept footprint: ${counts.total} cells · ${counts.buildable} potential development cells · ${counts.zones.N} nature reserve cells · ${counts.zones.W} water cells. No land is unlocked.</p>
- <h4>Concept buildings</h4><div class="eco-project-grid">${projects}</div>
- <p class="note">All buildings are proposed only. Economy, power balancing, environmental impact, Cloud Save and Diamonds need separate approval and validation.</p>
+ <h4>Concept buildings · geometry prototypes</h4><div class="eco-project-grid">${projects}</div>
+ <p class="note">Eight procedural 3D geometry prototypes are defined but are not loaded into the playable world. These cards are specifications, not live mesh renders. Economy, power balancing, environmental impact, Cloud Save and Diamonds need separate approval and validation.</p>
  </section>`;
 };
 const futureWorldOverview=()=>{
