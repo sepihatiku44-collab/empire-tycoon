@@ -9,7 +9,7 @@ const end=world.indexOf('function loadMap(id)',start);
 test('MAP-R2 uses a conservative device-specific pedestrian budget',()=>{
  assert.ok(start>=0&&end>start);
  const compiled=fs.readFileSync('build/world.js','utf8');
- const capStart=compiled.search(/const pedestrianCap\\s*=/);
+ const capStart=compiled.indexOf('const pedestrianCap');
  const capEnd=compiled.indexOf('let pedestrianVisuals',capStart);
  assert.ok(capStart>=0&&capEnd>capStart,'compiled pedestrian cap must exist');
  const ctx=vm.createContext({});
