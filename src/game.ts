@@ -481,6 +481,29 @@ function econ(){const cargoWas=JSON.stringify(S.cargo);const had=S.offers.map(o=
  const e=stepEvents();if(e){if(e==='end'){if(ui&&ui.v==='ev')close()}else{EVENTS[e].good?sfx.up():sfx.no();toast(EVENTS[e].n+'. '+EVENTS[e].d,EVENTS[e].good?'good':'bad')}if(ui&&['biz','bld'].includes(ui.v))redraw()}
  if(S.t-autoT>2.5||S.t<autoT){autoT=S.t;const id=A.auto();if(id){if(PLOT[id].map===S.map){rebuilt([id]);const p=PLOT[id];pop(new THREE.Vector3(p.x,8,p.z),'Level '+S.b[id].l)}if(ui&&(ui.v==='biz'||ui.a===id))redraw()}}}
 
+/* Development-only GPU diagnostics. Enable via ?renderStats=1; never saved or sent to Cloud. */
+const renderStatsEnabled=typeof location!=='undefined'&&new URLSearchParams(location.search).get('renderStats')==='1';
+let renderStatsElement:HTMLElement|null=null,renderStatsElapsed=0,renderStatsFrames=0;
+function renderStatsSample(dt:number){
+ if(!renderStatsEnabled||webglContextLost||!R)return;
+ renderStatsFrames++;
+ renderStatsElapsed+=Math.max(0,Math.min(.25,dt));
+ if(renderStatsElapsed<1)return;
+ if(!renderStatsElement){
+  renderStatsElement=document.createElement('output');
+  renderStatsElement.id='render-stats';
+  renderStatsElement.setAttribute('aria-label','Graphics performance diagnostics');
+  renderStatsElement.style.cssText='position:fixed;top:8px;left:8px;z-index:99;pointer-events:none;white-space:pre;background:#09131dd9;color:#e9f4ff;padding:8px 10px;border-radius:7px;font:12px/1.45 monospace;max-width:calc(100vw - 20px)';
+  document.body.appendChild(renderStatsElement);
+ }
+ const m=R.info.memory,r=R.info.render;
+ renderStatsElement.textContent='Render diagnostics · '+(renderStatsFrames/renderStatsElapsed).toFixed(0)+' FPS'
+  +' | DPR '+R.getPixelRatio().toFixed(2)
+  +' | Draw '+r.calls+' | Tri '+r.triangles
+  +' | Geo '+m.geometries+' | Tex '+m.textures;
+ renderStatsFrames=0;renderStatsElapsed=0;
+}
+
 let last=0,acc=0,acc1=0,accS=0,accP=0;
 function frame(now){requestAnimationFrame(frame);
  if(webglContextLost){last=now;return} // Wait for WebGL recovery; never render to a lost GPU context.
@@ -488,6 +511,7 @@ function frame(now){requestAnimationFrame(frame);
  step(Math.min(3600*24,(now-last)/1e3));last=now}
 function step(real){const dt=Math.min(.1,real);if(playing){HOOKS.forEach(h=>h(dt));if(real>5){if(launchT>=0)endLaunch();const keep=report,v=awayPay(real);if(real>=60&&v>0){save();open('away')}else report=keep}else{tick(real,(u,v)=>{const at=payAt(u);pop(at,'+'+fmt(v));coinBurst(at)});for(const o of stepOrders(real)){sfx.coin();toast(`${MAPS[o.m].n} paid ${fmt(o.pay)} for ${GOODS[o.g].n.toLowerCase()}`,'good');save()}}}
  watchSpeed(real);stepLaunch(dt);stepKeys(dt);if(!playing)C.tyaw+=dt*.04;stepCam(dt);stepJolt(dt);animate(dt);stepPops(dt);if(inOrbit())orbitStep(dt);else if(GL.on){globeStep(dt);if(GL.on)globeRender();else R.render(scene,cam)}else R.render(scene,cam);
+ renderStatsSample(real);
  if(!playing)return;acc+=real;acc1+=real;accS+=real;accP+=real;
  if(acc>.2){acc=0;hud();goals();econ();chips();if(ui)refreshLive()}
  if(accP>1.1){accP=0;const l=Object.keys(S.b).filter(i=>PLOT[i].map===S.map);const earn=l.filter(i=>!isFactory(S.b[i].k)&&incOf(i)>0);if(earn.length){const id=earn[Math.random()*earn.length|0],e=W.plots[id];pop(new THREE.Vector3(e.p.x,e.top+1,e.p.z),'+'+fmt(incOf(id)))}}
