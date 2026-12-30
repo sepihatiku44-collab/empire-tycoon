@@ -11,7 +11,7 @@ const ECOTECH_BUILDINGS:readonly EcoTechConcept[]=Object.freeze([
  {id:'research_campus',name:'Clean Energy Research Campus',zone:'C',purpose:'Research and productivity',dependency:'Research staff'},
  {id:'ecotech_hq',name:'EcoTech Operations Hub',zone:'C',purpose:'Operate regional clean infrastructure',dependency:'Existing HQ progression'},
  {id:'eco_port',name:'Low-Emission Port',zone:'P',purpose:'Regional logistics',dependency:'Existing shipping rules'}
-].map(x=>Object.freeze(x)));
+].map(x=>Object.freeze({...x,zone:x.zone as EcoTechZone})));
 /* 8×8 is a *design sketch*, not the economy engine's lot parser.
    Explicit water / nature reserves are never priced or counted as buildable. */
 const ECOTECH_PLAN:readonly string[]=Object.freeze([
