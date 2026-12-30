@@ -181,6 +181,39 @@ function raidCard() {
   const r = S.sea.raid; if (!r) return ''; const o = raidOrder(), what = r.kind === 'order' && o ? `${num(o.q)} ${GOODS[o.g].n.toLowerCase()} bound for ${MAPS[o.m].n}` : 'One of your cargo ships';
   return `<div class="box bad"><div class="top"><h3>☠️ Pirates!</h3><b>${live('raid')}</b></div><p>${what}. If you do nothing they take ${fmt(r.loss)}.</p><div class="act" style="display:grid;gap:8px">${btn('raid|pay', 'Pay the ransom', r.ransom)}<button class="b alt" data-a="raid|fight">Fight them off<small>${Math.round(fightOdds() * 100)}% chance. Lose and ${fmt(r.loss * 2)} is gone</small></button></div></div>`;
 }
+/* MAP-R5a: information-only world expansion readiness preview.
+   This reads current registered MAPS / PLOTS and progression rules. Never adds
+   future maps or mutates save data, purchase cost, unlock order or discovery. */
+const regionPlotCounts=(plots:Plot[])=>{
+ const counts={total:0,commercial:0,industrial:0,port:0,other:0};
+ for(const p of plots){
+  if(p.zone==='H'||p.zone==='W')continue;
+  counts.total++;
+  if(p.zone==='C')counts.commercial++;
+  else if(p.zone==='I'||p.zone==='F')counts.industrial++;
+  else if(p.zone==='P')counts.port++;
+  else counts.other++;
+ }
+ return counts;
+};
+const regionRequirement=(m:number,hq:number,unlocked:number[])=>{
+ const meta=MAPS[m];
+ if(!meta)return 'Region unavailable';
+ if(unlocked.includes(m))return 'Already unlocked';
+ if(hq<meta.hq)return 'Requires '+HQS[meta.hq].n;
+ if(!meta.free&&!unlocked.includes(m-1))return 'Unlock '+MAPS[m-1].n+' first';
+ return 'Eligible to unlock when you can pay the cost';
+};
+function regionPreview(m:number){
+ // Caller must check known(m) first; hidden islands keep expedition fog.
+ const meta=MAPS[m],counts=regionPlotCounts(PLOTS[m]);
+ return `<h3 class="sec">Region preview</h3>
+  <div class="st"><div>Buildable plots<b class="num">${counts.total}</b></div><div>Commercial<b class="num">${counts.commercial}</b></div>
+  <div>Industry & farms<b class="num">${counts.industrial}</b></div><div>Port plots<b class="num">${counts.port}</b></div></div>
+  <div class="box"><div class="top"><h3>Access requirements</h3><b class="num">${fmt(meta.cost)}</b></div>
+   <p style="margin:0 0 5px">HQ: ${HQS[meta.hq].n}. ${regionRequirement(m,S.hq,S.maps)}</p>
+   <p class="note" style="margin:0">Existing region preview only. Unlock rules and costs remain unchanged.</p></div>`;
+}
 (V as any).map = () => {
   const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map; if (!known(m)) return unknownPage(m);
   const M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l: string[]) => l.map(g => GOODS[g].n).join(', ');
@@ -189,7 +222,8 @@ function raidCard() {
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
   return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
-    <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
+    <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
+    ${regionPreview(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${birdChips()}
