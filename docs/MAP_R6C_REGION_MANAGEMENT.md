@@ -21,3 +21,6 @@
 - **Region #18 remains absent and locked.**
 - PR remains draft. CI verification is necessary but not sufficient: physical iPhone Safari visuals, keyboard and interaction/performance QA are still required before approval.
 - No merge or deployment is authorized.
+
+## CI staging
+The draft PR may briefly target `main` solely to run the existing main-only PR workflow. After CI, restore the stacked base to `feature/r6b-globe-rendering`. This never authorizes deployment.
