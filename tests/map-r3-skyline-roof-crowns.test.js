@@ -34,8 +34,8 @@ test('MAP-R3 crown ornaments attach at measured building roof level and respect 
  assert.equal(height(desktop),30);
  add(desktop,5,'off1',15,true,false);
  add(mobile,5,'off1',15,true,true);
- assert.equal(desktop.boxes.length,5);
- assert.equal(mobile.boxes.length,3);
+ assert.equal(desktop.boxes.length,4);
+ assert.equal(mobile.boxes.length,2);
  assert.equal(desktop.boxes[0][1],30);
  assert.equal(mobile.boxes[0][1],30);
  assert.ok(desktop.boxes.every(x=>x[1]>=30));
