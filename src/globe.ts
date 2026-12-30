@@ -277,8 +277,8 @@ const regionDashboardMetrics=(m:number)=>{
 function regionPreview(m:number){
  // Unknown islands never reach this function; visibility remains controlled by known(m).
  const meta=MAPS[m],stats=regionDashboardMetrics(m),counts=stats.counts,own=S.maps.includes(m);
- const hqReady=S.hq>=meta.hq,orderReady=!!meta.free||S.maps.includes(m-1);
- const cashReady=S.cash>=meta.cost;
+ const hqReady=S.hq>=meta.hq,orderReady=m===1||!!meta.free||S.maps.includes(m-1);
+ const cashReady=own||S.cash>=meta.cost;
  const status=own?'Opened':!hqReady?'HQ upgrade required':!orderReady?'Previous region required':!cashReady?'More cash required':'Eligible to unlock';
  return `<section class="region-dashboard" aria-label="Region management">
   <div class="region-dashboard-top"><div><h3>Region management</h3><p>${esc(meta.n)} · ${own?'Your region':'Region locked'}</p></div><span class="region-state">${status}</span></div>
@@ -299,7 +299,7 @@ function regionPreview(m:number){
   <h4>Region access</h4>
   <ul class="region-access">
    <li><span>${hqReady?'✓':'○'} Required HQ: ${esc(HQS[meta.hq].n)}</span><b>${hqReady?'Met':'Required'}</b></li>
-   ${meta.free?'':`<li><span>${orderReady?'✓':'○'} Previous region: ${esc(MAPS[m-1].n)}</span><b>${orderReady?'Met':'Required'}</b></li>`}
+   ${m===1||meta.free?'':`<li><span>${orderReady?'✓':'○'} Previous region: ${esc(MAPS[m-1].n)}</span><b>${orderReady?'Met':'Required'}</b></li>`}
    <li><span>${cashReady?'✓':'○'} Unlock cost: ${fmt(meta.cost)}</span><b>${own?'Paid / owned':cashReady?'Affordable':'Insufficient cash'}</b></li>
   </ul>
   <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically.</p>
