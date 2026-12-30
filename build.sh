@@ -2,7 +2,9 @@
 # 1) Python makes the meshes  2) TypeScript compiles the game  3) everything becomes one HTML file
 set -e
 cd "$(dirname "$0")"
-mkdir -p gen docs
+mkdir -p gen docs/assets
+# Publish original lightweight home illustration alongside the generated HTML.
+cp assets/premium-home-skyline.svg docs/assets/premium-home-skyline.svg
 python3 tools/gen_models.py gen/meshes.js
 npx tsc
 # the same rules, as a module for the save guard on the server
