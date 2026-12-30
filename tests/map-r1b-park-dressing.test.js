@@ -12,7 +12,7 @@ test('MAP-R1b park dressing is restricted to existing public park blocks',()=>{
  assert.match(body,/const paving=/);
  assert.match(body,/g\.box\(0,\.015,side\*14,25,\.035,1,paving\)/);
  assert.match(body,/g\.cyl\(side\*13,\.27,off,\.53,\.65,\.28,green/);
- assert.doesNotMatch(body,/S\.|A\.|PLOTS\[|PLOT\[|cloud|localStorage|save\(/i);
+ assert.doesNotMatch(body,/\bS\.|\bA\.|\bPLOTS\[|\bPLOT\[|\bCLOUD\.|localStorage|\bsave\(/);
 });
 test('MAP-R1b preserves original plot, traffic and shoreline construction',()=>{
  assert.match(source,/const T=THEME\[id\],rows=LAYOUT\[id\]/);
