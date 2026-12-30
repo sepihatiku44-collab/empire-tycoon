@@ -25,7 +25,8 @@ test('MAP-R5e fresh player purchases and upgrades a shop, then earns HQ1 and map
   let upgraded=false,upgradeDone=false,hq=false,map=false,arrears=0,days=0;
   for(let day=1;day<=365;day++){
    now+=864e5;tick(1000);
-   if(S.b[lot.id].done&&S.b[lot.id].done<=now){finishBuilds();upgradeDone=true;}
+   if(S.b[lot.id].done&&S.b[lot.id].done<=now)finishBuilds();
+   if(upgraded&&S.b[lot.id].l>=2&&!S.b[lot.id].done)upgradeDone=true;
    const bill=upkeepStep(day0+day);if(bill&&!bill.ok)arrears++;
    if(!upgraded&&S.cash>=upCost(lot.id)&&!S.b[lot.id].done)
     upgraded=A.up(lot.id);
