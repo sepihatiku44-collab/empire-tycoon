@@ -140,6 +140,21 @@ function loadMap(id){
   g.at(x,.25,z,0,g=>{
    if(k==='h'){for(let i=0;i<6;i++){const a=-10+(i%3)*10,b=i<3?-8:8,f=i<3?0:Math.PI,co=pick(['#d2c2a0','#c4a592','#b3bfc1','#d8d1c0','#b7bda6','#99604b'],i+r*2+c);g.at(a,0,b,f,g=>{g.box(0,0,-1.5,5.6,3,5,co).gable(0,3,-1.5,6.4,2.2,5.8,pick(['#7a4738','#55504e','#5b6a70'],i+c),co).win(0,.7,-1.5,5.4,1.8,4.8,2,1,2,{fx:.45}).box(0,0,1.05,1.1,2,.12,'#6b4630').box(2,3.4,-2.5,.7,2,.7,'#b9674e').box(0,0,3.6,1.2,.04,5,'#e6e0d3')});trees.push([x+a+3.9,z+b+(i<3?4:-4),.7,0]);trees.push([x+a-3.6,z+b+(i<3?3.6:-3.6),.75,2])}}
    if(k==='p'){g.cyl(3,0,3,7,7,.08,'#3f8f9c',{n:24,m:'metal'}).cyl(3,-.02,3,7.8,7.8,.06,'#d9c592',{n:24}).box(-9,0,0,2,.05,31,'#efe3c4').cyl(-9,0,-6,3,3,.35,'#efe7d8',{n:8});for(let i=0;i<6;i++){const t=i/6*6.28;g.cyl(-9+Math.cos(t)*2.5,.3,-6+Math.sin(t)*2.5,.15,.15,2.6,'#fff',{n:5})}g.cyl(-9,2.9,-6,3.3,0,1.8,'#c0492f',{n:8});for(let i=0;i<13;i++){const t=i*2.4,q=10+i%3*2;const a=3+Math.cos(t)*q,b=3+Math.sin(t)*q;if(Math.abs(a)<15&&Math.abs(b)<15&&Math.hypot(a+9,b+6)>4&&Math.abs(a+9)>1.8){trees.push([x+a,z+b,.8+rnd()*.5,i%3?0:1]);trees.push([x+a+1.6,z+b+.9,.8,2])}}for(let i=0;i<9;i++){const t=i*.71;g.add('rock',3+Math.cos(t)*7.3,0,3+Math.sin(t)*7.3,i,.5)}}
+   // MAP-R1b: compact civic park dressing on existing park-only blocks.
+   // Keep furniture inside the 31-unit block and away from road corridors.
+   if(k==='p'){
+    const paving='#d8ceba',seat='#84674d',green='#587d4b';
+    for(const side of[-1,1]){
+     g.box(0,.015,side*14,25,.035,1,paving);
+     g.box(side*14,.015,0,1,.035,25,paving);
+     g.box(side*12,.1,side*11,3,.45,1.05,seat);
+     g.box(side*12,.6,side*11.5,3,.65,.18,seat);
+     for(const off of[-8,8]){
+      g.box(side*13,.05,off,1.6,.22,1.6,'#b8aea0');
+      g.cyl(side*13,.27,off,.53,.65,.28,green,{n:6});
+     }
+    }
+   }
    if(k==='k'){g.box(0,-.02,0,30,.06,30,'#636a6e');for(const b of[-10,0,10])for(let i=0;i<9;i++){g.box(-12+i*3,.04,b,.12,.02,4.4,'#fff');}}
    if(k==='t'){const f=id===5;for(const[a,b,s]of[[-8,-8,1],[8,-7,.8],[-7,8,.7],[8,8,1.15]]){const h=(f?26:20)*s+rnd()*8,co=f?'#f7f7f3':pick(['#e8d9c5','#c9d6d8','#d39a6a','#dfe5e2'],a+b+c);if(f)g.cyl(a,0,b,4.6,3.2,h,'#7cc7e0',{n:12,m:'glass'}),[0,.33,.66,1].forEach(t=>g.cyl(a,h*t-.2,b,4.75-1.4*t,4.75-1.4*t,.6,co,{n:12})),g.cyl(a,h,b,.3,.05,6,co,{n:5});else g.box(a,0,b,9,h,9,co).win(a,.6,b,9,h-1,9,4,Math.round(h/2.4),4).box(a,h,b,9.6,.6,9.6,'#46555c').box(a+1,h+.6,b,3,2,3,co);if(!f)P.roof(g,a,h+.6,b,9.4,9.4,Math.abs(a+b+c*3+r)|0,'#46555c')}}});
  }));

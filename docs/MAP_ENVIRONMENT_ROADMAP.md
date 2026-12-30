@@ -17,7 +17,7 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 ## Roadmap
 
 1. **MAP-R1a (this PR):** low-poly road/sidewalk surface polish and source regression tests.
-2. **MAP-R1b:** zone-dependent pavement material palettes, park and shore dressing, lighting comparisons; validate actual visual output.
+2. **MAP-R1b (this PR):** original low-poly public park paths, seating and planters within existing park blocks; retain existing shoreline rocks, palms and port clearance. No extra animation or separate mesh per prop. Zone-dependent material palettes and shoreline refinement remain future work; visual output and iPhone performance are not yet validated.
 3. **MAP-R2:** lightweight AI pedestrian/traffic dressing with explicit low/medium/high population limits and no changes to company vehicle counts.
 4. **MAP-R3:** skyline tiers linked to existing City Evolution UI, with GPU LOD.
 5. **MAP-R4:** wet-weather ground materials and atmospheric integration behind adaptive quality flags.
