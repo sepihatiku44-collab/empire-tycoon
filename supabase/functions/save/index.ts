@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       return row ? back({ refused: r.why }) : reply({ refused: r.why });
     }
     const trusted = row ? row.trusted : r.trusted, put = { saved: body.saved, data: text, meta: r.meta, worth: r.net, trusted };
-    if (row) { const hit = must(await db.from("saves").update(put).eq("user_id", id).eq("saved", row.saved).select("saved")); if (!hit.length) return reply({ error: "Try again" }, 409) }
+    if (row) { const hit = must(await db.from("saves").update(put).eq("user_id", id).eq("saved", row.saved).select("saved")); if (!hit.length) {\n      const latest = must(await db.from("saves").select("saved,data").eq("user_id", id).maybeSingle());\n      return reply({ clash: true, saved: latest?.saved ?? 0, data: latest?.data ?? null }, 409);\n    } }
     else {
       must(await db.from("saves").insert({ user_id: id, ...put }));
       // a rich company that was never checked is kept, but stays off the leaderboard until the developer allows it
