@@ -58,7 +58,7 @@ test('MAP-R5f client keeps an unsaved company in memory during network failure',
  assert.doesNotMatch(cloud,/location\.reload\(\)/);
 });
 test('MAP-R5f conflicting cloud revision is not treated as an acknowledged save',()=>{
- assert.match(endpoint,/row\.saved !== body\.base && row\.saved !== body\.saved/);
+ assert.match(endpoint,/decideSaveRevision\(row, body, text\)/);
  assert.match(endpoint,/\.eq\("saved", row\.saved\)/);
  assert.match(cloud,/if\(r\?\.clash&&parse\(r\)\)/);
  assert.match(cloud,/clash=r;legacy=d;ask\(\)/);
@@ -78,4 +78,31 @@ test('MAP-R5f release gate: planned region 18 remains absent from live map regis
  const src=fs.readFileSync(path.resolve(__dirname,'../src/economy.ts'),'utf8');
  const reg=src.slice(src.indexOf('const MAPS='),src.indexOf('const DIST='));
  assert.doesNotMatch(reg,/\b18:\s*\{/);
+});
+
+test('MAP-R5f.2 exact replay only: same timestamp with changed buildings is a conflict',async()=>{
+ const src=fs.readFileSync(path.resolve(__dirname,'../supabase/functions/save/revisions.js'),'utf8');
+ const {decideSaveRevision:decide}=await import('data:text/javascript,'+encodeURIComponent(src));
+ const a=JSON.stringify({v:1,saved:100,b:{'1:1':{k:'shop1',l:1}}});
+ const b=JSON.stringify({v:1,saved:100,b:{'1:1':{k:'shop1',l:2}}});
+ const row={saved:100,data:a};
+ assert.equal(decide(row,{saved:100,base:100},a),'replay');
+ assert.equal(decide(row,{saved:100,base:100},b),'clash');
+ assert.equal(decide(row,{saved:101,base:99},b),'clash');
+ assert.equal(decide(row,{saved:101,base:99,force:true},b),'clash');
+ assert.equal(decide(row,{saved:99,base:100,force:true},b),'stale');
+ assert.equal(decide(row,{saved:101,base:100},b),'write');
+ assert.equal(decide(null,{saved:101,base:0},b),'write');
+ assert.equal(decide(null,{saved:101,base:100},b),'clash');
+ assert.equal(decide(row,{saved:NaN,base:100},b),'invalid');
+ assert.equal(decide(row,{saved:101,base:-1},b),'invalid');
+});
+test('MAP-R5f.2 server guards a stale write before any economy or leaderboard side effects',()=>{
+ const revision=endpoint.indexOf('const decision = decideSaveRevision(row, body, text)');
+ const validation=endpoint.indexOf('const r = guard.check(prev, next, row?.meta ?? null, now)');
+ const update=endpoint.indexOf('.eq("saved", row.saved)');
+ assert.ok(revision>0 && validation>revision && update>validation);
+ assert.match(endpoint,/decision === "replay"/);
+ assert.match(endpoint,/decision === "clash"/);
+ assert.match(endpoint,/decision === "stale"/);
 });
