@@ -15,3 +15,6 @@
 - Automated tests run a mocked DOM/Three.js environment to verify actual open/rotate/zoom, context lifecycle, panel redraw reattachment, unsupported region guarding, GPU cleanup and mobile resolution caps.
 - **Physical iPhone Safari visual, thermal, GPU memory and FPS validation is still UNVERIFIED.** Mock tests and CI cannot certify WebGL shading or visual quality.
 - This Draft PR depends on unmerged R7B.1 #84, R7B #83 and R7A #82. Do not merge or deploy without explicit user authorization.
+
+## CI workflow handling
+The repository's pull_request workflow targets `main` only, so Draft PR #85 temporarily targets `main` for combined tests. Restore the base to `feature/r7b1-ecotech-3d-assets` after verification. This is not approval for merge or deployment.
