@@ -31,6 +31,8 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 
 12. **MAP-R5c (this PR):** run a design-only Tropical Paradise Island (candidate 18) affordability and HQ/predecessor/discovery sensitivity harness, preserve old maps and synthetic legacy save fields, and document unresolved production release gates. No runtime new island, unlock, migration, costs or production economy changes. See `docs/MAP_R5C_ECONOMY_SAVE_READINESS.md`.
 
+13. **MAP-R5d (this PR):** execute the compiled production economy's passive income, wages, daily upkeep and level formulas across three synthetic business portfolios and 365 standardized test steps; replay actual compiled `readSave` on synthetic old/future-map save shapes. No real Supabase connection, new maps, approved pricing, production goods or gameplay edits; see `docs/MAP_R5D_ENGINE_SIMULATION.md`.
+
 ### Gates
 
 Run the full TypeScript build, automated tests, save parity and GitHub Pages deploy. Check iPhone Safari with the opt-in `?renderStats=1` overlay and compare dense-map performance before extending decorative density.
