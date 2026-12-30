@@ -94,7 +94,42 @@ function blob(w,l){if(!blobMat){const c=document.createElement('canvas');c.width
  const m=new THREE.Mesh(blobGeo,blobMat);m.scale.set(w*1.45,1,l*1.22);m.position.y=.02;m.renderOrder=-1;return m}
 const SIZE={van:[2,4.7],box:[2.35,6.6],semi:[2.45,10],cont:[2.45,10]};
 
+/* MAP-R2: purely visual park visitors. Batched instances, no traffic AI or economy state.
+   Keep paths inside existing public parks; density is limited separately on phones. */
+const pedestrianCap=(mobile:boolean)=>mobile?8:24;
+let pedestrianVisuals:any=null;
+function createParkPedestrians(w,rows,hw,hd){
+ pedestrianVisuals=null;
+ const cap=pedestrianCap(mobileWebGL()),spots:any[]=[];
+ for(let r=0;r<rows.length&&spots.length<cap;r++)for(let c=0;c<rows[r].length&&spots.length<cap;c++){
+  if(rows[r][c][1]!=='p')continue;
+  const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
+  for(let k=0;k<(mobileWebGL()?1:2)&&spots.length<cap;k++)spots.push({x,z,phase:(r*13+c*7+k*3)*1.7,speed:.3+(k%2)*.08});
+ }
+ if(!spots.length)return;
+ const bodies=new THREE.InstancedMesh(new THREE.CylinderGeometry(.24,.3,1.05,6),new THREE.MeshLambertMaterial({color:'#ffffff'}),spots.length);
+ const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.26,6,4),new THREE.MeshLambertMaterial({color:'#ffffff'}),spots.length);
+ const colors=['#376b91','#d18a51','#6a8a55','#a46d88','#606c83'],skin=['#dbb38b','#ad785a','#e1bc99','#916648'];
+ for(let i=0;i<spots.length;i++){bodies.setColorAt(i,new THREE.Color(colors[i%colors.length]));heads.setColorAt(i,new THREE.Color(skin[i%skin.length]));}
+ bodies.frustumCulled=false;heads.frustumCulled=false;bodies.castShadow=false;heads.castShadow=false;
+ bodies.name='park-visitors-body';heads.name='park-visitors-head';w.g.add(bodies,heads);
+ pedestrianVisuals={bodies,heads,spots};
+ updateParkPedestrians(0);
+}
+function updateParkPedestrians(time:number){
+ if(!pedestrianVisuals)return;
+ const {bodies,heads,spots}=pedestrianVisuals;
+ for(let i=0;i<spots.length;i++){
+  const p=spots[i],angle=time*p.speed+p.phase;
+  // The visual-only circular path avoids the central park fountain.
+  const x=p.x+Math.cos(angle)*10,z=p.z+Math.sin(angle)*10,bob=Math.sin(angle*12)*.045;
+  bodies.setMatrixAt(i,_m.makeTranslation(x,1.02+bob,z));
+  heads.setMatrixAt(i,_m.makeTranslation(x,1.92+bob,z));
+ }
+ bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
+}
 function loadMap(id){
+ pedestrianVisuals=null;
  if(W){free(W.g);W.unit.forEach(u=>free(u.o))}
  const T=THEME[id],rows=LAYOUT[id].map(r=>r.split(' ')),RN=rows.length,CN=rows[0].length,hw=CN*20,hd=RN*20;rnd.seed(id);
  const w:World=W={id,g:new THREE.Group,hw,hd,A:hw+11,B:hd+11,plots:{},unit:[],cars:[],anim:[],RN,CN,view:null};scene.add(w.g);fitShadow(w);
@@ -164,6 +199,7 @@ function loadMap(id){
  {const r=26,pts=outline(3.4);for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],len=a.distanceTo(b),n=Math.max(1,Math.round(len/6));for(let j=0;j<n;j++){const k=(j+rnd())/n,x=a.x+(b.x-a.x)*k,z=a.y+(b.y-a.y)*k;if(x>hw&&Math.abs(z)<24)continue;if(z>hd&&x>w.quay.x0-6&&x<w.quay.x1+6)continue;if(z>hd&&Math.abs(x-w.ferry.x)<9)continue;
    const q=rnd();if(q<.34)g.add('rock',x+(rnd()-.5)*2,-.7,z+(rnd()-.5)*2,rnd()*6,.6+rnd()*1.1);else if(q<(id===1||id===5?.56:.42))trees.push([x,z,.85+rnd()*.45,id===2||id===4?2:3,-.55])}}}
  w.g.add(g.mesh());
+ createParkPedestrians(w,rows,hw,hd);
  // trees: instanced, one draw call for each kind
  const leaf=new THREE.Color(LEAF[id]);for(const[k,name]of[[0,'oak'],[0,'maple'],[1,id===5?'blossom':'pine'],[2,'bush'],[3,'palm']] as [number,string][]){const l=trees.filter((t,i)=>t[3]===k&&(k!==0||(i%3===0)===(name==='maple')));if(!l.length)continue;const q=new Geo;q.add(name);const m=new THREE.InstancedMesh(q.geoms().solid,MAT.solid,l.length);l.forEach((t,i)=>{_m.compose(_v.set(t[0],t[4]??.1,t[1]),_q.setFromEuler(_e.set(0,t[0]*7+t[1],0)),new THREE.Vector3(t[2],t[2]*(.88+(i%5)*.07),t[2]));m.setMatrixAt(i,_m);m.setColorAt(i,_c.copy(leaf).multiplyScalar(.9+(i*7%5)*.055))});m.name=name;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;w.g.add(m)}
  const lamps=[],along=[];for(let c=0;c<=CN;c++)for(let r=0;r<RN;r++)for(const s of[-8,8]){lamps.push([c*40-hw+(c===CN?-1:1)*4.3,r*40-hd+20+s]);along.push(0)}for(let c=0;c<CN;c++)for(let r=0;r<=RN;r++){lamps.push([c*40-hw+20,r*40-hd+(r===RN?-1:1)*4.3]);along.push(1.5708)}lampSet(w,lamps,i=>along[i]);
@@ -232,6 +268,7 @@ function payAt(u){ // where on screen a delivery paid out
  if(u.mode==='ship'){const s=W.sh.find(s=>s.u===u);return s?new THREE.Vector3(s.x,14,s.z):null}if(u.mode==='train'){const t=W.tr[u.i];return t?t[2].position.clone().setY(6):null}const m=W.unit.find(m=>m.u===u);return m?new THREE.Vector3(m.x,5,m.z):null}
 
 function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t;
+ updateParkPedestrians(t);
  stepWind(t);for(const m of W.unit)stepMover(m,dt);
  if(W.trainVisualLevel!==trainEvolutionLevel()&&S.trains>0)buildUnits();
  const L=railLen(W);W.trS=(W.trS||0)+dt*trainScenePace();for(const tr of W.tr)tr.forEach((o,j)=>{const p=railAt(W,W.trS-j*7.3+tr.i*L/Math.max(1,W.tr.length));o.position.set(p.x,.34,p.z);o.rotation.y=Math.atan2(p.dx,p.dz)});
