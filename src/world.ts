@@ -156,6 +156,38 @@ function updateParkPedestrians(time:number){
  }
  bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
 }
+/* MAP-R4a: low-cost wet-asphalt highlights. The sheen geometry is one batched
+   overlay per active map (not screen-space reflections or an additional render pass). */
+const wetRoadSheen=(wet:number,nightLevel:number,saver:boolean,mobile:boolean)=>
+ Math.max(0,Math.min(.26,wet))*(.42+.46*Math.max(0,Math.min(1,nightLevel)))*(saver?.6:mobile?.8:1);
+let wetRoadMaterial:any=null;
+function addWetRoadHighlights(w,rows,hw,hd){
+ const RN=rows.length,CN=rows[0].length,g=new Geo;
+ // Stay in asphalt corridors; do not cover lot floors, zebra crossings, or intersections.
+ for(let c=0;c<=CN;c++)for(let r=0;r<RN;r++){
+  const x=c*40-hw,z=(r+.5)*40-hd;
+  for(const side of[-1,1])g.box(x+side*2.6,.052,z+side*5,1.15,.009,5.3,'#8095a0');
+ }
+ for(let r=0;r<=RN;r++)for(let c=0;c<CN;c++){
+  const x=(c+.5)*40-hw,z=r*40-hd;
+  for(const side of[-1,1])g.box(x+side*5,.052,z+side*2.6,5.3,.009,1.15,'#8095a0');
+ }
+ if(!wetRoadMaterial)wetRoadMaterial=new THREE.MeshBasicMaterial({
+  color:'#d1e4ec',vertexColors:true,transparent:true,opacity:0,
+  depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
+ });
+ const mesh=new THREE.Mesh(g.geoms().solid,wetRoadMaterial);
+ mesh.name='weather-wet-asphalt';mesh.castShadow=false;mesh.receiveShadow=false;
+ mesh.frustumCulled=false;mesh.visible=false;
+ w.g.add(mesh);(w as any).wetRoad=mesh;
+}
+function updateWetRoadHighlights(w,wet:number,nightLevel:number){
+ if(!wetRoadMaterial||!w)return;
+ const intensity=wetRoadSheen(wet,nightLevel,!!S.set.saver,mobileWebGL());
+ wetRoadMaterial.opacity=intensity;
+ const overlay=(w as any).wetRoad;
+ if(overlay)overlay.visible=intensity>.008;
+}
 function loadMap(id){
  pedestrianVisuals=null;
  if(W){free(W.g);W.unit.forEach(u=>free(u.o))}
@@ -227,6 +259,7 @@ function loadMap(id){
  {const r=26,pts=outline(3.4);for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],len=a.distanceTo(b),n=Math.max(1,Math.round(len/6));for(let j=0;j<n;j++){const k=(j+rnd())/n,x=a.x+(b.x-a.x)*k,z=a.y+(b.y-a.y)*k;if(x>hw&&Math.abs(z)<24)continue;if(z>hd&&x>w.quay.x0-6&&x<w.quay.x1+6)continue;if(z>hd&&Math.abs(x-w.ferry.x)<9)continue;
    const q=rnd();if(q<.34)g.add('rock',x+(rnd()-.5)*2,-.7,z+(rnd()-.5)*2,rnd()*6,.6+rnd()*1.1);else if(q<(id===1||id===5?.56:.42))trees.push([x,z,.85+rnd()*.45,id===2||id===4?2:3,-.55])}}}
  w.g.add(g.mesh());
+ addWetRoadHighlights(w,rows,hw,hd);
  createParkPedestrians(w,rows,hw,hd);
  // trees: instanced, one draw call for each kind
  const leaf=new THREE.Color(LEAF[id]);for(const[k,name]of[[0,'oak'],[0,'maple'],[1,id===5?'blossom':'pine'],[2,'bush'],[3,'palm']] as [number,string][]){const l=trees.filter((t,i)=>t[3]===k&&(k!==0||(i%3===0)===(name==='maple')));if(!l.length)continue;const q=new Geo;q.add(name);const m=new THREE.InstancedMesh(q.geoms().solid,MAT.solid,l.length);l.forEach((t,i)=>{_m.compose(_v.set(t[0],t[4]??.1,t[1]),_q.setFromEuler(_e.set(0,t[0]*7+t[1],0)),new THREE.Vector3(t[2],t[2]*(.88+(i%5)*.07),t[2]));m.setMatrixAt(i,_m);m.setColorAt(i,_c.copy(leaf).multiplyScalar(.9+(i*7%5)*.055))});m.name=name;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;w.g.add(m)}
@@ -356,7 +389,7 @@ function animate(dt){elapsed+=dt;const t=elapsed;waterU.t.value=t;U.time.value=t
  const ph=(S.t%300)/300;let n=S.set.sky==='day'?0:S.set.sky==='night'?1:S.set.sky==='sunset'?.4:ph<.55?0:ph<.65?(ph-.55)*10:ph<.9?1:1-(ph-.9)*10;night+=(n-night)*Math.min(1,dt*2);const dusk=4*night*(1-night);
  sky.copy(HAZE).lerp(NIGHTC,night).lerp(DUSK,dusk*.55);if(launchT>13&&!homing())sky.lerp(_c.set('#04070f'),Math.min(1,(launchT-13)/7));scene.background=sky;scene.fog.color.copy(sky);waterU.night.value=night;
  sun.intensity=2.9-2.25*night;sun.color.set('#ffe6bd').lerp(_c.set('#8fb0ff'),night).lerp(_c.set('#ff9a5c'),dusk*.6);hemi.intensity=1.6-.85*night;hemi.color.set('#d4e8ff').lerp(_c.set('#6d8ad8'),night);
- storm+=((evOn('storm')||galeOn()?1:0)-storm)*Math.min(1,dt*1.5);if(storm>.01){sky.lerp(_c.set('#6b8290').multiplyScalar(1-.6*night),storm*.8);scene.fog.color.copy(sky);sun.intensity*=1-.62*storm;hemi.intensity*=1-.22*storm;waterU.night.value=Math.max(night,storm*.42)}R.toneMappingExposure+=(renderExposureTarget(night,storm)-R.toneMappingExposure)*Math.min(1,dt*1.5);envLevels((1-.82*night)*(1-.45*storm));rain.visible=storm>.03;if(rain.visible){rain.position.set(C.x,-(t*85%90),C.z);rain.material.opacity=storm*.6}
+ storm+=((evOn('storm')||galeOn()?1:0)-storm)*Math.min(1,dt*1.5);if(storm>.01){sky.lerp(_c.set('#6b8290').multiplyScalar(1-.6*night),storm*.8);scene.fog.color.copy(sky);sun.intensity*=1-.62*storm;hemi.intensity*=1-.22*storm;waterU.night.value=Math.max(night,storm*.42)}updateWetRoadHighlights(W,storm,night);R.toneMappingExposure+=(renderExposureTarget(night,storm)-R.toneMappingExposure)*Math.min(1,dt*1.5);envLevels((1-.82*night)*(1-.45*storm));rain.visible=storm>.03;if(rain.visible){rain.position.set(C.x,-(t*85%90),C.z);rain.material.opacity=storm*.6}
  MAT.glass.emissiveIntensity=Math.max(night*1.05,storm*.45);MAT.light.emissiveIntensity=.45+night*1.5+(.12*Math.sin(t*4));curtainM.opacity=.42+.1*night;W.pool.visible=night>.05;W.pool.material.opacity=night*.5}
 
 /* camera */
