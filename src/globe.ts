@@ -305,6 +305,52 @@ function regionPreview(m:number){
   <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically. Existing region preview only. Unlock rules and costs remain unchanged.</p>
  </section>`;
 }
+/* MAP-R6E: read-only global trade and calendar integration; never mutates economy or reveals hidden islands. */
+const regionalTradeSummary=(m:number)=>{
+ const orders=S.orders.filter(o=>o&&Number.isFinite(o.left)&&(o.from||1)===m||o&&Number.isFinite(o.left)&&o.m===m);
+ const inbound=orders.filter(o=>o.m===m).length;
+ const outbound=orders.filter(o=>(o.from||1)===m).length;
+ const capacity=shipSlots();
+ const demand=Object.keys(WANTS[m]||{}).filter(g=>!!GOODS[g]&&WANTS[m][g]>1).sort((a,b)=>WANTS[m][b]-WANTS[m][a]).slice(0,3);
+ const supply=Object.keys(WANTS[m]||{}).filter(g=>!!GOODS[g]&&WANTS[m][g]<1).sort((a,b)=>WANTS[m][a]-WANTS[m][b]).slice(0,3);
+ return {orders,inbound,outbound,capacity,used:S.orders.length,demand,supply};
+};
+const regionTradeEventsCard=(m:number)=>{
+ if(!MAPS[m]||!known(m))return '';
+ const v=regionalTradeSummary(m);
+ const goodList=(ids:string[],empty:string)=>ids.length?ids.map(g=>`<span class="trade-goods-chip"><b>${esc(GOODS[g].n)}</b><small>Base demand ×${WANTS[m][g].toFixed(2)}</small></span>`).join(''):`<span class="note">${empty}</span>`;
+ const routes=v.orders.map(o=>{
+  const from=o.from||1;
+  const fromName=MAPS[from]&&known(from)?MAPS[from].n:'Unknown island';
+  const toName=MAPS[o.m]&&known(o.m)?MAPS[o.m].n:'Unknown island';
+  const duration=o.total>0?o.total:0,progress=duration?Math.min(100,Math.max(0,Math.round((1-o.left/duration)*100))):0;
+  const held=!!o.held,good=GOODS[o.g];
+  return `<article class="trade-route"><div class="trade-route-top"><b>${esc(fromName)} → ${esc(toName)}</b><span>${held?'Paused · pirate incident':'Sailing'}</span></div>
+   <p>${good?esc(good.n):'Goods'} · ${Math.max(0,Math.floor(o.q||0))} units · payout on arrival ${fmt(Math.max(0,o.pay||0))}</p>
+   <div class="trade-route-progress" role="progressbar" aria-label="Shipment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
+   <small>${held?'Shipment paused until pirate incident resolved':Math.max(0,Math.ceil(o.left))+'s remaining (game time)'}</small>
+  </article>`;
+ }).join('')||'<p class="note">No active shipments touching this region.</p>';
+ const daily=CLOCK.ready?CAL_DAILY[CAL.daily(S.cal.d)]:null;
+ const weekly=CLOCK.ready?CAL_WEEKLY[CAL.weekly(S.cal.w)]:null;
+ const liveEvent=S.ev&&EVENTS[S.ev.k]&&S.ev.end>S.t?EVENTS[S.ev.k]:null;
+ const events=CLOCK.ready?`<div class="trade-event"><b>Daily · ${daily?esc(daily.n):'No scheduled event'}</b><p>${daily?esc(daily.d):''}</p></div>
+ <div class="trade-event"><b>Weekly · ${weekly?esc(weekly.n):'No scheduled event'}</b><p>${weekly?esc(weekly.d):''}</p></div>`:'<p class="note">Event schedule will appear after server clock verification.</p>';
+ return `<section class="region-trade-events" aria-label="Global trade and regional events hub">
+  <div class="trade-events-head"><div><h3>Global trade &amp; events</h3><p>${esc(MAPS[m].n)} · existing market and calendar data</p></div><span>${v.used} / ${v.capacity} slots used</span></div>
+  <div class="trade-stats"><div><small>Incoming routes</small><b>${v.inbound}</b></div><div><small>Outgoing routes</small><b>${v.outbound}</b></div></div>
+  <h4>Regional market signals</h4>
+  <p class="note">Base demand only, not a sale quote. Live prices change with market pressure and events.</p>
+  <div class="trade-signal-label">Higher local demand</div><div class="trade-goods">${goodList(v.demand,'No strong demand signals.')}</div>
+  <div class="trade-signal-label">Lower local demand</div><div class="trade-goods">${goodList(v.supply,'No low-demand signals.')}</div>
+  <h4>Active shipping routes</h4><div class="trade-routes">${routes}</div>
+  <h4>Economic events</h4>
+  ${liveEvent?`<div class="trade-event"><b>Active economy event · ${esc(liveEvent.n)}</b><p>${esc(liveEvent.d)}</p></div>`:''}
+  ${events}
+  <div class="trade-events-actions"><button type="button" class="b alt" data-a="open|trade|${m}">Open trade market</button><button type="button" class="b alt" data-a="go|cal">Event calendar</button></div>
+  <p class="note">Events are global, not newly added region-specific bonuses. Shipments, prices, payouts, risk and event rules are unchanged.</p>
+ </section>`;
+};
 (V as any).map = () => {
   const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map; if (!known(m)) return unknownPage(m);
   const M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l: string[]) => l.map(g => GOODS[g].n).join(', ');
@@ -315,7 +361,7 @@ function regionPreview(m:number){
     ${islandChips(m)}
     <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
-    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
+    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${regionTradeEventsCard(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${birdChips()}
