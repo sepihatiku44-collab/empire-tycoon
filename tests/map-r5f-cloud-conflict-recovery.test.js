@@ -86,16 +86,19 @@ test('MAP-R5f.2 exact replay only: same timestamp with changed buildings is a co
  const a=JSON.stringify({v:1,saved:100,b:{'1:1':{k:'shop1',l:1}}});
  const b=JSON.stringify({v:1,saved:100,b:{'1:1':{k:'shop1',l:2}}});
  const row={saved:100,data:a};
+ const newer=JSON.stringify({v:1,saved:101,b:{'1:1':{k:'shop1',l:2}}});
+ const older=JSON.stringify({v:1,saved:99,b:{'1:1':{k:'shop1',l:2}}});
  assert.equal(decide(row,{saved:100,base:100},a),'replay');
  assert.equal(decide(row,{saved:100,base:100},b),'clash');
- assert.equal(decide(row,{saved:101,base:99},b),'clash');
- assert.equal(decide(row,{saved:101,base:99,force:true},b),'clash');
- assert.equal(decide(row,{saved:99,base:100,force:true},b),'stale');
- assert.equal(decide(row,{saved:101,base:100},b),'write');
- assert.equal(decide(null,{saved:101,base:0},b),'write');
- assert.equal(decide(null,{saved:101,base:100},b),'clash');
+ assert.equal(decide(row,{saved:101,base:99},newer),'clash');
+ assert.equal(decide(row,{saved:101,base:99,force:true},newer),'clash');
+ assert.equal(decide(row,{saved:99,base:100,force:true},older),'stale');
+ assert.equal(decide(row,{saved:101,base:100},newer),'write');
+ assert.equal(decide(null,{saved:101,base:0},newer),'write');
+ assert.equal(decide(null,{saved:101,base:100},newer),'clash');
  assert.equal(decide(row,{saved:NaN,base:100},b),'invalid');
- assert.equal(decide(row,{saved:101,base:-1},b),'invalid');
+ assert.equal(decide(row,{saved:101,base:-1},newer),'invalid')
+ assert.equal(decide(row,{saved:101,base:100},b),'invalid');
 });
 test('MAP-R5f.2 server guards a stale write before any economy or leaderboard side effects',()=>{
  const revision=endpoint.indexOf('const decision = decideSaveRevision(row, body, text)');
