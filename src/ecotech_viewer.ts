@@ -32,6 +32,17 @@ function ecotechViewerDispose(){
  v.renderer.forceContextLoss();
  v.canvas.remove();
 }
+/* Keep the same canvas/context when background HUD refresh rerenders the Map sheet.
+   These helpers must be called on either side of replacing #body.innerHTML. */
+function ecotechViewerBeforeRender(){
+ const v=ecoViewerSession;if(v&&!v.disposed)v.canvas.remove();
+}
+function ecotechViewerAfterRender(){
+ const v=ecoViewerSession;if(!v||v.disposed)return;
+ const next=document.getElementById('eco-viewer-stage');
+ if(!next||!ui||ui.v!=='map'||GL.futureSel!==17){ecotechViewerDispose();return}
+ v.host=next;next.replaceChildren(v.canvas);ecotechViewerRender();
+}
 function ecotechViewerRender(){
  const v=ecoViewerSession;if(!v||v.disposed||!v.host.isConnected||document.hidden)return;
  const width=Math.max(1,Math.round(v.host.clientWidth)),height=240;
@@ -43,7 +54,7 @@ function ecotechViewerRender(){
  v.renderer.render(v.scene,v.camera);
 }
 function ecotechViewerOpen(id:string){
- if(!ecoViewerAllowed(id,GL.futureSel,GL.futureSel)||!ui||ui.v!=='map'||GL.futureSel!==17)return false;
+ if(!ecoViewerAllowed(id,17,GL.futureSel)||!ui||ui.v!=='map'||GL.futureSel!==17)return false;
  const host=document.getElementById('eco-viewer-stage');
  if(!host||!host.isConnected)return false;
  ecotechViewerDispose();
