@@ -39,7 +39,7 @@ test('MAP-R4b puddles stay inside existing road corridors and away from intersec
   const [x,y,z,r,R,h]=v;
   const distX=Math.abs(((x+160+20)%40)-20);
   const distZ=Math.abs(((z+160+20)%40)-20);
-  assert.ok((distX<=2.2&&distZ<=5.2)||(distZ<=2.2&&distX<=5.2));
+  assert.ok((distX<=2.2&&distZ>=14.5)||(distZ<=2.2&&distX>=14.5));
   assert.ok(y>=.052&&y+h<=.066);
   assert.ok(r>0&&r<=1.3);
   assert.ok(R>0&&R<=1.3);
