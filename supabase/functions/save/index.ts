@@ -1,6 +1,7 @@
 // The only way a company reaches the cloud. Checks each save against the last one with the game's own rules.
 // rules.js is built from src/ by build.sh; the import is pinned to a commit so what runs here never changes by itself.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { decideSaveRevision } from "./revisions.js";
 import { rules } from "https://cdn.jsdelivr.net/gh/sepihatiku44-collab/empire-tycoon@e2e7c29dd0da928ede0f5e68c2157c3a0aec2f58/supabase/functions/save/rules.js";
 
 const guard = rules();
@@ -21,9 +22,12 @@ Deno.serve(async (req) => {
     if (text.length > 190000 || !Number.isSafeInteger(body.saved)) return reply({ error: "Bad request" }, 400);
     const row = must(await db.from("saves").select("saved,data,meta,trusted").eq("user_id", id).maybeSingle());
     const back = (extra: object) => reply({ ...extra, saved: row?.saved, data: row?.data });
-    // another device saved in between: let the player choose
-    if (row && !body.force && row.saved !== body.base && row.saved !== body.saved) return back({ clash: true });
-    if (row && row.saved === body.saved) return reply({ ok: true });
+    // Atomic revision policy: identical payload retries are safe; timestamps alone are not.
+    const decision = decideSaveRevision(row, body, text);
+    if (decision === "invalid") return reply({ error: "Invalid save revision" }, 400);
+    if (decision === "replay") return reply({ ok: true });
+    if (decision === "clash") return row ? back({ clash: true }) : reply({ clash: true, saved: 0, data: null }, 409);
+    if (decision === "stale") return row ? back({ refused: "Save timestamp must advance" }) : reply({ refused: "Save timestamp must advance" });
     const next = parse(text), prev = row ? parse(row.data) : null, now = Date.now();
     const r = guard.check(prev, next, row?.meta ?? null, now);
     if (r.why) {
@@ -31,7 +35,7 @@ Deno.serve(async (req) => {
       return row ? back({ refused: r.why }) : reply({ refused: r.why });
     }
     const trusted = row ? row.trusted : r.trusted, put = { saved: body.saved, data: text, meta: r.meta, worth: r.net, trusted };
-    if (row) { const hit = must(await db.from("saves").update(put).eq("user_id", id).eq("saved", row.saved).select("saved")); if (!hit.length) return reply({ error: "Try again" }, 409) }
+    if (row) { const hit = must(await db.from("saves").update(put).eq("user_id", id).eq("saved", row.saved).select("saved")); if (!hit.length) {\n      const latest = must(await db.from("saves").select("saved,data").eq("user_id", id).maybeSingle());\n      return reply({ clash: true, saved: latest?.saved ?? 0, data: latest?.data ?? null }, 409);\n    } }
     else {
       must(await db.from("saves").insert({ user_id: id, ...put }));
       // a rich company that was never checked is kept, but stays off the leaderboard until the developer allows it
