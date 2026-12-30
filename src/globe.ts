@@ -12,6 +12,20 @@ const globeReduceMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers
 const globeQuality=globeQualityProfile(innerWidth,typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches,globeReduceMotion());
 const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
+/* R7A survey is separate from live WHERE/MAPS, routes, cloud saves, and island shader. */
+const futureGlobeVector=(id:number)=>{const site=futureWorldSite(id);if(!site)return null;const [x,y,z]=futureWorldCoordinates(site);return new THREE.Vector3(x,y,z)};
+const futureWorldOverview=()=>{
+ const sites=FUTURE_WORLD_SITES.map(site=>`<button type="button" class="future-world-site" data-a="future|${site.id}" aria-label="Preview planned Region ${site.id}, ${esc(site.name)}. Unavailable"><span class="future-site-number">${site.id}</span><span><b>${esc(site.name)}</b><small>${esc(site.category)} · ${esc(site.biome)}</small></span><span class="future-site-lock" aria-hidden="true">◇</span></button>`).join('');
+ const selected=futureWorldSite(GL.futureSel);
+ return `<section class="future-world-roadmap" aria-label="Future world survey, planning only">
+ <div class="future-world-title"><div><h3>Future world survey</h3><p>8 proposed sites · planning only</p></div><span>LOCKED</span></div>
+ <p class="note">Tap a survey marker to inspect its position. No land purchase, expedition, new buildings or Cloud Save changes are available.</p>
+ ${selected?`<div class="future-world-preview" role="status"><b>Survey ${selected.id}: ${esc(selected.name)}</b><span>${esc(selected.category)} · ${esc(selected.biome)}</span><small>Preview location only. Gameplay unavailable.</small></div>`:''}
+ <div class="future-world-grid">${sites}</div>
+ <p class="note">Region 18 remains NO GO. Regions 1–16 are unaffected.</p>
+ </section>`;
+};
+
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
  float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
  float fbm(vec3 p){return n3(p)*.5+n3(p*2.1)*.27+n3(p*4.3)*.15+n3(p*8.7)*.08;}`;
@@ -111,6 +125,17 @@ function globeBuild() {
   GL.isle = {}; for (const m of Object.keys(WHERE)) sc.add(GL.isle[m] = islandMesh(+m));
   // unexplored islands lie under a bank of fog
   GL.fog = {}; for (const m of Object.keys(WHERE).map(Number)) if ((MAPS as any)[m].hide) { const u = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u), f = new THREE.Group; for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1.5 * Math.sqrt(i / 16), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#dfe8ee', transparent: true, opacity: .85, depthWrite: false })); s.position.set(Math.cos(a) * r, .22 + (i % 3) * .06, Math.sin(a) * r); s.scale.setScalar(1.7 + i % 4 * .25); f.add(s) } f.position.copy(u).multiplyScalar(GR); f.quaternion.copy(q); sc.add(f); GL.fog[m] = f }
+  // R7A: lightweight non-playable survey markers, not island meshes.
+  GL.futureMarkers=new THREE.Group;
+  const futureRingGeo=new THREE.RingGeometry(.16,.23,24);
+  const futureRingMat=new THREE.MeshBasicMaterial({color:'#d2b279',side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false,depthTest:true});
+  for(const site of FUTURE_WORLD_SITES){
+   const u=futureGlobeVector(site.id),ring=new THREE.Mesh(futureRingGeo,futureRingMat);
+   ring.position.copy(u).multiplyScalar(GR+.17);
+   ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),u);
+   ring.userData.siteId=site.id;GL.futureMarkers.add(ring);
+  }
+  sc.add(GL.futureMarkers);
   GL.lane = new THREE.Group; GL.fleet = new THREE.Group; GL.tags = new THREE.Group; GL.sats = new THREE.Group; sc.add(GL.lane, GL.fleet, GL.tags, GL.sats);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.62, 1.74, 64), new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); GL.ring = ring; sc.add(ring);
   const alarm = GL.alarm = new THREE.Mesh(new THREE.RingGeometry(.46, .54, 48), new THREE.MeshBasicMaterial({ color: '#ff3b30', transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); alarm.visible = false; sc.add(alarm);
@@ -171,6 +196,13 @@ function globeStep(dt: number) {
    if(!selected&&(x<64||x>w-64||y<topLimit||y>bottomLimit||occupied.some(q=>Math.abs(q.x-x)<(wide?150:125)&&Math.abs(q.y-y)<(wide?54:47)))){s.visible=false;continue}
    occupied.push({x,y});
   }
+  // Hide R7A markers on the far side or beneath the touch sheet.
+  if(GL.futureMarkers)for(const marker of GL.futureMarkers.children){
+   const u=futureGlobeVector(marker.userData.siteId),v=u.dot(look);
+   const p=marker.position.clone().project(c),x=(p.x+1)*w*.5,y=(1-p.y)*h*.5;
+   marker.visible=v>.31&&x>25&&x<w-25&&y>topLimit&&y<bottomLimit;
+   marker.scale.setScalar(marker.userData.siteId===GL.futureSel?1.3:1);
+  }
   if (GL.pirate) { const s = GL.pirate.children[GL.pirate.children.length - 1]; plate(s, wide ? 40 : 32) }
   GL.ring.position.copy(onGlobe(GL.sel)).multiplyScalar(GR + .05); GL.ring.lookAt(onGlobe(GL.sel).multiplyScalar(40)); GL.ring.scale.setScalar(1 + Math.sin(t * 3) * .03);
   birdsStep(t, dt);
@@ -189,7 +221,15 @@ function globeDrag(dx: number, dy: number, now = performance.now()) { GL.loose =
 function globeTap(x: number, y: number) {
   let best = 0, bd = 46; const look = GL.cam.position.clone().normalize();
   for (const m of Object.keys(WHERE).map(Number)) for (const h of [GR, GR + 2.25]) { const u = onGlobe(m); if (u.dot(look) < .25) continue; const p = u.multiplyScalar(h).project(GL.cam), d = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y) / (GL.d < .7 ? 1.4 : 1); if (d < bd) { bd = d; best = m } }
-  const b = birdTap(x, y, bd); if (b) (ACT as any).sat(b); else if (best) (ACT as any).isle(best);
+  let future=0,fd=Math.min(bd,32);
+  if(GL.futureMarkers)for(const marker of GL.futureMarkers.children){
+   if(!marker.visible)continue;
+   const p=marker.position.clone().project(GL.cam);
+   const d=Math.hypot((p.x+1)*innerWidth*.5-x,(1-p.y)*innerHeight*.5-y);
+   if(d<fd){fd=d;future=marker.userData.siteId;}
+  }
+  const b=birdTap(x,y,Math.min(bd,fd));
+  if(b)(ACT as any).sat(b);else if(future)(ACT as any).future(future);else if(best)(ACT as any).isle(best);
 }
 
 /* ---------- the panel under the globe ---------- */
@@ -361,7 +401,7 @@ const regionTradeEventsCard=(m:number)=>{
     ${islandChips(m)}
     <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
-    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${regionTradeEventsCard(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
+    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${regionTradeEventsCard(m)}${futureWorldOverview()}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${birdChips()}
@@ -370,6 +410,11 @@ const regionTradeEventsCard=(m:number)=>{
 const baseSail = ACT.sail;
 Object.assign(ACT, {
   mapview: (mode:string) => {if(ui?.v!=='map')return;const p=$('panel');if(mode==='peek'){p.classList.remove('full');p.classList.toggle('map-peek');frameInset()}},
+  future: id => {const site=futureWorldSite(+id);if(!site||!GL.on||!ui||ui.v!=='map')return;
+   sfx.tap();GL.futureSel=site.id;aimAt(futureGlobeVector(site.id));
+   // Only camera orientation is changed. Never set GL.sel, ui.a, S.map or saved fields to planned IDs.
+   render(false);
+  },
   isle: m => { sfx.tap(); m = +m; GL.sel = m; aimAt(onGlobe(m)); if (ui && ui.v === 'map') { ui.a = m; render(false) } },
   sail: m => { if (!GL.on || calm) return baseSail(m); sfx.tap(); GL.fly = { m: +m, t: 0 }; ui.a = +m },
   explore: m => { const c = exploreCost(+m); spend(explore(+m), c, () => { sfx.big(); toast('The expedition has set sail', 'good') }) },
