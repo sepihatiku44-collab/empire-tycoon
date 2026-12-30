@@ -97,12 +97,15 @@ const SIZE={van:[2,4.7],box:[2.35,6.6],semi:[2.45,10],cont:[2.45,10]};
 /* MAP-R2: purely visual park visitors. Batched instances, no traffic AI or economy state.
    Keep paths inside existing public parks; density is limited separately on phones. */
 const pedestrianCap=(mobile:boolean)=>mobile?8:24;
+// Level-based visual population only: 1–3 walkers per developed commercial block.
+const pedestrianActivity=(totalLevels:number)=>totalLevels<=0?0:Math.min(3,1+Math.floor((totalLevels-1)/3));
 /* MAP-R2b: commercial pedestrians share the existing overall NPC budget.
    Walk beside their own commercial block; never route through a road/intersection. */
 const pedestrianPosition=(p:any,time:number)=>{
  const a=time*p.speed+p.phase;
  return p.kind==='sidewalk'
-  ?{x:p.x+p.side*16.15,z:p.z+Math.sin(a)*9.5,bob:Math.sin(a*12)*.025}
+  ?{x:p.x+p.side*16.15,z:p.z+Math.max(-1,Math.min(1,Math.sin(a)*1.28))*9.5,
+    bob:Math.abs(Math.sin(a))>=.78?0:Math.sin(a*12)*.025}
   :{x:p.x+Math.cos(a)*10,z:p.z+Math.sin(a)*10,bob:Math.sin(a*12)*.045};
 };
 let pedestrianVisuals:any=null;
@@ -115,13 +118,23 @@ function createParkPedestrians(w,rows,hw,hd){
   const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
   for(let k=0;k<(mobile?1:2)&&spots.length<parkBudget;k++)spots.push({kind:'park',x,z,phase:(r*13+c*7+k*3)*1.7,speed:.3+(k%2)*.08});
  }
- // In LAYOUT, 's' and 'L' designate commercial blocks. Walk along the
- // inner sidewalk edge (+/-16.15 from the block centre), not the vehicle lanes.
+ // In LAYOUT, 's' and 'L' designate commercial blocks. Only occupied
+ // player commercial plots generate visual foot traffic, using existing levels.
+ // The inner sidewalk edge (+/-16.15) is outside the building plots but inside roads.
+ const commercial:any[]=[];
  for(let r=0;r<rows.length&&spots.length<cap;r++)for(let c=0;c<rows[r].length&&spots.length<cap;c++){
   if(!['s','L'].includes(rows[r][c][1]))continue;
-  const x=(c+.5)*40-hw,z=(r+.5)*40-hd;
-  for(let k=0;k<(mobile?1:2)&&spots.length<cap;k++)
-   spots.push({kind:'sidewalk',x,z,side:(r+c+k)%2?1:-1,phase:(r*11+c*5+k*3)*1.3,speed:.24+(k%2)*.07});
+  const levels=PLOTS[w.id].filter(p=>p.r===r&&p.c===c&&p.zone==='C'&&!!S.b[p.id]).map(p=>S.b[p.id].l);
+  const total=levels.reduce((a,b)=>a+b,0),activity=pedestrianActivity(total);
+  if(activity)commercial.push({r,c,total,activity,x:(c+.5)*40-hw,z:(r+.5)*40-hd});
+ }
+ commercial.sort((a,b)=>b.total-a.total||a.r-b.r||a.c-b.c);
+ // Spread visitors across developed blocks first, then fill extra activity tiers.
+ for(let tier=0;tier<3&&spots.length<cap;tier++)for(const p of commercial){
+  if(spots.length>=cap)break;
+  if(tier>=p.activity)continue;
+  spots.push({kind:'sidewalk',x:p.x,z:p.z,side:(p.r+p.c+tier)%2?1:-1,
+   phase:(p.r*11+p.c*5+tier*3)*1.3,speed:.24+(tier%2)*.07});
  }
  if(!spots.length)return;
  const bodies=new THREE.InstancedMesh(new THREE.CylinderGeometry(.24,.3,1.05,6),new THREE.MeshLambertMaterial({color:'#ffffff'}),spots.length);

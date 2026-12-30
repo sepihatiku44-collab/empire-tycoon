@@ -40,7 +40,7 @@ test('MAP-R2b uses existing instanced meshes without changing economy or save st
  const part=source.slice(source.indexOf('const pedestrianCap='),source.indexOf('function loadMap(id)'));
  assert.match(part,/new THREE\.InstancedMesh\(new THREE\.CylinderGeometry/);
  assert.match(part,/new THREE\.InstancedMesh\(new THREE\.SphereGeometry/);
- assert.doesNotMatch(part,/\bCLOUD\.|\bS\.|\bA\.|localStorage|\bsave\(/);
+ assert.doesNotMatch(part,/\bCLOUD\.|\bA\.|localStorage|\bsave\(|\bS\.[\w.[\]]+\s*=/);
  assert.match(source,/pedestrianVisuals=null;\n if\(W\)\{free\(W\.g\)/);
  assert.match(source,/updateParkPedestrians\(t\)/);
 });
