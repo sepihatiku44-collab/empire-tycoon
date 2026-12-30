@@ -185,8 +185,8 @@ function updateWetRoadHighlights(w,wet:number,nightLevel:number){
  if(!wetRoadMaterial||!w)return;
  const intensity=wetRoadSheen(wet,nightLevel,!!S.set.saver,mobileWebGL());
  wetRoadMaterial.opacity=intensity;
- const wet=(w as any).wetRoad;
- if(wet)wet.visible=intensity>.008;
+ const overlay=(w as any).wetRoad;
+ if(overlay)overlay.visible=intensity>.008;
 }
 function loadMap(id){
  pedestrianVisuals=null;
