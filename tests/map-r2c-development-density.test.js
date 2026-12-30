@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const ts=fs.readFileSync('src/world.ts','utf8');
 const js=fs.readFileSync('build/world.js','utf8');
 function helpers(){
- const start=js.indexOf('const pedestrianCap=');
+ const start=js.indexOf('const pedestrianCap');
  const end=js.indexOf('let pedestrianVisuals',start);
  assert.ok(start>=0&&end>start,'compiled pedestrian functions must exist');
  const ctx=vm.createContext({Math});
