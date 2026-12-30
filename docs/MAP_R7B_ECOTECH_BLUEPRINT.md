@@ -22,3 +22,6 @@
 4. Enable active Region 17 **only in a separate release approved after all gates**. Region 18 remains NO GO.
 
 Draft branch depends on unmerged R7A PR #82. Do not merge or deploy without explicit user instruction.
+
+## CI staging
+The repository's PR workflow targets `main` only; PR #83 may temporarily point to `main` for full-stack tests, then must return to R7A before ending. Do not merge or deploy.
