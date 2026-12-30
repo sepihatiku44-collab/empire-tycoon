@@ -29,6 +29,8 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 
 11. **MAP-R5b (this PR):** freeze and verify the current 16 live maps, assess four proposed design-only world-expansion candidates (Highland Tech Valley, Tropical Paradise Island, Solar Desert Megapark, Aerospace City), and document unlock, economy, Cloud Save and iPhone performance gates in `docs/MAP_R5B_EXPANSION_BLUEPRINT.md`. Candidate metadata under `planning/` is excluded from production registries; no new live maps, lot IDs, economy prices, saves or gameplay UI.
 
+12. **MAP-R5c (this PR):** run a design-only Tropical Paradise Island (candidate 18) affordability and HQ/predecessor/discovery sensitivity harness, preserve old maps and synthetic legacy save fields, and document unresolved production release gates. No runtime new island, unlock, migration, costs or production economy changes. See `docs/MAP_R5C_ECONOMY_SAVE_READINESS.md`.
+
 ### Gates
 
 Run the full TypeScript build, automated tests, save parity and GitHub Pages deploy. Check iPhone Safari with the opt-in `?renderStats=1` overlay and compare dense-map performance before extending decorative density.
