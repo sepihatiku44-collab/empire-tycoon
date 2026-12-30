@@ -12,3 +12,6 @@ Design based on the user-approved luxury navy-and-gold Empire Tycoon landing moc
 Cloud Verified remains conditional on `CLOUD.canPlay()`: visual work does not imply Cloud Save has been verified. Existing account login, retry, form submit, save gating, game state, economy, premium Diamonds and Region #18 registry remain unchanged.
 
 This PR is stacked on unmerged R6E PR #80, then R6D #79, R6C #78, R6B #77 and R6A #76. Keep it **Draft**; no merge/deploy without approval and a physical iPhone Safari visual check. CI validates source and build, not pixel fidelity on device.
+
+## CI workflow staging
+The repository's existing PR workflow targets `main` only. PR #81 may temporarily target `main` for verification, then must be returned to `feature/r6e-global-trade-events`. Its Draft status must be maintained and it must not be merged or deployed.
