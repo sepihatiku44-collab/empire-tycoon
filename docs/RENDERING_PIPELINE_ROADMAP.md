@@ -12,6 +12,13 @@ Empire Tycoon runs a custom Three.js WebGL renderer with procedural geometry and
 - Preserve antialiasing-off policy for phones, mobile 1024 shadow atlas, shadow map context recovery and game save formats.
 - Low-impact rendering changes require screenshot comparisons, physical iPhone testing and performance sampling before claiming quality gains.
 
+## R1b — Opt-in rendering diagnostics (this PR)
+
+- Open a development build with `?renderStats=1` to display a small, non-interactive diagnostics overlay.
+- Once per ~1 second of rendered frames, show rendered FPS estimate, device pixel ratio, draw calls, triangles and Three.js geometry/texture counters.
+- Disabled in ordinary play, no gameplay/Cloud Save mutation, does not send telemetry to any server.
+- FPS here reflects application frames, not isolated GPU execution time; draw counts and memory counters are Three.js estimates, not total device VRAM. Cross-device testing remains mandatory.
+
 ## R2 — Materials and reflections
 
 - Audit color-space declarations for all custom procedurally generated albedo/emissive/normal textures.
