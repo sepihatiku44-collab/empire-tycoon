@@ -1,4 +1,15 @@
 /* ---------- THE GLOBE: the Map screen. Islands, shipping lanes, your ships, pirates and scanner satellites ---------- */
+/* R6B: conservative scene construction budgets; visual-only and never saved.
+   Low-power devices receive fewer globe triangles, island tessellation and stars. */
+const globeQualityProfile=(width:number,coarse:boolean,reducedMotion:boolean)=>{
+ const mobile=width<=760||coarse;
+ return {mobile,lat:mobile?48:80,lon:mobile?72:120,
+  islandRows:mobile?12:20,islandSegments:mobile?40:72,
+  stars:mobile?520:1200,cloudOpacity:mobile?.57:.68,
+  animateClouds:!reducedMotion};
+};
+const globeReduceMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const globeQuality=globeQualityProfile(innerWidth,typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches,globeReduceMotion());
 const GR = 10, GL: any = { on: false, sc: null, sel: 1, yaw: 0, pit: .2, tyaw: 0, tpit: .2, d: 1, td: 1, cx: 0, cy: 0, vy: 0, vp: 0, fly: null, spin: 0, lanes: '', ships: new Map };
 const onGlobe = (m: number) => { const [a, o] = WHERE[m].map(v => v * Math.PI / 180); return new THREE.Vector3(Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)) };
 const NOISE3 = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -11,17 +22,18 @@ const n2 = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y
 /** One island: terrain wrapped on the sphere, with a miniature of what it is known for. */
 function islandMesh(m: number) {
   const up = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up), o = new THREE.Group, T = THEME[m];
-  const N = 20, K = 72, P1: number[] = [], C1: number[] = [], I: number[] = [], R = LAND(m), digK: Record<number, string> = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
-  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), c = new THREE.Color;
+  const N = globeQuality.islandRows, K = globeQuality.islandSegments, P1: number[] = [], C1: number[] = [], I: number[] = [], R = LAND(m), digK: Record<number, string> = { 12: 'digco', 13: 'digba', 14: 'digau', 15: 'digre', 16: 'digdi' };
+  const peak = m === 7 ? .5 : m === 6 ? .2 : m === 8 ? .1 : m === 9 ? .34 : m === 10 ? .03 : m === 14 ? .45 : m === 16 ? .38 : m > 11 ? .22 : .07, sand = new THREE.Color(T.s), grass = new THREE.Color(T.g).multiplyScalar(.82), rock = new THREE.Color('#6f675e'), snow = new THREE.Color('#e9edf0'), shore = new THREE.Color('#e8d7aa'), c = new THREE.Color;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) {
     const t = (j % K) / K * 6.28319, edge = R * (.78 + .34 * n2(Math.cos(t) * 1.6 + m * 9, Math.sin(t) * 1.6 + 4) + .1 * n2(Math.cos(t) * 5 + m, Math.sin(t) * 5)), k = i / N * 1.12, r = edge * k, x = Math.cos(t) * r, z = Math.sin(t) * r;
     const inland = Math.max(0, 1 - k), hill = n2(x * 2.6 + m * 7, z * 2.6) * .65 + n2(x * 6 + 3, z * 6 + m) * .35, ridge = Math.pow(Math.max(0, hill - .25), 1.3);
     const h = k >= 1 ? -.06 * (k - 1) / .12 - .004 : Math.min(.05, inland * .34) + ridge * peak * Math.min(1, inland * 2.4) * 2;
     const a = r / GR, v = new THREE.Vector3(Math.cos(t) * Math.sin(a), Math.cos(a), Math.sin(t) * Math.sin(a)).multiplyScalar(GR + h).applyQuaternion(q); P1.push(v.x, v.y, v.z);
-    const speck = .86 + .28 * n2(x * 14, z * 14 + m); c.copy(sand).lerp(grass, Math.min(1, Math.max(0, (inland - .09) * 14))); if (h > .16) c.lerp(rock, Math.min(1, (h - .16) * 9)); if (m === 7 && h > .4) c.lerp(snow, Math.min(1, (h - .4) * 9)); if (m === 8 || m === 10) c.lerp(sand, .65); if (m === 9) c.lerp(rock, .3); C1.push(c.r * speck, c.g * speck, c.b * speck);
+    const speck = .86 + .28 * n2(x * 14, z * 14 + m); c.copy(sand).lerp(grass, Math.min(1, Math.max(0, (inland - .09) * 14))); if(k>=.94&&k<1.03)c.lerp(shore,.32); if (h > .16) c.lerp(rock, Math.min(1, (h - .16) * 9)); if (m === 7 && h > .4) c.lerp(snow, Math.min(1, (h - .4) * 9)); if (m === 8 || m === 10) c.lerp(sand, .65); if (m === 9) c.lerp(rock, .3); C1.push(c.r * speck, c.g * speck, c.b * speck);
     if (i < N && j < K) { const e = i * (K + 1) + j, f = e + K + 1; I.push(e, e + 1, f, e + 1, f + 1, f) }
   }
   const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(P1, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C1, 3)); g.setIndex(I); g.computeVertexNormals();
+  // Emphasize the shoreline without an extra mesh or additional draw call.
   o.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   // the models from the game, shrunk to fit
   const w = new Geo, put = (x: number, z: number, f: (g: Geo) => void, s = 1, ry = 0) => w.at(x, 0, z, ry, f, s), wood = (n: number, r0: number, r1: number, s = 1.7) => { for (let i = 0; i < n; i++) { const a = i * 2.4, r = r0 + (r1 - r0) * ((i * 7 % 11) / 11); P.tree(w, Math.cos(a) * r, Math.sin(a) * r, s * (.8 + i % 3 * .15)) } };
@@ -80,21 +92,22 @@ function globeBuild() {
   GL.cam = new THREE.PerspectiveCamera(32, 1, .5, 400);
   GL.sun = new THREE.DirectionalLight('#fff0d8', 3); sc.add(GL.sun, GL.sun.target, new THREE.HemisphereLight('#cfe2ff', '#6f7f8c', 1.15));
   const isles = Object.keys(WHERE).map(m => { const v = onGlobe(+m); return new THREE.Vector4(v.x, v.y, v.z, 1.5) }), close_ = GL.close = { value: 0 }, sunDir = GL.sunDir = { value: new THREE.Vector3(1, 1, 1) };
-  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 144, 96), new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, close: close_, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[16];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<16;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime,close;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); sc.add(m); return m };
+  const sphereGeometry = new THREE.SphereGeometry(1, globeQuality.lon, globeQuality.lat);
+  const sphere = (r: number, frag: string, o: any = {}) => { const m = new THREE.Mesh(sphereGeometry, new THREE.ShaderMaterial({ uniforms: { uTime: U.time, sun: sunDir, close: close_, isles: { value: isles } }, vertexShader: 'uniform vec4 isles[16];varying float near;varying vec3 p,w;void main(){p=normalize(position);near=9.;for(int i=0;i<16;i++)near=min(near,acos(clamp(dot(p,isles[i].xyz),-1.,1.))*10.-isles[i].w);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `uniform float uTime,close;uniform vec3 sun;varying float near;varying vec3 p,w;${NOISE3}\n${frag}`, ...o })); m.scale.setScalar(r); sc.add(m); return m };
   sphere(GR, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);
-    float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);
-    vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),smoothstep(.05,-.28,near)*.5);
+    float deep=fbm(n*3.1+4.),shelf=1.-smoothstep(-.35,1.05,near+(n3(n*9.)-.5)*.5);\n    float coast=1.-smoothstep(-.22,.12,near);
+    vec3 c=mix(vec3(.012,.085,.19),vec3(.02,.17,.29),smoothstep(.3,.72,deep));c=mix(c,vec3(.05,.4,.45),shelf*.85);c=mix(c,vec3(.55,.72,.68),coast*.44);c=mix(c,vec3(.26,.62,.58),shelf*(1.-coast)*.16);
     vec3 b=vec3(n3(n*60.+uTime*.25),n3(n*60.+17.-uTime*.21),n3(n*60.+31.+uTime*.17))-.5;vec3 m=normalize(n+b*.07);if(close>0.){float r=n3(n*34.)*.55+n3(n*95.)*.45;c*=.8+.4*r;c=mix(c,vec3(.1,.5,.52),shelf*smoothstep(.45,.8,r)*.3);}
     float day=smoothstep(-.18,.3,dot(n,sun)),spec=pow(max(dot(reflect(-sun,m),v),0.),70.);
     c*=.16+1.15*max(dot(m,sun),0.)+.12*day;c+=vec3(1.,.93,.8)*spec*.85*day;
     float ice=smoothstep(.87,.93,abs(n.y)+(fbm(n*7.)-.5)*.17);c=mix(c,vec3(.86,.91,.95)*(.14+.95*max(dot(n,sun),0.)),ice);
     float f=pow(1.-max(dot(n,v),0.),3.2);c=mix(c,vec3(.34,.62,.95)*(.12+.95*day),f*(.8-.35*close));
     gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`);
-  GL.clouds = sphere(GR + .55, `void main(){vec3 n=normalize(p);float t=uTime*.004,c=cos(t),s=sin(t);vec3 q=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
+  GL.clouds = sphere(GR + .55, `void main(){vec3 n=normalize(p);float t=uTime*.004*${globeQuality.animateClouds?1:0},c=cos(t),s=sin(t);vec3 q=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
     vec3 warp=vec3(n3(q*2.6),n3(q*2.6+9.),n3(q*2.6+21.))*1.4;float d=fbm(q*2.3+warp);if(close>0.)d+=(n3(q*19.+warp)-.5)*.17+(n3(q*47.+warp*2.)-.5)*.1;d=smoothstep(.52,.76,d+.05*abs(n.y))*mix(.12,1.,smoothstep(-.2,1.4,near));
-    float lit=.12+1.*max(dot(n,sun)*.9+.1,0.);gl_FragColor=vec4(vec3(lit)*vec3(1.,.99,.97),d*.86);\n#include <colorspace_fragment>\n}`, { transparent: true, depthWrite: false });
+    float lit=.12+1.*max(dot(n,sun)*.9+.1,0.);gl_FragColor=vec4(vec3(lit)*vec3(1.,.99,.97),d*${globeQuality.cloudOpacity});\n#include <colorspace_fragment>\n}`, { transparent: true, depthWrite: false });
   sphere(GR + 1.5, `void main(){vec3 n=normalize(p),v=normalize(cameraPosition-w);float f=pow(max(0.,dot(-n,v)),2.6)*3.2;float day=smoothstep(-.4,.5,dot(n,sun));gl_FragColor=vec4(vec3(.25,.55,1.)*f*day,1.);}`, { side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
-  { const s: number[] = [], c: number[] = []; for (let i = 0; i < 1400; i++) { const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z), b = .3 + Math.random() ** 4 * .9; s.push(r * Math.cos(a) * 180, z * 180, r * Math.sin(a) * 180); c.push(b, b * .97, b * (.9 + Math.random() * .25)) } const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); sc.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, toneMapped: false }))) }
+  { const s: number[] = [], c: number[] = []; for (let i = 0; i < globeQuality.stars; i++) { const z = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - z * z), b = .3 + Math.random() ** 4 * .9; s.push(r * Math.cos(a) * 180, z * 180, r * Math.sin(a) * 180); c.push(b, b * .97, b * (.9 + Math.random() * .25)) } const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); sc.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, vertexColors: true, toneMapped: false }))) }
   GL.isle = {}; for (const m of Object.keys(WHERE)) sc.add(GL.isle[m] = islandMesh(+m));
   // unexplored islands lie under a bank of fog
   GL.fog = {}; for (const m of Object.keys(WHERE).map(Number)) if ((MAPS as any)[m].hide) { const u = onGlobe(m), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u), f = new THREE.Group; for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1.5 * Math.sqrt(i / 16), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#dfe8ee', transparent: true, opacity: .85, depthWrite: false })); s.position.set(Math.cos(a) * r, .22 + (i % 3) * .06, Math.sin(a) * r); s.scale.setScalar(1.7 + i % 4 * .25); f.add(s) } f.position.copy(u).multiplyScalar(GR); f.quaternion.copy(q); sc.add(f); GL.fog[m] = f }
@@ -146,6 +159,18 @@ function globeStep(dt: number) {
   // name plates keep one size on screen and hang just below their island
   const down = new THREE.Vector3(0, -1, 0).applyQuaternion(c.quaternion), px = 2 * tan / h, plate = (s: any, tall: number) => { const q = c.position.distanceTo(s.getWorldPosition(new THREE.Vector3)) * px * tall / (s.parent.scale.x || 1); s.scale.set(q * 2, q, 1); return q };
   for (const s of GL.tags.children) { const u = onGlobe(s.userData.m), v = u.dot(look), here = s.userData.m === GL.sel; s.material.opacity = Math.max(0, Math.min(1, (v - .35) * 6)) * (GL.fly ? 0 : 1); s.visible = v > .35; const q = plate(s, (wide ? 44 : 33) * (here ? 1.18 : 1)); s.renderOrder = here ? 6 : 5; s.position.copy(u).multiplyScalar(GR + .1).addScaledVector(down, 1.35 + q * .5) }
+  // R6A: keep the selected island visible, then hide overlapping labels.
+  // O(n²) at most 16 small sprites, without creating DOM or GPU resources each frame.
+  const occupied:{x:number;y:number}[]=[];
+  const topLimit=wide?86:100,bottomLimit=wide?h-55:Math.min(h-80,box.offsetTop||h-80);
+  const labels=GL.tags.children.slice().sort((a:any,b:any)=>Number(b.userData.m===GL.sel)-Number(a.userData.m===GL.sel));
+  for(const s of labels){
+   if(!s.visible)continue;
+   const p=s.position.clone().project(c),x=(p.x+1)*w*.5,y=(1-p.y)*h*.5;
+   const selected=s.userData.m===GL.sel;
+   if(!selected&&(x<64||x>w-64||y<topLimit||y>bottomLimit||occupied.some(q=>Math.abs(q.x-x)<(wide?150:125)&&Math.abs(q.y-y)<(wide?54:47)))){s.visible=false;continue}
+   occupied.push({x,y});
+  }
   if (GL.pirate) { const s = GL.pirate.children[GL.pirate.children.length - 1]; plate(s, wide ? 40 : 32) }
   GL.ring.position.copy(onGlobe(GL.sel)).multiplyScalar(GR + .05); GL.ring.lookAt(onGlobe(GL.sel).multiplyScalar(40)); GL.ring.scale.setScalar(1 + Math.sin(t * 3) * .03);
   birdsStep(t, dt);
@@ -156,6 +181,7 @@ function globeRender() { const w = U.wind.value, x = w.x, y = w.y, z = w.z; w.se
 function globeSwitch() {
   const want = playing && !!ui && ui.v === 'map' || !!GL.fly; if (want === GL.on) return;
   GL.on = want; GL.follow = ''; document.body.classList.toggle('globe', want); $('pops').hidden = want;
+  if (!want) $('panel').classList.remove('map-peek');
   if (want) { if (!GL.sc) globeBuild(); GL.sel = ui && ui.a ? +ui.a : S.map; const u = onGlobe(GL.sel); GL.yaw = GL.tyaw = Math.atan2(u.x, u.z) - 1.3; GL.pit = .5; GL.d = 1.5; GL.td = innerWidth > 760 ? .92 : .8; aimAt(u); if (S.sea.raid) { const v = voyages().find(q => q.raid); if (v) aimAt(onGlobe(v.a).lerp(onGlobe(v.b), v.k).normalize()) } }
 }
 /* fingers and mouse on the globe */
@@ -174,7 +200,37 @@ function unknownPage(m: number) {
   return { t: 'Unknown island', s: 'Not explored', h: `${raidCard()}${islandChips(m)}<p>Sailors tell of land under the fog here. Send an expedition to find out what lies in its ground.</p>${here ? `<div class="box good"><div class="top"><h3>Expedition at sea</h3><b>${live('trip')}</b></div><p>It sails on while you are away.</p></div>` : e ? '<p class="note">Your expedition ship is busy at another island.</p>' : `<div class="st"><div>Voyage<b>${dur(exploreTime(m) / 1000)}</b></div><div>Cost<b class="num">${fmt(exploreCost(m))}</b></div></div>`}`,
     f: here ? '<button class="b off" data-a="say|The expedition is on its way">On the way</button>' : e ? '<button class="b off" data-a="say|One expedition at a time">Ship is busy</button>' : !CLOCK.ready ? '<button class="b off" data-a="say|Connect to the internet to explore">Needs the server time</button>' : btn('explore|' + m, 'Send expedition', exploreCost(m)) };
 }
-const islandChips = (m: number) => `<div class="cities">${Object.keys(MAPS).map(i => `<button data-a="isle|${i}" aria-pressed="${+i === m}">${known(+i) ? (S.maps.includes(+i) ? '' : '🔒 ') + MAPS[i].n : '❔ Unknown'}</button>`).join('')}</div>`;
+/* R6A: a searchable, accessible region rail. Read-only; preserve fog and unlock rules. */
+const islandChips = (m: number) => {
+ const ids=Object.keys(MAPS).map(Number).sort((a,b)=>a-b);
+ const owned=ids.filter(id=>S.maps.includes(id)).length;
+ const buttons=ids.map(id=>{
+  const seen=known(id),name=seen?MAPS[id].n:'Unknown island',state=S.maps.includes(id)?'Open':seen?'Locked':'Unexplored';
+  return `<button type="button" data-a="isle|${id}" data-region-name="${esc(name.toLowerCase())}" aria-pressed="${id===m}" aria-label="Region ${id}: ${esc(name)}, ${state}"><span class="region-num">${String(id).padStart(2,'0')}</span><span class="region-name">${esc(name)}</span><span class="region-status">${state}</span></button>`;
+ }).join('');
+ const dots=ids.map(id=>`<button type="button" data-a="isle|${id}" class="${id===m?'selected ':''}${S.maps.includes(id)?'owned':known(id)?'charted':'hidden-island'}" aria-label="Select region ${id}: ${known(id)?esc(MAPS[id].n):'Unexplored'}" aria-current="${id===m?'location':'false'}"><span>${id}</span></button>`).join('');
+ return `<section class="region-picker" aria-label="Explore world regions">
+ <div class="region-picker-head"><b>World regions</b><span>${owned} of ${ids.length} opened</span></div>
+ <div class="region-mini" role="group" aria-label="Region navigation">${dots}</div>
+ <label class="region-search-label" for="region-search">Find an explored region</label>
+ <input id="region-search" type="search" placeholder="Search region name" autocomplete="off" aria-controls="region-choices">
+ <div id="region-choices" class="region-choices" role="group" aria-label="Available regions">${buttons}</div>
+ <p class="region-search-empty" hidden>No matching regions. Undiscovered names remain hidden.</p>
+ </section>`;
+};
+/* Filter only the currently rendered picker; never inspect or disclose hidden region names. */
+document.addEventListener('input',e=>{
+ const field=e.target as HTMLInputElement;
+ if(field.id!=='region-search')return;
+ const picker=field.closest('.region-picker');if(!picker)return;
+ const q=field.value.trim().toLocaleLowerCase();
+ let visible=0;
+ picker.querySelectorAll<HTMLElement>('#region-choices [data-region-name]').forEach(button=>{
+  const match=(button.dataset.regionName||'').includes(q);
+  button.hidden=!match;if(match)visible++;
+ });
+ const empty=picker.querySelector<HTMLElement>('.region-search-empty');if(empty)empty.hidden=visible>0;
+});
 (LIVE as any).raid = () => S.sea.raid ? clock(S.sea.raid.end - S.t) : '0:00';
 const districtList = () => `<h3 class="sec">Starter City districts</h3>` + Object.keys(DIST).map(d => { const D = DIST[d], o = S.dist.includes(d); return `<div class="row"><span class="n">${d}</span><span><b>${D.n}</b></span>${o ? '<span class="note" style="margin:0">Open</span>' : S.hq < D.hq ? `<button class="b off" data-a="say|Needs ${HQS[D.hq].n}">${fmt(D.cost)}<small>${HQS[D.hq].n}</small></button>` : btn('undist|' + d, 'Open', D.cost)}</div>` }).join('');
 function raidCard() {
@@ -204,26 +260,108 @@ const regionRequirement=(m:number,hq:number,unlocked:number[])=>{
  if(!meta.free&&!unlocked.includes(m-1))return 'Unlock '+MAPS[m-1].n+' first';
  return 'Eligible to unlock when you can pay the cost';
 };
+/* R6C: derived, read-only per-region dashboard. Never changes unlocks or saved data. */
+const regionDashboardMetrics=(m:number)=>{
+ const counts=regionPlotCounts(PLOTS[m]);
+ const valid=PLOTS[m].filter(p=>p.zone!=='H'&&p.zone!=='W');
+ const buildings=valid.filter(p=>!!S.b[p.id]);
+ const construction=buildings.filter(p=>!!S.b[p.id].done);
+ const revenue=buildings.reduce((sum,p)=>{
+  const value=incOf(p.id);return sum+(Number.isFinite(value)?value:0);
+ },0);
+ return {counts,owned:buildings.length,constructing:construction.length,
+  completed:buildings.length-construction.length,
+  percent:counts.total?Math.min(100,Math.round(buildings.length/counts.total*1000)/10):0,
+  revenue};
+};
 function regionPreview(m:number){
- // Caller must check known(m) first; hidden islands keep expedition fog.
- const meta=MAPS[m],counts=regionPlotCounts(PLOTS[m]);
- return `<h3 class="sec">Region preview</h3>
-  <div class="st"><div>Buildable plots<b class="num">${counts.total}</b></div><div>Commercial<b class="num">${counts.commercial}</b></div>
-  <div>Industry & farms<b class="num">${counts.industrial}</b></div><div>Port plots<b class="num">${counts.port}</b></div></div>
-  <div class="box"><div class="top"><h3>Access requirements</h3><b class="num">${fmt(meta.cost)}</b></div>
-   <p style="margin:0 0 5px">HQ: ${HQS[meta.hq].n}. ${regionRequirement(m,S.hq,S.maps)}</p>
-   <p class="note" style="margin:0">Existing region preview only. Unlock rules and costs remain unchanged.</p></div>`;
+ // Unknown islands never reach this function; visibility remains controlled by known(m).
+ const meta=MAPS[m],stats=regionDashboardMetrics(m),counts=stats.counts,own=S.maps.includes(m);
+ const hqReady=S.hq>=meta.hq,orderReady=m===1||!!meta.free||S.maps.includes(m-1);
+ const cashReady=own||S.cash>=meta.cost;
+ const status=own?'Opened':!hqReady?'HQ upgrade required':!orderReady?'Previous region required':!cashReady?'More cash required':'Eligible to unlock';
+ return `<section class="region-dashboard" aria-label="Region management">
+  <div class="region-dashboard-top"><div><h3>Region management</h3><p>${esc(meta.n)} · ${own?'Your region':'Region locked'}</p></div><span class="region-state">${status}</span></div>
+  <div class="region-stat-grid">
+   <div><small>Developed plots</small><b class="num">${stats.owned} / ${counts.total}</b></div>
+   <div><small>Region building income</small><b class="num">${own?fmt(stats.revenue)+'/s':'Not open'}</b></div>
+   <div><small>Completed buildings</small><b class="num">${stats.completed}</b></div>
+   <div><small>Under construction / upgrade</small><b class="num">${stats.constructing}</b></div>
+  </div>
+  <div class="region-progress-head"><b>Development progress</b><span>${stats.percent}%</span></div>
+  <div class="region-progress" role="progressbar" aria-label="Region development progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stats.percent}"><span style="width:${stats.percent}%"></span></div>
+  <div class="region-zone-grid" aria-label="Region plot types">
+   <span>Commercial <b class="num">${counts.commercial}</b></span>
+   <span>Industry &amp; farms <b class="num">${counts.industrial}</b></span>
+   <span>Port plots <b class="num">${counts.port}</b></span>
+   <span>Other plots <b class="num">${counts.other}</b></span>
+  </div>
+  <h4>Region access</h4>
+  <ul class="region-access">
+   <li><span>${hqReady?'✓':'○'} Required HQ: ${esc(HQS[meta.hq].n)}</span><b>${hqReady?'Met':'Required'}</b></li>
+   ${m===1||meta.free?'':`<li><span>${orderReady?'✓':'○'} Previous region: ${esc(MAPS[m-1].n)}</span><b>${orderReady?'Met':'Required'}</b></li>`}
+   <li><span>${cashReady?'✓':'○'} Unlock cost: ${fmt(meta.cost)}</span><b>${own?'Paid / owned':cashReady?'Affordable':'Insufficient cash'}</b></li>
+  </ul>
+  <p class="note">Current access: ${regionRequirement(m,S.hq,S.maps)}. Income is a live estimate for existing buildings only, excluding transport, bonuses outside buildings and expenses. Plot completion does not unlock new regions automatically. Existing region preview only. Unlock rules and costs remain unchanged.</p>
+ </section>`;
 }
+/* MAP-R6E: read-only global trade and calendar integration; never mutates economy or reveals hidden islands. */
+const regionalTradeSummary=(m:number)=>{
+ const orders=S.orders.filter(o=>o&&Number.isFinite(o.left)&&(o.from||1)===m||o&&Number.isFinite(o.left)&&o.m===m);
+ const inbound=orders.filter(o=>o.m===m).length;
+ const outbound=orders.filter(o=>(o.from||1)===m).length;
+ const capacity=shipSlots();
+ const demand=Object.keys(WANTS[m]||{}).filter(g=>!!GOODS[g]&&WANTS[m][g]>1).sort((a,b)=>WANTS[m][b]-WANTS[m][a]).slice(0,3);
+ const supply=Object.keys(WANTS[m]||{}).filter(g=>!!GOODS[g]&&WANTS[m][g]<1).sort((a,b)=>WANTS[m][a]-WANTS[m][b]).slice(0,3);
+ return {orders,inbound,outbound,capacity,used:S.orders.length,demand,supply};
+};
+const regionTradeEventsCard=(m:number)=>{
+ if(!MAPS[m]||!known(m))return '';
+ const v=regionalTradeSummary(m);
+ const goodList=(ids:string[],empty:string)=>ids.length?ids.map(g=>`<span class="trade-goods-chip"><b>${esc(GOODS[g].n)}</b><small>Base demand ×${WANTS[m][g].toFixed(2)}</small></span>`).join(''):`<span class="note">${empty}</span>`;
+ const routes=v.orders.map(o=>{
+  const from=o.from||1;
+  const fromName=MAPS[from]&&known(from)?MAPS[from].n:'Unknown island';
+  const toName=MAPS[o.m]&&known(o.m)?MAPS[o.m].n:'Unknown island';
+  const duration=o.total>0?o.total:0,progress=duration?Math.min(100,Math.max(0,Math.round((1-o.left/duration)*100))):0;
+  const held=!!o.held,good=GOODS[o.g];
+  return `<article class="trade-route"><div class="trade-route-top"><b>${esc(fromName)} → ${esc(toName)}</b><span>${held?'Paused · pirate incident':'Sailing'}</span></div>
+   <p>${good?esc(good.n):'Goods'} · ${Math.max(0,Math.floor(o.q||0))} units · payout on arrival ${fmt(Math.max(0,o.pay||0))}</p>
+   <div class="trade-route-progress" role="progressbar" aria-label="Shipment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
+   <small>${held?'Shipment paused until pirate incident resolved':Math.max(0,Math.ceil(o.left))+'s remaining (game time)'}</small>
+  </article>`;
+ }).join('')||'<p class="note">No active shipments touching this region.</p>';
+ const daily=CLOCK.ready?CAL_DAILY[CAL.daily(S.cal.d)]:null;
+ const weekly=CLOCK.ready?CAL_WEEKLY[CAL.weekly(S.cal.w)]:null;
+ const liveEvent=S.ev&&EVENTS[S.ev.k]&&S.ev.end>S.t?EVENTS[S.ev.k]:null;
+ const events=CLOCK.ready?`<div class="trade-event"><b>Daily · ${daily?esc(daily.n):'No scheduled event'}</b><p>${daily?esc(daily.d):''}</p></div>
+ <div class="trade-event"><b>Weekly · ${weekly?esc(weekly.n):'No scheduled event'}</b><p>${weekly?esc(weekly.d):''}</p></div>`:'<p class="note">Event schedule will appear after server clock verification.</p>';
+ return `<section class="region-trade-events" aria-label="Global trade and regional events hub">
+  <div class="trade-events-head"><div><h3>Global trade &amp; events</h3><p>${esc(MAPS[m].n)} · existing market and calendar data</p></div><span>${v.used} / ${v.capacity} slots used</span></div>
+  <div class="trade-stats"><div><small>Incoming routes</small><b>${v.inbound}</b></div><div><small>Outgoing routes</small><b>${v.outbound}</b></div></div>
+  <h4>Regional market signals</h4>
+  <p class="note">Base demand only, not a sale quote. Live prices change with market pressure and events.</p>
+  <div class="trade-signal-label">Higher local demand</div><div class="trade-goods">${goodList(v.demand,'No strong demand signals.')}</div>
+  <div class="trade-signal-label">Lower local demand</div><div class="trade-goods">${goodList(v.supply,'No low-demand signals.')}</div>
+  <h4>Active shipping routes</h4><div class="trade-routes">${routes}</div>
+  <h4>Economic events</h4>
+  ${liveEvent?`<div class="trade-event"><b>Active economy event · ${esc(liveEvent.n)}</b><p>${esc(liveEvent.d)}</p></div>`:''}
+  ${events}
+  <div class="trade-events-actions"><button type="button" class="b alt" data-a="open|trade|${m}">Open trade market</button><button type="button" class="b alt" data-a="go|cal">Event calendar</button></div>
+  <p class="note">Events are global, not newly added region-specific bonuses. Shipments, prices, payouts, risk and event rules are unchanged.</p>
+ </section>`;
+};
 (V as any).map = () => {
   const m = GL.sel = ui.a ? +ui.a : GL.sel && GL.on ? GL.sel : S.map; if (!known(m)) return unknownPage(m);
   const M = MAPS[m], own = S.maps.includes(m), n = Object.keys(S.b).filter(i => PLOT[i].map === m).length, goods = Object.keys(WANTS[m]).sort((a, b) => WANTS[m][a] - WANTS[m][b]), cheap = goods.filter(g => WANTS[m][g] < 1), dear = goods.filter(g => WANTS[m][g] > 1).reverse().slice(0, 4), names = (l: string[]) => l.map(g => GOODS[g].n).join(', ');
   const s = SCANS[S.sea.scan], next = SCANS[S.sea.scan + 1];
   const go = own ? (S.map === m ? '<button class="b off" data-a="close">You are here</button>' : btn('sail|' + m, 'Sail to ' + M.n)) : !M.free && !S.maps.includes(m - 1) ? `<button class="b off" data-a="say|Unlock ${MAPS[m - 1].n} first">${fmt(M.cost)}<small>Unlock ${MAPS[m - 1].n} first</small></button>` : S.hq < M.hq ? `<button class="b off" data-a="say|Needs ${HQS[M.hq].n}">${fmt(M.cost)}<small>Needs ${HQS[M.hq].n}</small></button>` : btn('unmap|' + m, 'Unlock', M.cost);
   const routes = S.orders.map(o => `<div class="good"><div class="top"><h3>${GOODS[o.g].n}</h3><b class="num">${fmt(o.pay)}</b></div><p style="margin:0">${MAPS[o.from || 1].n} → ${MAPS[o.m].n}${o.held ? ' · <b>stopped by pirates</b>' : `, ${clock(o.left)} left`}</p><i class="bar"><i style="width:${100 * (1 - o.left / o.total)}%"></i></i></div>`).join('') || '<p class="note">No shipments at sea. Send goods from Trade and follow them here.</p>';
-  return { t: M.n, s: own ? `${n} of ${PLOTS[m].filter(p => p.zone !== 'H').length} plots owned` : 'Not open yet', h: `${skyCard()}${raidCard()}
+  return { t: M.n, s: own ? `${n} buildings on this region` : 'Not open yet', h: `${skyCard()}${raidCard()}
     ${islandChips(m)}
+    <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
-    ${regionPreview(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
+    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${regionTradeEventsCard(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${birdChips()}
@@ -231,6 +369,7 @@ function regionPreview(m:number){
 };
 const baseSail = ACT.sail;
 Object.assign(ACT, {
+  mapview: (mode:string) => {if(ui?.v!=='map')return;const p=$('panel');if(mode==='peek'){p.classList.remove('full');p.classList.toggle('map-peek');frameInset()}},
   isle: m => { sfx.tap(); m = +m; GL.sel = m; aimAt(onGlobe(m)); if (ui && ui.v === 'map') { ui.a = m; render(false) } },
   sail: m => { if (!GL.on || calm) return baseSail(m); sfx.tap(); GL.fly = { m: +m, t: 0 }; ui.a = +m },
   explore: m => { const c = exploreCost(+m); spend(explore(+m), c, () => { sfx.big(); toast('The expedition has set sail', 'good') }) },
