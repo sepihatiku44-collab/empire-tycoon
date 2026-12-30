@@ -27,6 +27,8 @@ This slice adds a small amount of procedural geometry to the existing city-grid 
 9. **MAP-R4b (this PR):** deterministic shallow puddle patches and compact reflective-style glints in the existing road highlight Geo batch, with an 8-puddle mobile / 24-puddle desktop cap. Puddles appear only when the existing weather sheen is visible and stay in mid-block roads away from pedestrian crossings. No new render pass, liquid simulation, actual reflected scene geometry, collision, save or economy changes. Real iPhone performance and visual QA remain unverified.
 10. **MAP-R5a (this PR):** show an information-only Region Preview on the existing globe for already-discovered islands: buildable lot counts by category, HQ requirements, unlock order and existing costs. It reads registered MAPS/PLOTS; undiscovered expedition islands remain unknown. No new maps, lots, coordinates, prices, purchases, save fields or Cloud Save changes. New island creation is deferred pending backend economy reconciliation and mobile performance review.
 
+11. **MAP-R5b (this PR):** freeze and verify the current 16 live maps, assess four proposed design-only world-expansion candidates (Highland Tech Valley, Tropical Paradise Island, Solar Desert Megapark, Aerospace City), and document unlock, economy, Cloud Save and iPhone performance gates in `docs/MAP_R5B_EXPANSION_BLUEPRINT.md`. Candidate metadata under `planning/` is excluded from production registries; no new live maps, lot IDs, economy prices, saves or gameplay UI.
+
 ### Gates
 
 Run the full TypeScript build, automated tests, save parity and GitHub Pages deploy. Check iPhone Safari with the opt-in `?renderStats=1` overlay and compare dense-map performance before extending decorative density.
