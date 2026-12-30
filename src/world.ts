@@ -179,13 +179,13 @@ function addWetRoadHighlights(w,rows,hw,hd){
  const mesh=new THREE.Mesh(g.geoms().solid,wetRoadMaterial);
  mesh.name='weather-wet-asphalt';mesh.castShadow=false;mesh.receiveShadow=false;
  mesh.frustumCulled=false;mesh.visible=false;
- w.g.add(mesh);
+ w.g.add(mesh);(w as any).wetRoad=mesh;
 }
 function updateWetRoadHighlights(w,wet:number,nightLevel:number){
  if(!wetRoadMaterial||!w)return;
  const intensity=wetRoadSheen(wet,nightLevel,!!S.set.saver,mobileWebGL());
  wetRoadMaterial.opacity=intensity;
- const wet=w.g.getObjectByName('weather-wet-asphalt');
+ const wet=(w as any).wetRoad;
  if(wet)wet.visible=intensity>.008;
 }
 function loadMap(id){
