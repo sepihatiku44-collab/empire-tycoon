@@ -3,7 +3,7 @@
 export function decideSaveRevision(row, body, data) {
   if (!Number.isSafeInteger(body.saved) || body.saved <= 0 ||
       !Number.isSafeInteger(body.base) || body.base < 0) return 'invalid';
-  if (!row) return body.base === 0 ? 'write' : 'clash';
+  // Do not let a forged outer revision acknowledge a different inner snapshot.\n  let inner;\n  try { inner = JSON.parse(data) } catch { return 'invalid' }\n  if (!inner || inner.saved !== body.saved) return 'invalid';\n  if (!row) return body.base === 0 ? 'write' : 'clash';
   // Exact replay after a timeout is idempotent. A matching timestamp alone is NOT proof.
   if (row.saved === body.saved && row.data === data) return 'replay';
   if (row.saved !== body.base || row.saved === body.saved) return 'clash';
