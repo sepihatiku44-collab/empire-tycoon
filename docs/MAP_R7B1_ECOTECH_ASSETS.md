@@ -18,3 +18,6 @@
 - Real purchases, production yield, upgrades, energy networks, shipments and region unlock mechanics require an independently approved implementation.
 - Cloud Save staging conflict/recovery, premium Diamonds ledger, and physical iPhone Safari testing are outstanding. Region 18 NO GO.
 - PR is stacked on unmerged R7B PR #83, which depends on R7A PR #82. **Draft only; no merge/deploy without explicit approval.**
+
+## CI staging
+The existing PR test workflow listens only to pull requests targeting `main`. PR #84 temporarily targets `main` to verify the full R7A–R7B.1 stack, then must be restored to `feature/r7b-ecotech-island-blueprint`. The draft must not be merged or deployed.
