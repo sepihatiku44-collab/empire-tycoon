@@ -315,7 +315,7 @@ function regionPreview(m:number){
     ${islandChips(m)}
     <div class="region-sheet-tools"><button type="button" class="b alt" data-a="mapview|peek">Toggle globe view</button></div>
     <p style="margin:0 0 8px">${M.d}. Prices and income ×${M.m}.</p>
-    ${regionPreview(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
+    ${regionPreview(m)}${infrastructureEvolutionCard(m)}${cheap.length ? `<p class="note" style="margin:0">Cheap here: <b>${names(cheap)}</b></p>` : ''}${dear.length ? `<p class="note" style="margin:0 0 8px">Pays well for: <b>${names(dear)}</b></p>` : ''}
     <h3 class="sec">Shipping lanes</h3>${routes}
     <h3 class="sec">Pirate watch</h3><div class="${S.sea.scan ? 'good' : 'box'}"><div class="top"><h3>${s.n}</h3><b class="num">${Math.round(seaRisk() * 100)}%</b></div><p style="margin:0">${s.risk ? 'Chance that pirates stop each shipment.' : 'No pirate gets near your ships.'}${S.sea.scan || S.space.sats.sea ? ` Pirates in sight now: <b>${live('spot')}</b>.` : ''} ${S.sea.lost ? `Lost so far: ${fmt(S.sea.lost)}.` : ''}</p>${next ? btn('scan', next.n, next.cost, '', `Risk down to ${Math.round(seaRisk(S.sea.scan + 1) * 100)}%`) : ''}</div>
     ${birdChips()}
