@@ -231,6 +231,42 @@ const evolutionPreview=(id:string)=>{
  </section>`;
 };
 
+
+/* MAP-R6D: live infrastructure evolution guidance using existing upgrade/prestige systems.
+   No new building kinds, prices, purchases, map unlocks, saves or premium transactions. */
+const infrastructureEvolutionPlan=(map:number)=>{
+ const plots=PLOTS[map]||[];
+ const eligible=plots.filter(p=>plotOpen(p)&&Object.keys(KINDS).some(k=>fits(k,p)&&(KINDS[k].hq||0)<=S.hq));
+ const owned=eligible.filter(p=>!!S.b[p.id]);
+ const vacantPlots=eligible.filter(p=>vacant(p));
+ const upgrade=owned.filter(p=>S.b[p.id].l<5&&!S.b[p.id].done&&!S.b[p.id].fresh);
+ const prestige=owned.filter(p=>S.b[p.id].l>=5&&!S.b[p.id].done&&!S.b[p.id].fresh&&canPrestige(p.id));
+ const underWork=owned.filter(p=>!!S.b[p.id].done||!!S.b[p.id].fresh);
+ const total=eligible.length,occupancy=total?Math.min(100,Math.round((total-vacantPlots.length)/total*100)):0;
+ const stage=occupancy===100?'Full capacity':occupancy>=80?'High density':occupancy>=50?'Growth':'Early development';
+ return {total,occupied:total-vacantPlots.length,free:vacantPlots.length,occupancy,stage,
+  upgrade:upgrade.map(p=>p.id),prestige:prestige.map(p=>p.id),underWork:underWork.length};
+};
+const infrastructureEvolutionCard=(map:number)=>{
+ if(!MAPS[map]||!S.maps.includes(map)||!known(map))return '';
+ const p=infrastructureEvolutionPlan(map);
+ if(!p.total)return '';
+ const action=(id:string,label:string)=>{
+  const b=S.b[id];return `<button type="button" class="region-upgrade-link" data-a="open|bld|${id}"><span>${KINDS[b.k].n} · Level ${b.l}</span><b>${label}</b></button>`;
+ };
+ const next=p.occupancy<50?'Establish buildings on eligible plots.':p.occupancy<80?'Upgrade existing businesses while expanding land use.':p.occupancy<100?'Prioritize higher-level buildings before the region fills.':'All currently eligible plots are occupied. Grow existing assets vertically.';
+ return `<section class="infrastructure-evolution" aria-label="Infrastructure evolution plan">
+  <div class="infra-head"><div><h3>Infrastructure evolution</h3><p>${p.stage} · ${p.occupied} / ${p.total} usable plots occupied</p></div><strong>${p.occupancy}%</strong></div>
+  <div class="infra-meter" role="progressbar" aria-label="Usable region capacity occupied" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.occupancy}"><span style="width:${p.occupancy}%"></span></div>
+  <p>${next}</p>
+  <div class="infra-stats"><span>Vacant plots <b>${p.free}</b></span><span>Upgrade ready <b>${p.upgrade.length}</b></span><span>Prestige ready <b>${p.prestige.length}</b></span><span>Under construction <b>${p.underWork}</b></span></div>
+  ${p.upgrade.length?`<h4>Upgrade opportunities</h4><div class="infra-actions">${p.upgrade.slice(0,4).map(id=>action(id,'View upgrade')).join('')}</div>`:''}
+  ${p.prestige.length?`<h4>High-tier buildings</h4><div class="infra-actions">${p.prestige.slice(0,4).map(id=>action(id,'View prestige')).join('')}</div>`:''}
+  <div class="infra-footer"><button type="button" class="b alt" data-a="open|biz">Manage buildings</button><button type="button" class="b alt" data-a="open|hq">Infrastructure HQ</button></div>
+  <p class="note">Only existing building upgrade and prestige actions are available. Future mega-city architecture is a concept, not a purchasable item. No building is automatically replaced or removed.</p>
+ </section>`;
+};
+
 const V={
  plot(id){const p=PLOT[id],ks=Object.keys(KINDS).filter(k=>fits(k,p)),gain=(k,l)=>isFactory(k)?makesText(k,p.map,l):'+'+fmt(incAt(k,p.map,l)*globalMul())+'/s';if(!ui.k||!ks.includes(ui.k))ui.k=ks.filter(k=>!lockWhy(k)&&priceOf(k,p.map)<=S.cash).pop()||ks[0];const K=ui.k,pr=priceOf(K,p.map),w=lockWhy(K);
   return{t:pName(p),s:p.size===2?'Large plot for sale':'Plot for sale',h:ks.map(k=>`<button class="it ${k===K?'on':''} ${lockWhy(k)?'no':''}" data-a="pick|${k}" aria-pressed="${k===K}"><img alt="" src="${THUMB[k]}"><div><h3>${KINDS[k].n}</h3><p><b class="num">${fmt(priceOf(k,p.map))}</b> · <span class="g num">${gain(k,1)}</span></p><p>${lockWhy(k)||KINDS[k].d}${isFactory(k)?' Costs '+costText(k,p.map,1)+' to run.':''}${isFactory(k)&&KINDS[k].in?' Needs '+needText(k)+' for each one.':''}</p></div></button>`).join('')+
