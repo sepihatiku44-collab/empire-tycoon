@@ -160,6 +160,30 @@ function updateParkPedestrians(time:number){
    overlay per active map (not screen-space reflections or an additional render pass). */
 const wetRoadSheen=(wet:number,nightLevel:number,saver:boolean,mobile:boolean)=>
  Math.max(0,Math.min(.26,wet))*(.42+.46*Math.max(0,Math.min(1,nightLevel)))*(saver?.6:mobile?.8:1);
+/* MAP-R4b: deterministic, capped shallow puddles in road corridors.
+   Append to the existing wet-road Geo batch: zero additional meshes or passes.
+   No water physics, SSR, new textures, collisions or persistent world state. */
+const wetPuddleCap=(mobile:boolean)=>mobile?8:24;
+function addRoadPuddles(g:Geo,rows:string[][],hw:number,hd:number,mobile:boolean){
+ const RN=rows.length,CN=rows[0].length,cap=wetPuddleCap(mobile);
+ let count=0;
+ const put=(x:number,z:number,i:number)=>{
+  const radius=.8+(i%3)*.24;
+  g.cyl(x,.052,z,radius,radius,.006,'#526a76',{n:8});
+  g.cyl(x,.059,z,radius*.72,radius*.72,.006,'#a4c6d4',{n:8});
+  if(!mobile)g.box(x-radius*.26,.066,z-radius*.2,radius*.8,.005,.08,'#c5d7df');
+ };
+ // Mid-block positions are safely away from intersections and zebra crossings.
+ for(let c=0;c<=CN&&count<cap;c++)for(let r=0;r<RN&&count<cap;r++){
+  if((c*29+r*17+7)%5!==0)continue;
+  put(c*40-hw+((r+c)%2?1.9:-1.9),(r+.5)*40-hd+((c+r)%3-1)*5,count++);
+ }
+ for(let r=0;r<=RN&&count<cap;r++)for(let c=0;c<CN&&count<cap;c++){
+  if((r*19+c*23+3)%5!==0)continue;
+  put((c+.5)*40-hw+((r+c)%3-1)*5,r*40-hd+((c+r)%2?1.9:-1.9),count++);
+ }
+ return count;
+}
 let wetRoadMaterial:any=null;
 function addWetRoadHighlights(w,rows,hw,hd){
  const RN=rows.length,CN=rows[0].length,g=new Geo;
@@ -172,6 +196,8 @@ function addWetRoadHighlights(w,rows,hw,hd){
   const x=(c+.5)*40-hw,z=r*40-hd;
   for(const side of[-1,1])g.box(x+side*5,.052,z+side*2.6,5.3,.009,1.15,'#8095a0');
  }
+ // Reuse this mesh for shallow puddles and their small specular-style streaks.
+ addRoadPuddles(g,rows,hw,hd,mobileWebGL());
  if(!wetRoadMaterial)wetRoadMaterial=new THREE.MeshBasicMaterial({
   color:'#d1e4ec',vertexColors:true,transparent:true,opacity:0,
   depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
