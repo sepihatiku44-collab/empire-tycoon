@@ -190,6 +190,20 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start h2{font-size:clamp(44px,12vw,92px);line-height:.95;font-weight:800;color:var(--pine);letter-spacing:-.02em}#start h2+p{font-size:clamp(18px,4.4vw,26px);font-weight:600;color:var(--pine);margin-top:10px}
 #start form{background:var(--paper);border-radius:20px;padding:18px;width:min(400px,100%);display:grid;gap:12px;text-align:left}#start .b{height:54px;font-size:18px}
 @media(max-height:520px){#start{flex-direction:row;justify-content:center;gap:24px;padding:12px 16px;background:linear-gradient(90deg,#bfe6f2 10%,#bfe6f200)}#start h2{font-size:44px}#start form{width:min(340px,55%);padding:14px;gap:8px}}
+.eco-model-chip{display:inline-block;justify-self:start;padding:3px 7px;border:1px solid #5b9e8b;border-radius:999px;background:#e0f4e9;color:#235d4d;font-size:10px;font-weight:800;letter-spacing:.02em}
+/* R7B.2 — opt-in, power-bounded 3D gallery inside the planning-only survey. */
+.eco-viewer{display:grid;gap:10px;min-width:0;margin:9px 0;padding:10px;border:1px solid var(--line);border-radius:13px;background:var(--tint)}
+.eco-viewer-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.eco-viewer-title b{font-size:13px}
+.eco-viewer-title span{font-size:10px;font-weight:800;border:1px solid var(--line);border-radius:8px;padding:4px 7px}
+.eco-viewer-stage{min-height:240px;display:grid;place-items:center;overflow:hidden;text-align:center;background:#11283b;color:#dde9ec;border:1px solid #ffffff40;border-radius:11px;font-size:12px;padding:0}
+.eco-viewer-stage canvas{width:100%;height:240px;display:block;touch-action:pan-y}
+.eco-viewer-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.eco-viewer-controls button,.eco-view-model{min-height:44px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:800;padding:8px;cursor:pointer}
+.eco-view-model{width:100%;background:#e2f2ec;color:#175748}
+.eco-viewer-controls button:focus-visible,.eco-view-model:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.eco-viewer .note{margin:0;font-size:12px;color:var(--soft);line-height:1.5}
+@media(max-width:350px){.eco-viewer{padding:7px}.eco-viewer-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* MAP-R7B — read-only EcoTech zoning preview; no buildable gameplay tiles. */
 .eco-concept{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:11px;background:var(--paper);min-width:0}
 .eco-concept-head{display:flex;gap:9px;justify-content:space-between;align-items:start;flex-wrap:wrap}
