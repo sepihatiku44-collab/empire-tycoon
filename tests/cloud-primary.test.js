@@ -43,7 +43,8 @@ test('legacy migration is explicit and requires server validation',()=>{
 test('failed first save remains retryable without losing in-memory company',()=>{
  assert.doesNotMatch(game,/if\(!ok\)\{S\.started=false/);
  assert.match(cloud,/data-cloud-unsaved="retry"/);
- assert.match(cloud,/if\(ok\)\{playing=wasPlaying;if\(playing\)/);
+ assert.match(cloud,/if\(ok\)\{resume\(\);closeUnsaved\(\)\}/);
+ assert.match(cloud,/const resume=\(\)=>\{playing=wasPlaying;if\(playing\)/);
 });
 test('PWA has a distinct cache name for Cloud-only application',()=>{
  const sw=fs.readFileSync('docs/sw.js','utf8');
