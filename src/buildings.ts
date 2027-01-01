@@ -38,6 +38,7 @@ function block(g: Geo, box: Box6, floors: number, fh: number, col: string, surf:
   const [x, y, z, w, d] = box, H = floors * fh;
   if (y < .6) g.foot(x, y, z, w, d);
   for (let f = 0; f < floors; f++) for (let s = 0; s < 4; s++) storey(g, s, [x, y + f * fh, z, w, d], fh, col, surf, pick(f, s));
+  if (floors >= 2 && surf !== SF.grid) facadeBands(g, x, y, z, w, d, floors, fh, '#b0aaa0');
   g.quad([x - w / 2, y + H, z + d / 2], [x + w / 2, y + H, z + d / 2], [x + w / 2, y + H, z - d / 2], [x - w / 2, y + H, z - d / 2], '#a9a59a');
   return y + H;
 }
@@ -68,6 +69,17 @@ function curtainDrum(g: Geo, x: number, y: number, z: number, r: number, R: numb
   g.cyl(x, y + h - .02, z, R, R, .02, '#8f9290', { n });
   return y + h;
 }
+/** Visual-only detail tier: mobile keeps primary silhouettes and gameplay geometry. */
+const buildingDetailHigh = () => HI();
+/** Facade belt courses add shadow-catching depth without changing the footprint. */
+function facadeBands(g: Geo, x: number, y: number, z: number, w: number, d: number, floors: number, fh: number, col: string) {
+  if (!buildingDetailHigh()) return;
+  for (let i = 1; i < floors; i++) {
+    const yy = y + i * fh - .08;
+    g.box(x, yy, z + d / 2 + .035, w + .12, .095, .12, col, { bot: 1 });
+    g.box(x, yy, z - d / 2 - .035, w + .12, .095, .12, col, { bot: 1 });
+  }
+}
 /** A shop sign: a dark board with lit letters of uneven width. */
 function signboard(g: Geo, x: number, y: number, z: number, w: number, h: number, board: string, seed: number, lit = '#fff0cf') {
   // Layered illuminated fascia: architectural depth without extra real-time lights.
@@ -93,10 +105,10 @@ function sideKit(g: Geo, x: number, z: number, side: number, h: number, n: numbe
 function plantRoom(g: Geo, x: number, y: number, z: number, w: number, d: number, seed: number) {
   g.tex(SF.concrete, () => g.box(x - w * .16, y, z - d * .1, w * .3, 1.7, d * .34, '#a8a79f')).box(x - w * .16, y + 1.7, z - d * .1, w * .33, .14, d * .37, '#7d8081');
   g.box(x - w * .16, y, z + d * .075, .75, 1.35, .06, STEEL);
-  for (let i = 0; i < 2 + seed % 2; i++) { const a = x + w * .16, b = z - d * .26 + i * 1.75; g.box(a, y + .28, b, 1.9, .95, 1.35, '#b9bfbf').box(a, y, b, 1.7, .28, .12, STEEL); for (const s of [-.45, .45]) g.cyl(a + s, y + 1.23, b, .36, .36, .1, '#3a4043', { n: 10 }) }
+  for (let i = 0; i < (buildingDetailHigh() ? 2 + seed % 2 : 1); i++) { const a = x + w * .16, b = z - d * .26 + i * 1.75; g.box(a, y + .28, b, 1.9, .95, 1.35, '#b9bfbf').box(a, y, b, 1.7, .28, .12, STEEL); for (const s of [-.45, .45]) g.cyl(a + s, y + 1.23, b, .36, .36, .1, '#3a4043', { n: 10 }) }
   g.box(x + w * .02, y + .3, z + d * .22, w * .5, .42, .5, '#aeb4b4', { bot: 1 }).box(x + w * .26, y, z + d * .22, .5, .74, .5, '#aeb4b4');
   // Roof service detail: duct joints, ventilation grille and safety marker.
-  for (let j = 0; j < 3; j++) g.box(x - w * .17 + j * .27, y + .48, z + d * .22, .055, .16, .53, '#687276', { bot: 1 });
+  if (buildingDetailHigh()) for (let j = 0; j < 3; j++) g.box(x - w * .17 + j * .27, y + .48, z + d * .22, .055, .16, .53, '#687276', { bot: 1 });
   g.box(x + w * .26, y + .5, z + d * .22, .54, .09, .54, '#596469', { bot: 1 });
   g.box(x - w * .16, y + 1.78, z - d * .1, w * .32, .035, d * .36, '#d5d9d4', { bot: 1 });
 }
