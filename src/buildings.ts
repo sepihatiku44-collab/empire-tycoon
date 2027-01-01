@@ -337,6 +337,27 @@ function hqTowerFacade(g: Geo, tier: number, towers: readonly [number, number, n
   }
 }
 
+/* R2C: compact rooftop amenities, using the existing detail tier and material batches. */
+function hqRoofTerrace(g: Geo, x: number, y: number, z: number, w: number, d: number, premium: boolean) {
+  // Parapet and terrace are bounded by the existing podium/roof footprint.
+  g.box(x, y, z, w, .14, d, '#727f82', { bot: 1 });
+  if (!buildingDetailHigh()) return;
+  const edge = '#aab8b9', rail = '#667e87';
+  for (const side of [-1, 1]) {
+    g.box(x + side * (w / 2 - .14), y + .14, z, .2, .65, d, edge);
+    g.box(x, y + .14, z + side * (d / 2 - .14), w, .65, .2, edge);
+  }
+  for (const side of [-1, 1]) {
+    const px = x + side * (w * .27);
+    g.box(px, y + .15, z, 1.25, .25, 1.5, '#68796e', { bot: 1 });
+    g.box(px, y + .41, z, 1.08, .16, 1.3, '#64896e', { bot: 1 });
+  }
+  if (premium) {
+    g.box(x, y + .85, z + d / 2 - .17, w * .65, .08, .12, rail, { m: 'metal' });
+    g.box(x, y + .87, z + d / 2 - .16, w * .42, .055, .08, '#8bb9d9', { m: 'light' });
+  }
+}
+
 /* Headquarters, one design per stage. The company name sign is added by the world. */
 const HQ: ((g: Geo) => void)[] = [
   g => { // a rendered villa with a tiled roof
@@ -366,14 +387,14 @@ const HQ: ((g: Geo) => void)[] = [
     curtain(g, 0, 18, -2, 2.4, 4.4, 2.8, '#6b8690', { ch: 2.8, cw: 1.1 }); g.box(0, 17.75, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 }).box(0, 20.8, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 });
     g.cyl(-5, 41, -2, .16, .05, 8, '#c3c7c5', { n: 8 }).box(-5, 49, -2, .3, .3, .3, '#ff5a4a', { m: 'light' });
     g.cyl(0, .25, 10, 3.2, 3.2, .5, STONE, { n: 24 }).cyl(0, .75, 10, 2.8, 2.8, .04, '#5d8791', { n: 24 }).cyl(0, .7, 10, .2, .08, 2, '#cfdadd', { n: 8 });
-    hqTowerFacade(g, 2, [[-5, 5.2, 3.1, 7.8, 34], [5, 5.2, 3.1, 7.8, 26]]); hqIdentity(g, 2, 20, 7.1, 5.2); hqExecutivePodium(g, 2, 20, 7.1); for (const x of [-13, 13]) for (const z of [-11, -4, 3, 10]) P.tree(g, x, z, 1); benches(g, -6, 11); benches(g, 6, 11);
+    hqRoofTerrace(g, 0, 5.55, 5, 9, 4, true); hqTowerFacade(g, 2, [[-5, 5.2, 3.1, 7.8, 34], [5, 5.2, 3.1, 7.8, 26]]); hqIdentity(g, 2, 20, 7.1, 5.2); hqExecutivePodium(g, 2, 20, 7.1); for (const x of [-13, 13]) for (const z of [-11, -4, 3, 10]) P.tree(g, x, z, 1); benches(g, -6, 11); benches(g, 6, 11);
   },
   g => { // a round tower that narrows in three steps
     g.tex(SF.paving, () => g.box(0, 0, 0, 31, .25, 31, '#c4bfb2')).cyl(0, .25, -1, 12.6, 12.6, .4, '#8f8a7e', { n: 32 }); curtainDrum(g, 0, .65, -1, 12.2, 12.2, 4.2, '#5c747c', 32, 4.2); g.cyl(0, 4.85, -1, 13, 13, .5, '#c9c2b2', { n: 32 });
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28319; g.cyl(Math.cos(a) * 12.6, .65, -1 + Math.sin(a) * 12.6, .2, .2, 4.2, '#b4b2a8', { n: 8 }) }
     let y = 5.35; for (const [r, R, h] of [[8.6, 8.2, 22], [7.2, 6.8, 18], [5.8, 5.2, 14]]) { const y0 = y; y = curtainDrum(g, 0, y, -1, r, R, h, '#466072', 28, 2); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28319, c = Math.cos(a), s = Math.sin(a); g.quad([c * (r + .28) - s * .07, y0, -1 + s * (r + .28) + c * .07], [c * (r + .28) + s * .07, y0, -1 + s * (r + .28) - c * .07], [c * (R + .28) + s * .07, y, -1 + s * (R + .28) - c * .07], [c * (R + .28) - s * .07, y, -1 + s * (R + .28) + c * .07], '#a9afb0') } g.cyl(0, y, -1, R + .2, R + .2, .8, '#3b4448', { n: 28 }).cyl(0, y + .8, -1, R + .8, R + .8, .25, '#b4b2a8', { n: 28 }); y += 1.05 }
     g.dome(0, y, -1, 4.6, 3, '#9dbcc6', { n: 20, m: 'glass' }).cyl(0, y + 2.9, -1, .26, .05, 10, '#c3c7c5', { n: 8 }).box(0, y + 12.8, -1, .35, .35, .35, '#ff5a4a', { m: 'light' });
-    hqTowerFacade(g, 3, [[0, 5.35, 7.6, 16, 22], [0, 28.4, 5.8, 13.6, 18], [0, 47.45, 4.1, 10.4, 14]]); hqIdentity(g, 3, 24, 11.4, 5.35); hqExecutivePodium(g, 3, 24, 11.4); for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
+    hqRoofTerrace(g, 0, 5.48, 9, 9, 4, true); hqTowerFacade(g, 3, [[0, 5.35, 7.6, 16, 22], [0, 28.4, 5.8, 13.6, 18], [0, 47.45, 4.1, 10.4, 14]]); hqIdentity(g, 3, 24, 11.4, 5.35); hqExecutivePodium(g, 3, 24, 11.4); for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
   },
   g => { // Rocket HQ: a supertall tower with rocket lines. Every bought storey block makes it higher
     const lv = S.tower.lv, white = '#e2e4e0', rib = '#cfd3d0', tint = '#3f5c70', z = -2, N = 32;
