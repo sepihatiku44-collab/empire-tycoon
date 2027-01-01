@@ -210,8 +210,15 @@ const GLASS_COLOR = `#include <color_fragment>
     float facing = 1. - max(-dot(V, n), 0.);
     gMirror = (1. - gFrame) * (grid ? mix(.42, .26, spandrel) + .4 * pow(facing, 4.) : (.12 + .5 * pow(facing, 4.)) * shade);
     if (grid) gSky *= mix(vec3(1.), tint * 3.2, .45);
-    float on = shop > .5 ? 1. : step(.46, s2) * (.55 + .45 * s3);
-    gGlow = c * 1.5 * on * (1. - gFrame) * (1. - spandrel);
+    // Stable per-room occupancy and warm/cool variation, no per-window light objects.
+    // The existing uDay uniform drives the day/night transition; keep all changes visual-only.
+    float occupancy = shop > .5 ? .96 : (grid ? .52 : .68);
+    float on = step(1. - occupancy, s2) * (.55 + .45 * s3);
+    float warmth = H1(id + vec2(91.7, 23.1));
+    vec3 lampTint = mix(vec3(.66, .80, 1.), vec3(1., .75, .47), smoothstep(.25, .8, warmth));
+    float night = 1. - smoothstep(.12, .75, uDay);
+    float dusk = 1. - smoothstep(.48, .92, uDay);
+    gGlow = c * lampTint * (1.15 * night + .38 * dusk) * on * (1. - gFrame) * (1. - spandrel);
   } else {
     // roof lights, canopies and car windows
     diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .5) * .74;
