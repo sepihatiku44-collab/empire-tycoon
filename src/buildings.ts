@@ -70,7 +70,10 @@ function curtainDrum(g: Geo, x: number, y: number, z: number, r: number, R: numb
 }
 /** A shop sign: a dark board with lit letters of uneven width. */
 function signboard(g: Geo, x: number, y: number, z: number, w: number, h: number, board: string, seed: number, lit = '#fff0cf') {
+  // Layered illuminated fascia: architectural depth without extra real-time lights.
+  g.box(x, y - .08, z - .065, w + .18, h + .16, .12, '#30383b', { bot: 1 });
   g.box(x, y, z, w, h, .16, board, { bot: 1 });
+  g.box(x, y + h - .08, z + .105, w - .16, .035, .045, '#ffe0a0', { m: 'light', bot: 1 });
   const n = 5 + seed % 4, unit = w * .62 / n; let q = seed * 7 + 3;
   for (let i = 0; i < n; i++) { q = (q * 13 + 7) % 31; g.box(x - w * .31 + unit * (i + .5), y + h * .26, z + .1, unit * (.45 + q % 4 * .1), h * (q % 3 ? .36 : .5), .06, lit, { m: 'light' }) }
 }
@@ -92,6 +95,10 @@ function plantRoom(g: Geo, x: number, y: number, z: number, w: number, d: number
   g.box(x - w * .16, y, z + d * .075, .75, 1.35, .06, STEEL);
   for (let i = 0; i < 2 + seed % 2; i++) { const a = x + w * .16, b = z - d * .26 + i * 1.75; g.box(a, y + .28, b, 1.9, .95, 1.35, '#b9bfbf').box(a, y, b, 1.7, .28, .12, STEEL); for (const s of [-.45, .45]) g.cyl(a + s, y + 1.23, b, .36, .36, .1, '#3a4043', { n: 10 }) }
   g.box(x + w * .02, y + .3, z + d * .22, w * .5, .42, .5, '#aeb4b4', { bot: 1 }).box(x + w * .26, y, z + d * .22, .5, .74, .5, '#aeb4b4');
+  // Roof service detail: duct joints, ventilation grille and safety marker.
+  for (let j = 0; j < 3; j++) g.box(x - w * .17 + j * .27, y + .48, z + d * .22, .055, .16, .53, '#687276', { bot: 1 });
+  g.box(x + w * .26, y + .5, z + d * .22, .54, .09, .54, '#596469', { bot: 1 });
+  g.box(x - w * .16, y + 1.78, z - d * .1, w * .32, .035, d * .36, '#d5d9d4', { bot: 1 });
 }
 /** An iron fire escape down one side: landings, rails and ladders. */
 function fireEscape(g: Geo, x: number, z: number, y0: number, floors: number, fh: number) {
