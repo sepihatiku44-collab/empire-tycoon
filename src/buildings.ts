@@ -337,6 +337,21 @@ function hqTowerFacade(g: Geo, tier: number, towers: readonly [number, number, n
   }
 }
 
+/* R2D: static emissive geometry driven by the shared day/night lighting pipeline.
+   No timers, per-window point lights or changes to upgrade/save state. */
+function hqLightingAccents(g: Geo, tier: number, front: number, width: number, crownY: number) {
+  if (tier < 1) return;
+  // A small set of emissive meshes is considerably cheaper than real-time spotlights.
+  const color = tier >= 3 ? '#86c9ff' : '#ffcf87';
+  g.box(0, 3.68, front - .18, Math.min(width * .55, 7), .09, .12, color, { m: 'light' });
+  if (!buildingDetailHigh()) return;
+  for (const side of [-1, 1]) {
+    const x = side * Math.min(width * .36, 6.4);
+    g.box(x, .28, front - .22, .12, 3.25, .12, color, { m: 'light' });
+  }
+  if (tier >= 2) g.box(0, crownY, front - 2.2, Math.min(width * .55, 8), .11, .14, color, { m: 'light' });
+}
+
 /* Headquarters, one design per stage. The company name sign is added by the world. */
 const HQ: ((g: Geo) => void)[] = [
   g => { // a rendered villa with a tiled roof
@@ -354,7 +369,7 @@ const HQ: ((g: Geo) => void)[] = [
     block(g, [6.6, .2, -1, 7, 9], 5, 2.3, '#8e4f3b', SF.brick, () => ({ bay: 1.7, sill: .6, head: .4, pier: .8, frame: '#d9d5c9', reveal: STONE }));
     cornice(g, 6.6, 11.7, -1, 7, 9, STONE); P.roof(g, 6.6, 12.1, -1, 7.3, 9.3, 4, STONE); cornice(g, -3, 20.9, -2, 13, 11, '#a9a599'); P.roof(g, -3, 21.3, -2, 13.3, 11.3, 2, '#a9a599'); plantRoom(g, -3, 21.3, -2, 12, 10, 1);
     curtain(g, 0, .2, 5, 8, 3.4, 3.6, '#5f7a82', { ch: 3.6, cw: 1.1, fins: 1 }); g.box(0, 3.8, 5.3, 9.4, .3, 4.8, '#8d908c', { bot: 1 });
-    hqTowerFacade(g, 1, [[-3, .2, 3.55, 13, 20.7]]); hqIdentity(g, 1, 13, 7.3, 20.9); hqExecutivePodium(g, 1, 13, 7.3); for (const x of [-11, 11]) for (const z of [-8, 0, 8]) P.tree(g, x, z, 1); P.planter(g, -5.5, 9, 4); P.planter(g, 5.5, 9, 4); benches(g, -5.5, 10.6); benches(g, 5.5, 10.6);
+    hqTowerFacade(g, 1, [[-3, .2, 3.55, 13, 20.7]]); hqLightingAccents(g, 1, 7.3, 13, 20.9); hqIdentity(g, 1, 13, 7.3, 20.9); hqExecutivePodium(g, 1, 13, 7.3); for (const x of [-11, 11]) for (const z of [-8, 0, 8]) P.tree(g, x, z, 1); P.planter(g, -5.5, 9, 4); P.planter(g, 5.5, 9, 4); benches(g, -5.5, 10.6); benches(g, 5.5, 10.6);
   },
   g => { // twin glass towers on a stone podium
     g.tex(SF.paving, () => g.box(0, 0, 0, 30, .25, 30, '#bdb8ab'));
@@ -366,14 +381,14 @@ const HQ: ((g: Geo) => void)[] = [
     curtain(g, 0, 18, -2, 2.4, 4.4, 2.8, '#6b8690', { ch: 2.8, cw: 1.1 }); g.box(0, 17.75, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 }).box(0, 20.8, -2, 2.4, .25, 4.7, '#8d908c', { bot: 1 });
     g.cyl(-5, 41, -2, .16, .05, 8, '#c3c7c5', { n: 8 }).box(-5, 49, -2, .3, .3, .3, '#ff5a4a', { m: 'light' });
     g.cyl(0, .25, 10, 3.2, 3.2, .5, STONE, { n: 24 }).cyl(0, .75, 10, 2.8, 2.8, .04, '#5d8791', { n: 24 }).cyl(0, .7, 10, .2, .08, 2, '#cfdadd', { n: 8 });
-    hqTowerFacade(g, 2, [[-5, 5.2, 3.1, 7.8, 34], [5, 5.2, 3.1, 7.8, 26]]); hqIdentity(g, 2, 20, 7.1, 5.2); hqExecutivePodium(g, 2, 20, 7.1); for (const x of [-13, 13]) for (const z of [-11, -4, 3, 10]) P.tree(g, x, z, 1); benches(g, -6, 11); benches(g, 6, 11);
+    hqTowerFacade(g, 2, [[-5, 5.2, 3.1, 7.8, 34], [5, 5.2, 3.1, 7.8, 26]]); hqLightingAccents(g, 2, 7.1, 20, 5.2); hqIdentity(g, 2, 20, 7.1, 5.2); hqExecutivePodium(g, 2, 20, 7.1); for (const x of [-13, 13]) for (const z of [-11, -4, 3, 10]) P.tree(g, x, z, 1); benches(g, -6, 11); benches(g, 6, 11);
   },
   g => { // a round tower that narrows in three steps
     g.tex(SF.paving, () => g.box(0, 0, 0, 31, .25, 31, '#c4bfb2')).cyl(0, .25, -1, 12.6, 12.6, .4, '#8f8a7e', { n: 32 }); curtainDrum(g, 0, .65, -1, 12.2, 12.2, 4.2, '#5c747c', 32, 4.2); g.cyl(0, 4.85, -1, 13, 13, .5, '#c9c2b2', { n: 32 });
     for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28319; g.cyl(Math.cos(a) * 12.6, .65, -1 + Math.sin(a) * 12.6, .2, .2, 4.2, '#b4b2a8', { n: 8 }) }
     let y = 5.35; for (const [r, R, h] of [[8.6, 8.2, 22], [7.2, 6.8, 18], [5.8, 5.2, 14]]) { const y0 = y; y = curtainDrum(g, 0, y, -1, r, R, h, '#466072', 28, 2); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28319, c = Math.cos(a), s = Math.sin(a); g.quad([c * (r + .28) - s * .07, y0, -1 + s * (r + .28) + c * .07], [c * (r + .28) + s * .07, y0, -1 + s * (r + .28) - c * .07], [c * (R + .28) + s * .07, y, -1 + s * (R + .28) - c * .07], [c * (R + .28) - s * .07, y, -1 + s * (R + .28) + c * .07], '#a9afb0') } g.cyl(0, y, -1, R + .2, R + .2, .8, '#3b4448', { n: 28 }).cyl(0, y + .8, -1, R + .8, R + .8, .25, '#b4b2a8', { n: 28 }); y += 1.05 }
     g.dome(0, y, -1, 4.6, 3, '#9dbcc6', { n: 20, m: 'glass' }).cyl(0, y + 2.9, -1, .26, .05, 10, '#c3c7c5', { n: 8 }).box(0, y + 12.8, -1, .35, .35, .35, '#ff5a4a', { m: 'light' });
-    hqTowerFacade(g, 3, [[0, 5.35, 7.6, 16, 22], [0, 28.4, 5.8, 13.6, 18], [0, 47.45, 4.1, 10.4, 14]]); hqIdentity(g, 3, 24, 11.4, 5.35); hqExecutivePodium(g, 3, 24, 11.4); for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
+    hqTowerFacade(g, 3, [[0, 5.35, 7.6, 16, 22], [0, 28.4, 5.8, 13.6, 18], [0, 47.45, 4.1, 10.4, 14]]); hqLightingAccents(g, 3, 11.4, 24, 5.35); hqIdentity(g, 3, 24, 11.4, 5.35); hqExecutivePodium(g, 3, 24, 11.4); for (const x of [-14, 14]) for (const z of [-13, -6, 1, 8, 13]) P.pine(g, x, z, 1); for (const x of [-7, 7]) g.cyl(x, .25, 12.8, 1.7, 1.7, .5, STONE, { n: 20 }).cyl(x, .75, 12.8, 1.45, 1.45, .04, '#5d8791', { n: 20 });
   },
   g => { // Rocket HQ: a supertall tower with rocket lines. Every bought storey block makes it higher
     const lv = S.tower.lv, white = '#e2e4e0', rib = '#cfd3d0', tint = '#3f5c70', z = -2, N = 32;
@@ -390,7 +405,7 @@ const HQ: ((g: Geo) => void)[] = [
     g.box(9.6, 14, z, 7, .4, 2.4, white, { bot: 1 }).cyl(13, 14, z, 3.6, 3.6, .45, '#4f585b', { n: 28 }).cyl(13, 14.46, z, 2.7, 2.7, .03, '#e8e8e2', { n: 28 }).cyl(13, 14.5, z, 2.35, 2.35, .03, '#4f585b', { n: 28 }).box(12.2, 14.54, z, .35, .03, 2, '#e8e8e2').box(13.8, 14.54, z, .35, .03, 2, '#e8e8e2').box(13, 14.54, z, 1.3, .03, .35, '#e8e8e2'); strut(g, [13, 14, z], [8, 7, z], .5, white);
     g.box(0, 3.6, z + 12.6, 7, .3, 3.2, white, { bot: 1 }); for (const x of [-3, 3]) g.cyl(x, .25, z + 13.8, .14, .14, 3.4, '#9aa1a3', { n: 10 });
     for (let i = 0; i < 4 + lv * 2; i++) { const a = i / (4 + lv * 2) * 6.28319; g.box(Math.cos(a) * 12.9, .6, z + Math.sin(a) * 12.9, .35, .2, .35, '#fff0cf', { m: 'light' }) }
-    hqIdentity(g, 4, 24, z + 13.2, 6.1); hqExecutivePodium(g, 4, 24, z + 13.2); for (const [x, q] of [[-13, -13], [13, -13], [-13, 8], [13, 9]]) P.tree(g, x, q, 1.05); P.planter(g, -8, 13, 4, 1.4); P.planter(g, 8, 13, 4, 1.4);
+    hqLightingAccents(g, 4, z + 13.2, 24, 6.1); hqIdentity(g, 4, 24, z + 13.2, 6.1); hqExecutivePodium(g, 4, 24, z + 13.2); for (const [x, q] of [[-13, -13], [13, -13], [-13, 8], [13, 9]]) P.tree(g, x, q, 1.05); P.planter(g, -8, 13, 4, 1.4); P.planter(g, 8, 13, 4, 1.4);
   },
 ];
 
