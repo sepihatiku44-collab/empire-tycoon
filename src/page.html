@@ -391,6 +391,17 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 @media(max-width:365px){#start .home-brand-row{justify-content:flex-start}#start .home-company-emblem{width:44px;height:44px;flex-basis:44px;font-size:28px}#start #home-sync{font-size:9px;padding:6px}#start .home-shell{gap:10px}#start .home-skyline{height:175px}}
 @media(max-height:650px){#start .home-shell{justify-content:flex-start}#start .home-skyline{height:155px}#start .home-header{gap:3px}#start .home-brand-icon{height:25px;font-size:25px}#start .home-company{padding:10px}#start .home-stats{margin-top:8px}#start .home-cloud-notice{padding:10px}}
 @media(min-width:700px){#start .home-shell{max-width:570px}#start .home-skyline{height:275px}}
+/* Full-bleed HQ showcase. The generated art is a static background, never a second WebGL canvas. */
+#start{position:relative;isolation:isolate;background:#08182b;min-height:100dvh}
+#start::before{content:'';position:fixed;inset:0;z-index:-2;background-image:linear-gradient(90deg,#061426f2 0%,#061426da 42%,#06142650 100%),url('assets/empire-hq-showcase.webp'),url('assets/premium-home-skyline.svg');background-size:cover;background-position:62% center;background-repeat:no-repeat}
+#start::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(0deg,#061426c7,transparent 36%)}
+#start .home-shell{position:relative;z-index:1;width:min(540px,100%);margin-inline:auto;padding-block:clamp(14px,3vh,30px)}
+#start .home-skyline{display:none}
+#start .home-company,#start .home-cloud-notice{backdrop-filter:none;background:linear-gradient(135deg,#102a46f2,#07172bec)}
+@media(min-width:850px){#start{display:flex;align-items:center;justify-content:flex-start;padding-inline:clamp(28px,5vw,90px)}#start .home-shell{margin-left:0;margin-right:auto}#start::before{background-position:center}}
+@media(max-width:849px){#start::before{background-image:linear-gradient(180deg,#06142638 0%,#061426b8 30%,#061426f5 75%),url('assets/empire-hq-showcase.webp'),url('assets/premium-home-skyline.svg');background-position:60% top;background-size:auto 100%,auto 100%,cover}#start .home-shell{justify-content:flex-start;padding-top:clamp(15px,4vh,34px)}#start .home-company{margin-top:clamp(75px,18vh,170px)}}
+@media(max-height:650px){#start .home-company{margin-top:16px}}
+@media(prefers-reduced-motion:reduce){#start::before,#start::after{animation:none;transition:none}}
 </style>
 <div id="start" role="region" aria-label="Empire Tycoon home screen">
  <div class="home-shell">

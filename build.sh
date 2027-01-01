@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 mkdir -p gen docs/assets
 # Publish original lightweight home illustration alongside the generated HTML.
 cp assets/premium-home-skyline.svg docs/assets/premium-home-skyline.svg
+# Optional generated HQ background; keep legacy skyline until artwork is committed.
+if [ -f assets/empire-hq-showcase.webp ]; then cp assets/empire-hq-showcase.webp docs/assets/empire-hq-showcase.webp; fi
 python3 tools/gen_models.py gen/meshes.js
 npx tsc
 # the same rules, as a module for the save guard on the server
