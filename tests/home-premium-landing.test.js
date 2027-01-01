@@ -48,3 +48,19 @@ test('Site generator publishes skyline next to index.html',()=>{
  assert.match(build,/cp assets\/premium-home-skyline\.svg docs\/assets\/premium-home-skyline\.svg/);
  assert.match(build,/docs\/index\.html/);
 });
+
+
+test('Full-bleed HQ showcase preserves Cloud login and responsive fallback',()=>{
+ const page=fs.readFileSync('src/page.html','utf8');
+ const start=page.slice(page.indexOf('<div id="start"'));
+ assert.match(page,/assets\\/empire-hq-showcase\\.webp/);
+ assert.match(page,/assets\\/premium-home-skyline\\.svg/);
+ assert.match(page,/@media\\(min-width:850px\\)/);
+ assert.match(page,/@media\\(max-width:849px\\)/);
+ assert.match(start,/id="sf"/);
+ assert.match(start,/id="sm"/);
+ assert.match(start,/id="sb"/);
+ assert.match(start,/id="home-sync"/);
+ const build=fs.readFileSync('build.sh','utf8');
+ assert.match(build,/cp assets\\/empire-hq-showcase\\.webp docs\\/assets\\/empire-hq-showcase\\.webp/);
+});
