@@ -422,7 +422,7 @@ const ACT={
  cargo:(m,k)=>{cargoPick=false;S.cargo[m]=k;sfx.tap();buildUnits();render()},
  undist:d=>{if(A.dist(d)){sfx.big();for(const p of PLOTS[1])if(p.d===d&&S.map===1&&p.zone!=='H')buildPlot(p.id,false);if(S.map===1)curtains();toast(DIST[d].n+' is open','good');save();if(ui&&ui.v==='dist')close();else render()}else short(DIST[d].cost)},
  unmap:m=>{m=+m;if(A.map(m)){sfx.big();close();sail(m)}else short(MAPS[m].cost)},sail:m=>{sfx.tap();close();sail(+m)},visit:id=>{sfx.tap();visit(id)},
- hqup:()=>{const c=HQS[Math.min(4,S.hq+1)].cost;if(A.hq()){sfx.big();const p=PLOTS[1].find(p=>p.zone==='H');if(S.map!==1){sail(1)}else buildPlot(p.id,true);if(S.hq===2&&!S.dist.includes('C'))0;save();visit('hq');toast(`${HQS[S.hq].n} built. Unlocked: ${HQS[S.hq].un}`,'good')}else short(c)},
+ hqup:()=>{const c=HQS[Math.min(4,S.hq+1)].cost;if(A.hq()){sfx.big();hqUpgradeCelebration(HQS[S.hq].n);const p=PLOTS[1].find(p=>p.zone==='H');if(S.map!==1){sail(1)}else buildPlot(p.id,true);if(S.hq===2&&!S.dist.includes('C'))0;save();visit('hq');toast(`${HQS[S.hq].n} built. Unlocked: ${HQS[S.hq].un}`,'good')}else short(c)},
  city:m=>{sfx.tap();ui.a=m;render()},qty:v=>{sfx.tap();tradeQty=+v;render()},sellg:(m,g,f)=>{const q=sendGoods(+m,g,+f||1);if(q){sfx.coin();toast(`${num(q)} ${GOODS[g].n.toLowerCase()} sent to ${MAPS[m].n}`,'good');save()}else{toast(S.orders.length>=shipSlots()?'All shipments are busy':'Nothing to sell yet','bad');sfx.no()}render()},
  buyg:(m,g,f)=>{const q=buyGoods(+m,g,+f||1);if(q){sfx.tap();toast(`Bought ${num(q)} ${GOODS[g].n.toLowerCase()}`,'good');save()}else{toast(have(g)>=stockCap()?'Storage is full':'Not enough cash','bad');sfx.no()}render()},
  asell:g=>{sfx.tap();S.autoSell[g]=!S.autoSell[g];save();render()},abuy:g=>{sfx.tap();S.autoBuy[g]=!S.autoBuy[g];save();render()},
@@ -461,6 +461,24 @@ function goalUI(){chips();const g=GOALS[S.goal];$('goal').hidden=!g||!!ui||!!pla
 function goals(){let g;while((g=GOALS[S.goal])&&g[1]()){S.goal++;S.cash+=g[2];S.earned+=g[2];sfx.up();toast(g[3]==='board'?'You are the number 1 global tycoon':`Goal done: ${g[0].charAt(0).toLowerCase()+g[0].slice(1)}. +${fmt(g[2])}`,'good');goalUI()}}
 
 /* behind the title: a grown city, shown before a new company starts */
+/* R2D-B: transient UI-only HQ construction reveal; never persisted to Cloud Save. */
+let hqUpgradeVfxTimer: ReturnType<typeof setTimeout> | undefined;
+function hqUpgradeCelebration(name: string) {
+  const old = document.getElementById('hq-upgrade-vfx');
+  if (old) old.remove();
+  if (hqUpgradeVfxTimer !== undefined) clearTimeout(hqUpgradeVfxTimer);
+  const layer = document.createElement('div');
+  layer.id = 'hq-upgrade-vfx';
+  layer.className = 'hq-upgrade-vfx';
+  layer.setAttribute('role', 'status');
+  layer.setAttribute('aria-live', 'polite');
+  layer.innerHTML = '<span class="hq-vfx-construction" aria-hidden="true"></span><span class="hq-vfx-sweep" aria-hidden="true"></span><span class="hq-vfx-title"></span>';
+  const title = layer.querySelector('.hq-vfx-title');
+  if (title) title.textContent = name + ' unlocked';
+  document.body.appendChild(layer);
+  hqUpgradeVfxTimer = setTimeout(() => { layer.remove(); hqUpgradeVfxTimer = undefined; }, 2800);
+}
+
 function showcase(){const real=S;S=fresh();S.hq=2;S.dist=Object.keys(DIST);const st=['shop1','shop2','shop3','off1','off2'];PLOTS[1].forEach((p,i)=>{const o=p.size===1&&p.zone==='C'?[st[i*3%5]]:Object.keys(KINDS).filter(k=>fits(k,p));if(o.length)S.b[p.id]={k:o[i%o.length],l:1+i*2%5,v:0}});S.veh={van:2,box:2,semi:2,cont:2,exec:0};S.trains=1;S.ships.freight=1;loadMap(1);S=real}
 let gameBooted=false;
 function cloudAccountChanged(){
