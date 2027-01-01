@@ -306,6 +306,17 @@ button{transition:transform .1s,background-color .2s}button:active{transform:sca
 #start .home-actions .home-retry:focus-visible{outline:3px solid #f5d98d;outline-offset:3px}
 #start .home-actions .home-retry[hidden]{display:none}
 @media(max-width:360px){#start .home-company{padding:12px}#start .home-stats{gap:4px}#start .home-stats>div{padding-left:6px}#start .home-company-top{flex-wrap:wrap}}
+/* R2D-B: bounded HQ celebration; CSS transforms avoid extra WebGL work on iPhone. */
+.hq-upgrade-vfx{position:fixed;inset:0;z-index:9998;pointer-events:none;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at center,#e9bc5424,transparent 68%);animation:hqVfxFade 2.8s ease-out both}
+.hq-vfx-construction{position:absolute;inset:18% 8%;border:2px dashed #e9bf6a99;border-radius:22px;box-shadow:inset 0 0 0 2px #e9bf6a20;animation:hqBuild 1s ease-out both}
+.hq-vfx-sweep{position:absolute;left:-50%;top:0;width:38%;height:100%;background:linear-gradient(90deg,transparent,#f8d99100 12%,#f8d99166 50%,transparent);transform:skewX(-16deg);animation:hqSweep 1.4s ease-in-out .45s both}
+.hq-vfx-title{max-width:85vw;padding:16px 22px;border:1px solid #eac67e;border-radius:14px;background:#11253de8;color:#ffdb89;font-weight:800;font-size:clamp(18px,5vw,30px);text-align:center;text-shadow:0 2px 12px #000;box-shadow:0 0 22px #e7b85b55;animation:hqTitle 2.6s ease-out both}
+@keyframes hqBuild{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes hqSweep{from{left:-50%}to{left:125%}}
+@keyframes hqTitle{0%,12%{opacity:0;transform:translateY(22px) scale(.92)}30%,76%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-12px)}}
+@keyframes hqVfxFade{0%{opacity:0}14%,78%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.hq-upgrade-vfx,.hq-upgrade-vfx *{animation:none!important}.hq-vfx-construction,.hq-vfx-sweep{display:none}.hq-upgrade-vfx{background:none}.hq-vfx-title{opacity:1}}
+
 /* Premium Dark & Gold: static CSS skyline, no extra WebGL canvas or GPU-heavy blur. */
 #start{overflow-y:auto;overscroll-behavior:contain;display:block;justify-content:initial;align-items:initial;text-align:left;background:radial-gradient(ellipse at 50% 12%,#23354a 0%,#101a2b 45%,#0b1220 85%);color:#f5f2ea;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
 #start[hidden]{display:none}
