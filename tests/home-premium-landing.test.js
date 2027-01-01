@@ -53,14 +53,11 @@ test('Site generator publishes skyline next to index.html',()=>{
 test('Full-bleed HQ showcase preserves Cloud login and responsive fallback',()=>{
  const page=fs.readFileSync('src/page.html','utf8');
  const start=page.slice(page.indexOf('<div id="start"'));
- assert.match(page,/assets\\/empire-hq-showcase\\.webp/);
- assert.match(page,/assets\\/premium-home-skyline\\.svg/);
- assert.match(page,/@media\\(min-width:850px\\)/);
- assert.match(page,/@media\\(max-width:849px\\)/);
- assert.match(start,/id="sf"/);
- assert.match(start,/id="sm"/);
- assert.match(start,/id="sb"/);
- assert.match(start,/id="home-sync"/);
+ assert.ok(page.includes('assets/empire-hq-showcase.webp'));
+ assert.ok(page.includes('assets/premium-home-skyline.svg'));
+ assert.ok(page.includes('@media(min-width:850px)'));
+ assert.ok(page.includes('@media(max-width:849px)'));
+ for(const id of ['sf','sm','sb','home-sync']) assert.ok(start.includes('id="'+id+'"'));
  const build=fs.readFileSync('build.sh','utf8');
- assert.match(build,/cp assets\\/empire-hq-showcase\\.webp docs\\/assets\\/empire-hq-showcase\\.webp/);
+ assert.ok(build.includes('cp assets/empire-hq-showcase.webp docs/assets/empire-hq-showcase.webp'));
 });
